@@ -135,8 +135,8 @@ const PLAN: Omit<LessonPlan, "id" | "createdAt" | "updatedAt"> = {
   video: empty(),
 
   reflectionQuestions: [
-    "실물 마이크로비트로 테스트해 보니 화면에서와 무엇이 달랐나요?",
-    "세 시간 동안 프로젝트를 하며 내가 가장 많이 배운 것은 무엇인가요?",
+    "실물 마이크로비트로 테스트해 보니 시뮬레이션 화면과 무엇이 다른가요?",
+    "3시간 동안 피지컬 컴퓨팅 프로젝트를 하며 배우고 느낀 점은 무엇인가요?",
   ],
   reflectionPublic: false,
   reflectionAnswerKey: "mb35_reflect",
