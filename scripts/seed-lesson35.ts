@@ -7,12 +7,12 @@
  * ## 흐름 (40분)
  *   대기(타자)·마음 체크인 → ①~④ (33차 그대로) → ⑤ 구현 (34차 그대로) : 34차 선생님 피드백 배너를 보고 고친다 (약 12분)
  *   → ⑥ 실물 테스트 (마이크로비트 v2 에 내려받아 확인, 잘 된 것 · 안 된 것과 고친 것) (약 15분)
- *   → 마무리 (성찰 2문항 → 「최종 제출하기」 → 바로 UNO) (약 8분)
+ *   → 마무리 (성찰 2문항 → 「선생님께 최종 제출하기」 → 바로 UNO) (약 8분)
  *
  * ## 교사 결정과 고른 것
  *  · 34차와 같은 활동 통(microbit-makecode)·같은 키라 ①~⑤ 답이 그대로 불러와진다.
  *  · 34차 선생님 피드백은 맨 위 배너(접기·펴기, 단계 카드 → 그 단계로 이동). 34차 피드백이 없으면 33차 피드백이 보인다.
- *  · 「최종 제출하기」 = 기존 단계 점검 흐름(성찰 제출 + 요청 기록) 그대로, 단추 이름만 바꿨다(submitLabel).
+ *  · 「선생님께 최종 제출하기」 = 기존 단계 점검 흐름(성찰 제출 + 요청 기록) 그대로, 단추 이름만 바꿨다(submitLabel).
  *    「선생님께 검토 받기」와 단추를 둘 두면 헷갈려서 하나로 합쳤다. 누르면 바로 UNO(instantUnlock).
  *    선생님은 대시보드 단계 검토 보드에서 그대로 피드백을 줄 수 있다.
  *  · 사진 칸 없음. 붙여넣기 차단은 ①~④ · 마무리만(⑤ · ⑥ 은 링크·코드 때문에 연다).
@@ -122,7 +122,7 @@ const PLAN: Omit<LessonPlan, "id" | "createdAt" | "updatedAt"> = {
     url: "link:https://python-typing-helper.vercel.app/",
   },
   gameExplainer: empty(),
-  // 「최종 제출하기」를 누르면 바로 열린다(instantUnlock).
+  // 「선생님께 최종 제출하기」를 누르면 바로 열린다(instantUnlock).
   rewardGame: {
     heading: "최종 제출 완료! 🃏",
     body: "수고했어요. 잠깐 UNO 로 쉬어요. 선생님이 부르면 돌아오세요.",
@@ -160,7 +160,7 @@ const PLAN: Omit<LessonPlan, "id" | "createdAt" | "updatedAt"> = {
     year: 2036,
     worksheetIntro: {
       heading: "피지컬 컴퓨팅 프로젝트 ③ 고치고 테스트하고 내기",
-      body: "맨 위 선생님 피드백을 보고 고친 뒤, ⑥ 에서 실물로 테스트해요.\n마무리에서 「최종 제출하기」를 누르면 끝이에요.",
+      body: "맨 위 선생님 피드백을 보고 고친 뒤, ⑥ 에서 실물로 테스트해요.\n마무리에서 「선생님께 최종 제출하기」를 누르면 끝이에요.",
     },
     worksheet: WORKSHEET,
     galleryEnabled: false,
@@ -169,8 +169,8 @@ const PLAN: Omit<LessonPlan, "id" | "createdAt" | "updatedAt"> = {
     noClipboardPhases: ["problem", "mvp", "build", "grill", "reflection"],
     stepReview: {
       instantUnlock: true,
-      submitLabel: "최종 제출하기",
-      sentText: "최종 제출했어요. 선생님이 수업 뒤에 확인하실 거예요.",
+      submitLabel: "선생님께 최종 제출하기",
+      sentText: "선생님께 최종 제출했어요. 선생님이 수업 뒤에 확인하실 거예요.",
       steps: [
         ...STEPS33,
         {
@@ -243,7 +243,7 @@ async function main(): Promise<void> {
     }
     console.log(`   열린 수업 ${applied}개에 반영`);
   }
-  console.log("단계: 대기 → 기분 → ①~④ → ⑤ 구현 → ⑥ 실물 테스트 → 마무리(최종 제출하기 → 바로 UNO).");
+  console.log("단계: 대기 → 기분 → ①~④ → ⑤ 구현 → ⑥ 실물 테스트 → 마무리(선생님께 최종 제출하기 → 바로 UNO).");
   process.exit(0);
 }
 
