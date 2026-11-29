@@ -122,11 +122,11 @@ export function StepReviewPanel({
 
   return (
     <section className="mb-6 flex flex-col gap-4 rounded-xl border-2 border-ink bg-canvas p-4">
-      <h2 className="t-headline">선생님께 검토 받기</h2>
+      <h2 className="t-headline">{config.submitLabel || "선생님께 검토 받기"}</h2>
 
       {instant && state.requestedHere && !latest && (
         <p className="t-body rounded-lg bg-lime px-4 py-3">
-          검토 요청을 보냈어요. 선생님이 수업 뒤에 봐 주실 거예요.
+          {config.sentText || "검토 요청을 보냈어요. 선생님이 수업 뒤에 봐 주실 거예요."}
           <br />
           게임은 아래에서 할 수 있어요.
         </p>
@@ -153,9 +153,9 @@ export function StepReviewPanel({
           <p className="t-caption">
             {passed
               ? instant
-                ? "오늘 한 것까지 마치고 「선생님께 검토 받기」를 눌러요."
+                ? `오늘 한 것까지 마치고 「${config.submitLabel || "선생님께 검토 받기"}」를 눌러요.`
                 : "게임은 아래에서 할 수 있어요."
-              : "카드를 눌러 그 단계를 고치고, 마무리로 돌아와 다시 「선생님께 검토 받기」를 눌러요."}
+              : `카드를 눌러 그 단계를 고치고, 마무리로 돌아와 다시 「${config.submitLabel || "선생님께 검토 받기"}」를 눌러요.`}
           </p>
         </div>
       )}
@@ -238,8 +238,10 @@ export function StepReviewSubmit({
           ? "보내는 중…"
           : instant
             ? state.requestedHere
-              ? "고친 것 다시 선생님께 검토 받기"
-              : "선생님께 검토 받기"
+              ? config.submitLabel
+                ? `고친 것 다시 ${config.submitLabel}`
+                : "고친 것 다시 선생님께 검토 받기"
+              : config.submitLabel || "선생님께 검토 받기"
             : state.waiting
             ? "선생님이 보고 있어요… 잠시만요"
             : state.latest && !passed
@@ -322,8 +324,10 @@ export function PriorFeedbackBanner({
   // 접혀 있어도 지금 보고 있는 단계의 피드백은 보인다
   const hereNote = notes.find(([phase]) => phase === viewPhase);
 
-  const title = passed ? `선생님: ${no}차 기획, 고생하셨습니다! 👏` : `선생님이 ${no}차 기획에 피드백을 남겼어요`;
-  const summary = passed ? `선생님: ${no}차 기획, 고생하셨습니다!` : `선생님 피드백 (수정 요청 ${notes.length}단계)`;
+  // 33차는 기획, 34차부터는 구현까지 한 작품에 준 피드백이다
+  const what = no <= 33 ? "기획" : "작품";
+  const title = passed ? `선생님: ${no}차 ${what}, 고생하셨습니다! 👏` : `선생님이 ${no}차 ${what}에 피드백을 남겼어요`;
+  const summary = passed ? `선생님: ${no}차 ${what}, 고생하셨습니다!` : `선생님 피드백 (수정 요청 ${notes.length}단계)`;
 
   return (
     <section className={`mb-5 flex flex-col gap-2 rounded-xl border-2 border-ink p-4 ${passed ? "bg-lime" : "bg-coral"}`}>
@@ -341,7 +345,7 @@ export function PriorFeedbackBanner({
       ) : (
         <>
           {notes.map(card)}
-          {!passed && <p className="t-caption">카드를 눌러 그 단계를 고친 뒤, ⑤ 구현과 마무리까지 이어서 해요.</p>}
+          {!passed && <p className="t-caption">카드를 눌러 그 단계를 고친 뒤, 오늘 할 단계로 돌아와 이어서 해요.</p>}
         </>
       )}
     </section>

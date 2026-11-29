@@ -1,9 +1,10 @@
 /**
- * 11/30(월) 정보과 수업 열기 - 1-4 3교시 34차만 (1-1·1-2·1-3 은 35차 내용이 정해지면 따로 연다).
+ * 11/30(월) 정보과 수업 열기 - 2교시 1-1 35차 · 3교시 1-4 34차 · 5교시 1-2 35차 · 6교시 1-3 35차.
  *
  *   node --env-file=.env.local scripts/open-info-1130.ts [날짜]
  *
  * · 1-4 는 11/26 에 33차를 했다 → 오늘 34차(33차 단계 그대로 + ⑤ 구현 + 마무리). 계획 CzXRqVnX6mlUe2O0Kaal 고정.
+ * · 1-1·1-2·1-3 은 35차(피드백 반영 · 실물 테스트 · 최종 제출, 계획 cvxJPfTa7VWxW1QMXbbi).
  * · 되돌아가기 기본 off, 대기 = 마음 체크인 + 파이썬 타자 도우미(계획 그대로).
  */
 
@@ -33,7 +34,10 @@ db.settings({ ignoreUndefinedProperties: true });
 
 const DATE = process.argv[2] ?? "2026-11-30";
 const PLAN_LIST: { period: number; classNo: number; lessonNo: number; planDocId?: string; pending?: string }[] = [
+  { period: 2, classNo: 1, lessonNo: 35, planDocId: "cvxJPfTa7VWxW1QMXbbi" },
   { period: 3, classNo: 4, lessonNo: 34, planDocId: "CzXRqVnX6mlUe2O0Kaal" },
+  { period: 5, classNo: 2, lessonNo: 35, planDocId: "cvxJPfTa7VWxW1QMXbbi" },
+  { period: 6, classNo: 3, lessonNo: 35, planDocId: "cvxJPfTa7VWxW1QMXbbi" },
 ];
 
 async function pickCode(taken: Set<string>): Promise<string> {

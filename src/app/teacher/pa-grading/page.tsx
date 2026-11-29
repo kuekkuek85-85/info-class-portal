@@ -412,6 +412,17 @@ export default function PaGradingPage() {
                     {t.mb34_impl?.trim() ? <Text value={t.mb34_impl} /> : <span className="rounded bg-pink px-2 py-0.5">빠짐</span>}
                   </Field>
                   <Field label="구현하지 못한 내용 (선택)"><Text value={t.mb34_missed ?? ""} /></Field>
+                  <Field label="35차 새 공유 링크 (고쳤을 때)">
+                    {t.mb35_link?.trim() ? (
+                      <a href={t.mb35_link} target="_blank" rel="noreferrer" className="pill pill-primary t-body-sm">
+                        새 탭에서 열기
+                      </a>
+                    ) : (
+                      <Empty />
+                    )}
+                  </Field>
+                  <Field label="35차 실물 테스트 - 잘 된 것"><Text value={t.mb35_test_ok ?? ""} /></Field>
+                  <Field label="35차 실물 테스트 - 안 된 것과 고친 것"><Text value={t.mb35_test_fix ?? ""} /></Field>
                   {t.mb34_works?.trim() && (
                     <Field label="동작 한 줄 (이전 판)"><Text value={t.mb34_works} /></Field>
                   )}
@@ -437,6 +448,7 @@ export default function PaGradingPage() {
 
                 <Card title="④ 성찰">
                   <Field label="마무리 성찰 (기대 효과 · 확장 아이디어 · 후기)"><Text value={t.mb34_reflect ?? ""} /></Field>
+                  <Field label="35차 최종 성찰"><Text value={t.mb35_reflect ?? ""} /></Field>
                   <Field label="기대 효과·장점"><Text value={t.mb34_effect ?? ""} /></Field>
                   <Field label="확장·개선 아이디어"><Text value={t.mb34_extend ?? ""} /></Field>
                 </Card>

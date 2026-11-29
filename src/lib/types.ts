@@ -1351,6 +1351,13 @@ export interface StepReviewConfig {
    * (교사가 구현 피드백을 수업 뒤에 준다). 이 수업에서 요청했는지(출석 기록)로 연다.
    */
   instantUnlock?: boolean;
+  /**
+   * 마무리 단추·제목 글자 (35차 「최종 제출하기」). 없으면 「선생님께 검토 받기」.
+   * 흐름은 같다 - 성찰 제출 + 요청 기록, instantUnlock 이면 바로 게임, 선생님 피드백은 대시보드에서 그대로.
+   */
+  submitLabel?: string;
+  /** 요청한 뒤 보이는 안내 (없으면 「검토 요청을 보냈어요. 선생님이 수업 뒤에 봐 주실 거예요.」) */
+  sentText?: string;
   steps: {
     phase: LessonPhase;
     label: string;
