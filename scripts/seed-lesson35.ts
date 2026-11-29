@@ -96,7 +96,7 @@ const STEP6: WorksheetQuestion[] = [
     key: "mb35_link",
     phase: "emotion",
     label: "고친 뒤 새 공유 링크 (링크가 바뀐 경우만)",
-    hint: "링크가 바뀌었다면 MakeCode에서 다시 '공유'를 눌러 새 링크를 붙여넣어요.",
+    hint: "코드를 고쳤다면 MakeCode에서 다시 '공유'를 눌러 새 링크를 붙여넣어요.",
     kind: "text",
     maxLength: 300,
   },
