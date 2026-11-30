@@ -94,7 +94,13 @@ export function applyLayout(worksheet) {
   const copy =
     worksheet.find((q) => q.key === "_l6_login")?.copyText ??
     worksheet.find((q) => q.key === "_l6_slides_intro")?.copyText;
-  return worksheet
+  // 12/1 교사: 발표자료 링크 칸(slides_url)을 템플릿 버튼 바로 아래로 (재료 모음보다 앞)
+  const ordered = worksheet.filter((q) => q.key !== "slides_url");
+  const slidesUrl = worksheet.find((q) => q.key === "slides_url");
+  const at = ordered.findIndex((q) => q.key === "_l6_slides_intro");
+  if (slidesUrl && at >= 0) ordered.splice(at + 1, 0, slidesUrl);
+  else if (slidesUrl) ordered.push(slidesUrl);
+  return ordered
     .filter((q) => !drop.has(q.key))
     .map((q) => {
       const n = { ...q };
@@ -121,6 +127,14 @@ export function applyLayout(worksheet) {
         n.imageAlt =
           "앱 발표 슬라이드에 들어갈 항목 표: 표지, 문제 정의, 해결 아이디어, 핵심 기능, 시연, 느낀 점/배운 점/개선점";
         if (copy) n.copyText = copy;
+      }
+      if (n.key === "slides_url") {
+        n.label = "발표자료 링크";
+        n.hint =
+          "슬라이드를 다 만들면 오른쪽 위 [공유] > [공개 보기 링크] 를 눌러 링크를 만들어요.\n" +
+          "링크를 복사해서 아래 칸에 붙여넣어요. 아직 만드는 중이면 비워 둬도 돼요.";
+        n.maxLength = 1000;
+        delete n.noPaste;
       }
       return n;
     });
