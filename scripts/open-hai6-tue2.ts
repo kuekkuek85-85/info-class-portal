@@ -8,7 +8,7 @@
  * GROUP_LABEL 화요일 2기 · CLASS_NO 2 · 기본 날짜 2026-12-01)과 캔바 주소 고르기만 다르다.
  * (11/24 에 한 번 열었다가 교사 지시로 그 수업을 5차시 보충(seed-hai5b-tue2)으로 바꿨다.)
  * 발표자료 ⑥ 템플릿 버튼은 교사가 12/1 에 지정한 화2기 링크(CANVA_SLIDES_LINK_TUE_2, .env.local)로
- * 주소만 바꾼다(문구는 그대로). canva.link 단축 주소가 과제 접근 토큰으로 이어져 저장소에 안 둔다.
+ * 주소만 바꾼다(문구는 그대로). ① 캔바 열기(brand/join 초대) 버튼도 같은 링크로 바꾼다. canva.link 단축 주소가 과제 접근 토큰으로 이어져 저장소에 안 둔다.
  * 세션 ID 는 `${날짜}__${교시}__hai-tue-2`. 활동 통(hai-2026-1기)·계획(106)은 그대로라,
  * 화2기가 2~5차시에 쓴 답·앱 링크·받은 피드백이 오늘 그대로 열린다.
  *
@@ -117,11 +117,14 @@ async function main(): Promise<void> {
     return { ...rest, linkUrl: picked };
   });
 
-  // 발표자료 ⑥ 템플릿 버튼의 주소만 화2기 링크로 바꾼다. 없으면 계획의 공용 템플릿 그대로
+  // ⑥ 템플릿 버튼과, 캔바 초대(brand/join)로 가는 버튼(① 캔바 열기)의 주소만 화2기 링크로 바꾼다.
+  // 12/1 교사: 예전 그룹 초대 주소가 깨져서 이 링크 하나로 들어간다. 없으면 계획 값 그대로
   const slidesLink = process.env.CANVA_SLIDES_LINK_TUE_2 ?? "";
   if (slidesLink) {
     for (let i = 0; i < worksheet.length; i += 1) {
-      if (worksheet[i].key === "_l6_slides_intro") worksheet[i] = { ...worksheet[i], linkUrl: slidesLink };
+      const q = worksheet[i];
+      const toJoin = /canva\.com\/brand\/join/.test(String(q.linkUrl ?? ""));
+      if (q.key === "_l6_slides_intro" || toJoin) worksheet[i] = { ...q, linkUrl: slidesLink };
     }
   }
 
