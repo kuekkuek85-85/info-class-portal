@@ -126,6 +126,33 @@ async function main(): Promise<void> {
       const toJoin = /canva\.com\/brand\/join/.test(String(q.linkUrl ?? ""));
       if (q.key === "_l6_slides_intro" || toJoin) worksheet[i] = { ...q, linkUrl: slidesLink };
     }
+
+    /*
+     * 12/1 교사: ① 의 [캔바 열기] 버튼을 없애고, 학교 계정 복사칸을 ⑥ [발표자료 템플릿 열기]
+     * 바로 위로 옮긴다 (한 문항 안에서 복사칸이 링크 버튼보다 먼저 그려진다).
+     * ① 안내는 버튼이 없어진 만큼만 3줄로 다듬는다.
+     */
+    const login = worksheet.find((q) => q.key === "_l6_login");
+    const copy = login?.copyText;
+    for (let i = 0; i < worksheet.length; i += 1) {
+      const q = worksheet[i];
+      if (q.key === "_l6_login") {
+        const rest = { ...q };
+        delete rest.linkUrl;
+        delete rest.linkLabel;
+        delete rest.copyText;
+        worksheet[i] = {
+          ...rest,
+          label: "① 캔바에 다시 들어가기",
+          hint:
+            "지난 시간에 만든 앱은 캔바에 그대로 있어요. 오늘은 그 앱으로 발표 자료(슬라이드)를 만들어요.\n" +
+            "캔바는 아래 ⑥ [발표자료 템플릿 열기] 로 들어가요. 학교 계정 [복사하기] 칸도 그 위에 있어요.\n" +
+            "비밀번호는 학교 계정 비밀번호예요. 안 되면 손을 드세요.",
+        };
+      } else if (q.key === "_l6_slides_intro" && copy) {
+        worksheet[i] = { ...q, copyText: copy };
+      }
+    }
   }
 
   const code = await pickCode();
