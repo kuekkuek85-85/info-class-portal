@@ -86,7 +86,7 @@ export const TEACHER_EVAL_SVG = tableSvg(
 );
 
 const RENUM = { "④": "①", "⑤": "②", "⑥": "③", "⑦": "④", "⑧": "⑤" };
-const dash = (t) => String(t ?? "").replace(/\s*[20142013]\s*/g, " - ");
+const dash = (t) => String(t ?? "").replace(/\s*[\u2014\u2013]\s*/g, " - ");
 const renum = (t) => dash(t).replace(/^[④⑤⑥⑦⑧]/, (m) => RENUM[m]);
 
 export function applyLayout(worksheet) {
@@ -99,7 +99,7 @@ export function applyLayout(worksheet) {
     .map((q) => {
       const n = { ...q };
       if (n.echoKeys) n.echoKeys = n.echoKeys.filter((e) => e.key !== "final_pitch" && e.key !== "fix6");
-      if (/^[④⑤⑥⑦⑧]/.test(n.label ?? "") || /[20142013]/.test(n.label ?? "")) n.label = renum(n.label);
+      if (/^[④⑤⑥⑦⑧]/.test(n.label ?? "") || /[\u2014\u2013]/.test(n.label ?? "")) n.label = renum(n.label);
       if (n.key === "_l6_peereval") {
         n.hint =
           "친구는 발표를 들으며 '앱' 만 보고, 아래 두 가지를 3점으로 매겨요. 전달력·태도는 선생님이 봐요.\n" +
