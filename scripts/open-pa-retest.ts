@@ -146,6 +146,8 @@ async function main(): Promise<void> {
     classNo: 1,
     groupKey: KEY,
     groupLabel: LABEL,
+    // 원래 반 활동 통을 그대로 쓰므로, 작품 목록을 반 전체가 아니라 명단·출석으로 좁힌다(db.ts listSessionArtifacts)
+    rosterOnly: true,
     date: DATE,
     period: PERIOD,
     code,

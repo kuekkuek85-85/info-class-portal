@@ -3,7 +3,7 @@ import {
   flagCareAlert,
   getArtifact,
   getSession,
-  listArtifacts,
+  listSessionArtifacts,
   listFeedbacksFor,
   listStudents,
 } from "@/lib/db";
@@ -214,7 +214,7 @@ export async function GET() {
     const allowKeys = onHealing ? [] : session.activity?.galleryAnswerKeys;
 
     // 같은 반 것만 읽는다. 다른 반 담벼락은 보이지 않는다 (PRD 3.5)
-    const all = (await listArtifacts(activityId, session.classNo)).filter(isVisible);
+    const all = (await listSessionArtifacts(session, activityId)).filter(isVisible);
     const mine = await getArtifact(activityId, me.studentId);
 
     /*

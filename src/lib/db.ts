@@ -838,6 +838,26 @@ export async function listArtifacts(activityId: string, classNo?: ClassNo): Prom
  * 교사 챗봇이 "이 학생 산출물 찾아줘" 에 답할 때 쓴다. 작품은 activityId 로 묶이지만
  * 여기서는 학생 하나를 가로질러 본다 — 문서에 studentId 필드가 있어 그대로 질의된다.
  */
+/**
+ * 세션 화면(교사 작품 목록·학생 감상)에 쓸 작품 목록.
+ *
+ * 보통은 그 반(classNo) 것이다. rosterOnly 세션(반이 섞인 보충)은 활동 통이 원래 반 수업과 같아서
+ * 반으로 거르면 한 반 전체가 나온다. 명단(enrollments)과 이 세션 출석에 있는 학생 것만 남긴다.
+ */
+export async function listSessionArtifacts(
+  session: { id: string; classNo: ClassNo; groupKey?: string; rosterOnly?: boolean },
+  activityId: string,
+): Promise<Artifact[]> {
+  if (!session.rosterOnly) return listArtifacts(activityId, session.classNo);
+  const [rows, roster, attendance] = await Promise.all([
+    listArtifacts(activityId),
+    listRoster(session),
+    listAttendance(session.id),
+  ]);
+  const allowed = new Set([...roster.map((s) => s.studentId), ...attendance.map((a) => a.studentId)]);
+  return rows.filter((row) => allowed.has(row.studentId));
+}
+
 export async function listArtifactsByStudent(studentId: string): Promise<Artifact[]> {
   const rows = await collectAll<Artifact>(
     db().collection(COLLECTIONS.artifacts).where("studentId", "==", studentId),

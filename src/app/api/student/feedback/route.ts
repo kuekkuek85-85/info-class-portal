@@ -3,7 +3,7 @@ import {
   getArtifact,
   getSession,
   isSessionClosed,
-  listArtifacts,
+  listSessionArtifacts,
   listFeedbacksFor,
   replyToFeedback,
   upsertFeedback,
@@ -83,7 +83,7 @@ export async function POST(request: Request) {
      * 그래서 같은 반의 볼 수 있는 작품만 모아 놓고 그 안에서 찾는다 —
      * 목록을 좁혀서 찾는 것 자체가 "볼 수 없는 작품에는 남길 수 없다"는 검사가 된다.
      */
-    const visible = (await listArtifacts(activityId, session.classNo)).filter(isVisible);
+    const visible = (await listSessionArtifacts(session, activityId)).filter(isVisible);
     const target = findByPublicId(visible, body.artifactId);
     if (!target) return fail("not_found", "그 작품은 지금 볼 수 없어요.");
 

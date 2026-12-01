@@ -2,7 +2,7 @@ import { fail, guard, ok, readJson } from "@/lib/api";
 import {
   getArtifactById,
   getSession,
-  listArtifacts,
+  listSessionArtifacts,
   listFeedbacksFor,
   studentNameMap,
   updateArtifact,
@@ -109,7 +109,7 @@ export async function GET(request: Request) {
     }
 
     // 목록 — 획은 빼고 제목만. 28편치 좌표를 목록에 실을 이유가 없다.
-    const rows = await listArtifacts(activityId, session.classNo);
+    const rows = await listSessionArtifacts(session, activityId);
     const names = await studentNameMap(rows.map((row) => row.studentId));
     // 그림 안 그린 회기(그리기 장소 없음)는, 통을 이어 쓴 다른 회기의 그림 수를 세지 않는다.
     const listHasDrawing = (session.activity?.places?.length ?? 0) > 0;
