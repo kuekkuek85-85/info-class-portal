@@ -120,3 +120,9 @@ test("최근 접속한 학생만 고른다", () => {
   );
   assert.deepEqual([...set], ["a"]);
 });
+
+test("12명 모둠도 결석자를 한 번에 끝까지 넘긴다", () => {
+  const members = Array.from({ length: 12 }, (_, i) => `s${i}`);
+  const plan = planAutoAdvance({ ...base, members }, 1_000 + 20_001, 20, new Set(["x"]));
+  assert.deepEqual(plan, { steps: 12, turnIndex: 12, status: "done" });
+});

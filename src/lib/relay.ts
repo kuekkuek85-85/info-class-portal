@@ -89,7 +89,7 @@ export const RELAY_DRAWER_STALE_MS = 10_000;
 /** 턴 시간이 지난 뒤 하트비트가 있어도 기다려 주는 최대 유예. 이게 지나면 무조건 넘긴다. */
 export const RELAY_HARD_GRACE_MS = 15_000;
 /** 한 번의 처리에서 연속으로 넘길 수 있는 최대 턴 수(결석자 여러 명 대비). */
-export const RELAY_MAX_CHAIN_STEPS = 10;
+export const RELAY_MAX_CHAIN_STEPS = 30;
 /** 릴레이 화면 접속(presence)으로 인정하는 최근 시간. */
 export const RELAY_PRESENCE_FRESH_MS = 30_000;
 

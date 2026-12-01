@@ -48,6 +48,8 @@ interface RelayData {
 type SubmitResult = "ok" | "stop" | "retry";
 
 const UNSTABLE = "연결이 불안정해요. 잠시만요.";
+/** 제출 요청 하나를 기다리는 최대 시간. */
+const SUBMIT_TIMEOUT_MS = 10_000;
 
 export function RelayPanel() {
   const { data, error: pollError, reload } = usePolled<RelayData>("/api/student/relay", 4000);
@@ -103,11 +105,15 @@ export function RelayPanel() {
   async function submit(image: string): Promise<SubmitResult> {
     setSubmitting(true);
     setError("");
+    // 요청이 멈추면 재시도도 멈추므로, 오래 걸리는 제출은 끊고 다시 보내는 흐름으로 간다.
+    const controller = new AbortController();
+    const abortTimer = setTimeout(() => controller.abort(), SUBMIT_TIMEOUT_MS);
     try {
       const response = await fetch("/api/student/relay", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ image, generation: g.generation ?? null }),
+        signal: controller.signal,
       });
       let body: { ok?: boolean; message?: string } | null = null;
       try {
@@ -131,6 +137,7 @@ export function RelayPanel() {
       setError("연결을 확인하고 있어요. 잠시만요.");
       return "retry";
     } finally {
+      clearTimeout(abortTimer);
       setSubmitting(false);
     }
   }

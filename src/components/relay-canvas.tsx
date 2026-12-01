@@ -134,6 +134,12 @@ export const RelayCanvas = forwardRef<
     // 이전 그림(배경)이 아직 안 그려졌으면 꺼내지 않는다. 빈 도화지가 모둠 그림을 덮지 않게.
     const bg = bgRef.current;
     if (bg && !(bg.complete && bg.naturalWidth > 0)) return null;
+    // 마감 순간 그리던 획도 확정해 담는다(다시 그릴 때 빠지지 않게).
+    const pending = drawingRef.current;
+    if (pending && pending.points.length >= 2) {
+      strokesRef.current.push(pending);
+      drawingRef.current = null;
+    }
     if (bg) redraw(); // 배경이 다 읽힌 뒤 한 번 더 그려 확실히 담는다(획은 그대로 다시 그려진다).
     return canvas ? canvas.toDataURL("image/jpeg", 0.6) : null;
   }, [redraw]);

@@ -2003,11 +2003,8 @@ export async function submitRelayTurn(input: {
     const snap = await tx.get(ref);
     if (!snap.exists) return { ok: false, reason: "gone" };
     const g = snap.data() as RelayGroup;
-    if (
-      typeof input.generation === "number" &&
-      typeof g.generation === "number" &&
-      g.generation !== input.generation
-    ) {
+    // 세대가 있는 모둠이면 제출에 같은 세대가 있어야 한다(세대 없는 옛 화면 제출도 거절).
+    if (typeof g.generation === "number" && input.generation !== g.generation) {
       return { ok: false, reason: "stale" };
     }
     if (g.status !== "drawing") return { ok: false, reason: "done" };
