@@ -28,7 +28,7 @@ import type { WorksheetQuestion } from "@/lib/types";
  * 이름·학번은 이 학교 안 협력 활동이라 모둠·턴 표시에 쓴다(감정 글이 아니다). Gemini 미사용.
  */
 
-const MIN_GROUPS = 2;
+const MIN_GROUPS = 1;
 const MAX_GROUPS = 10;
 
 export async function GET(request: Request) {

@@ -95,10 +95,10 @@ export function RelayTeacherPanel({ sessionId }: { sessionId: string }) {
         <label className="t-body-sm">모둠 수</label>
         <input
           type="number"
-          min={2}
+          min={1}
           max={10}
           value={groupCount}
-          onChange={(event) => setGroupCount(Math.max(2, Math.min(10, Number(event.target.value) || 2)))}
+          onChange={(event) => setGroupCount(Math.max(1, Math.min(10, Number(event.target.value) || 1)))}
           className="field w-16 t-body-sm"
         />
         <button
