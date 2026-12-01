@@ -182,8 +182,17 @@ export async function listStudents(classNo?: ClassNo): Promise<Student[]> {
 export async function listRoster(session: {
   classNo: ClassNo;
   groupKey?: string;
+  id?: string;
+  partSessions?: { sessionId: string; roster: string[] }[];
 }): Promise<Student[]> {
   if (!session.groupKey) return listStudents(session.classNo);
+
+  // 보충 세션의 part(리포트 ① / 2부)는 그 part 대상자만 (types.ts partSessions)
+  const part = session.id ? partRosterOf(session as { id: string; partSessions?: { sessionId: string; roster: string[] }[] }) : null;
+  if (part) {
+    const byId = await studentNameMap(part);
+    return [...byId.values()].sort((a, b) => a.studentId.localeCompare(b.studentId));
+  }
 
   const rows = await collectAll<{ studentId: string }>(
     db().collection(COLLECTIONS.enrollments).where("groupKey", "==", session.groupKey),
@@ -838,6 +847,12 @@ export async function listArtifacts(activityId: string, classNo?: ClassNo): Prom
  * 교사 챗봇이 "이 학생 산출물 찾아줘" 에 답할 때 쓴다. 작품은 activityId 로 묶이지만
  * 여기서는 학생 하나를 가로질러 본다 — 문서에 studentId 필드가 있어 그대로 질의된다.
  */
+/** 이 세션이 part 보충 세션이면 그 part 대상 학번 목록, 아니면 null */
+export function partRosterOf(session: { id: string; partSessions?: { sessionId: string; roster: string[] }[] }): string[] | null {
+  const part = (session.partSessions ?? []).find((p) => p.sessionId === session.id);
+  return part ? part.roster : null;
+}
+
 /**
  * 세션 화면(교사 작품 목록·학생 감상)에 쓸 작품 목록.
  *
@@ -845,10 +860,16 @@ export async function listArtifacts(activityId: string, classNo?: ClassNo): Prom
  * 반으로 거르면 한 반 전체가 나온다. 명단(enrollments)과 이 세션 출석에 있는 학생 것만 남긴다.
  */
 export async function listSessionArtifacts(
-  session: { id: string; classNo: ClassNo; groupKey?: string; rosterOnly?: boolean },
+  session: { id: string; classNo: ClassNo; groupKey?: string; rosterOnly?: boolean; partSessions?: { sessionId: string; roster: string[] }[] },
   activityId: string,
 ): Promise<Artifact[]> {
   if (!session.rosterOnly) return listArtifacts(activityId, session.classNo);
+  // part 보충 세션은 그 part 대상자만 (출석만 한 학생·테스트 학번은 빼고)
+  const part = partRosterOf(session);
+  if (part) {
+    const only = new Set(part);
+    return (await listArtifacts(activityId)).filter((row) => only.has(row.studentId));
+  }
   const [rows, roster, attendance] = await Promise.all([
     listArtifacts(activityId),
     listRoster(session),
