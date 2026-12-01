@@ -108,7 +108,9 @@ async function main(): Promise<void> {
 
   const content = planContent(plan, kept);
 
-  const today = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+  // 기본은 오늘(KST). --date=YYYY-MM-DD 를 주면 그 날짜로 연다(미리 다음 수업일로 개설할 때).
+  const dateArg = process.argv.find((a) => a.startsWith("--date="))?.split("=")[1];
+  const today = dateArg ?? new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
   const id = `${today}__${PERIOD}__${GROUP_KEY}`;
   const existing = await db.collection("classSessions").doc(id).get();
 

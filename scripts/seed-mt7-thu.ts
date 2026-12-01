@@ -26,7 +26,7 @@
  *
  * ## 코드 전제 (배포돼 있어야 함)
  *
- * relay_draw·dilemma_game·streams_solo·rules_result 와 관련 라우트는 코드 기능이다. main 배포
+ * relay_draw·dilemma_game·streams_broadcast·rules_result 와 관련 라우트는 코드 기능이다. main 배포
  * 뒤에야 화면에 뜬다. AI 집계는 GEMINI_API_KEY 필요.
  */
 
@@ -150,22 +150,26 @@ const WORKSHEET: WorksheetQuestion[] = [
   {
     key: "_st_intro",
     phase: "wrapmap",
-    label: "STREAMS — 숫자 줄기 잇기 게임",
+    label: "STREAMS 동기화 개인전 - 숫자 줄기 잇기",
     hint:
-      "타일을 한 장씩 뽑아 20칸에 놓는 게임이에요.\n" +
-      "① 뽑힌 타일을 빈 칸 하나에 놓아요. 한 번 놓으면 옮길 수 없어요.\n" +
+      "선생님이 숫자를 한 장씩 뽑으면 반 전체가 같은 숫자를 받아요. 각자 자기 판에 놓아요.\n" +
+      "① 받은 숫자를 빈 칸 하나에 놓아요. 한 번 놓으면 옮길 수 없어요. 30초가 지나면 비어 있는\n" +
+      "   맨 왼쪽 칸에 자동으로 놓여요.\n" +
       "② 왼쪽부터 숫자가 같거나 커지면(예: 3-3-7-9) 한 ‘줄기’ 로 이어져요.\n" +
-      "③ 줄기가 길수록 점수가 훨씬 커져요. 조커는 아무 데나 이어 주는 만능 타일이에요.\n" +
-      "다음에 어떤 숫자가 나올지 생각하며 자리를 잘 골라, 두어 판 도전해요!",
+      "③ 줄기가 길수록 점수가 훨씬 커져요. 조커(★)는 아무 데나 이어 주는 만능이에요.\n" +
+      "20장을 다 놓으면 점수를 직접 계산하고, 선생님이 3등→2등→1등 순으로 등수를 발표해요!",
     kind: "note",
     maxLength: 0,
   },
   {
     key: "st_game",
     phase: "wrapmap",
-    label: "STREAMS 개인전",
-    hint: "‘게임 시작’ 을 누르고, 뽑힌 타일을 빈 칸에 놓아요. 20칸을 다 채우면 점수가 나와요.",
-    kind: "streams_solo",
+    // 교사 주도 동기화 개인전 - 교사가 대시보드에서 숫자를 뽑으면 전원이 같은 숫자를 받고,
+    // 각자 자기 판에 놓는다(공용 덱 + 개인 판). 30초 지나면 맨 왼쪽 빈 칸에 자동 배치.
+    label: "STREAMS 동기화 개인전",
+    hint: "선생님이 뽑는 숫자를 모두 같이 받아요. 빈 칸을 눌러 놓고, 30초가 지나면 자동으로 놓여요.",
+    kind: "streams_broadcast",
+    streamsDrawSeconds: 30,
     maxLength: 0,
   },
   {
@@ -256,23 +260,14 @@ const PLAN: Omit<LessonPlan, "id" | "createdAt" | "updatedAt"> = {
   },
   gameExplainer: empty(),
 
-  progress: {
-    heading: "오늘 할 일 — 함께 잇는 그림 + 우리 학교 규칙 만들기",
-    body:
-      "① 릴레이 그림 — 모둠이 한 그림을 이어 그리기\n" +
-      "② 반복 죄수의 딜레마 — 협력과 배신, 무엇이 이득일까?\n" +
-      "③ STREAMS 개인전 — 숫자 줄기를 길게 이어 점수 내기\n" +
-      "④ 규칙 아이디어 제시 → 서로 감상·피드백(익명) → 피드백 반영해 고치기\n" +
-      "⑤ 우리 반 규칙을 하나로 완성하기 → 마음일기",
-    url: "",
-  },
+  // 진도 안내 단계 삭제(교사 요청) - 비우면 마음일기와 마침 사이의 '진도 안내' 단계가 사라진다.
+  progress: empty(),
 
   assessment: empty(),
   video: empty(),
 
+  // 성찰 질문 - 기존 3문항 중 3번만 남김(교사 요청, 1·2번 삭제).
   reflectionQuestions: [
-    "오늘 활동에서 마음에 남는 순간은 언제였나요? 무엇 때문에 그랬는지도 함께 적어 주세요.",
-    "‘상대의 눈으로 생각하기’ 를, 이번 주에 친구 관계에서 어떻게 써볼 수 있을까요?",
     "우리 반이 만든 규칙 중, 내가 꼭 지키고 싶은 것 하나와 그 이유를 적어 주세요.",
   ],
   reflectionPublic: false,
@@ -285,7 +280,7 @@ const PLAN: Omit<LessonPlan, "id" | "createdAt" | "updatedAt"> = {
     mvp: "릴레이 그림 (이어 그리기)",
     worksheet: "이어 그리기 돌아보기",
     grill: "반복 죄수의 딜레마",
-    wrapmap: "STREAMS 개인전",
+    wrapmap: "STREAMS 게임",
     problem: "규칙 만들기 · 피드백 반영",
     gallery: "서로 감상·피드백",
     build: "우리 학교 규칙 완성",
@@ -356,7 +351,7 @@ async function main(): Promise<void> {
   console.log("  [problem] 규칙 rows + 피드백 → [gallery] 서로 감상·피드백(익명) → [build] 규칙 완성 → 마음일기");
   console.log("\n릴레이 그림: 교사 대시보드에서 [모둠 나누기] → 학생이 차례로 이어 그림 → [건너뛰기]로 막힌 턴 넘김 → [공개].");
   console.log("★ 프라이버시: galleryAnswerKeys: [\"rule_ideas\"] 하나뿐 — 릴레이는 별도 공개 경로. 성찰·게임 답 비공개.");
-  console.log("⚠ 코드(relay_draw·dilemma_game·streams_solo·rules_result·라우트)라 main 배포 후 화면에 뜹니다. AI 집계는 GEMINI_API_KEY 필요.");
+  console.log("⚠ 코드(relay_draw·dilemma_game·streams_broadcast·rules_result·라우트)라 main 배포 후 화면에 뜹니다. AI 집계는 GEMINI_API_KEY 필요.");
   console.log("세션 열기(목요일 1기): node --env-file=.env.local scripts/open-mt7-thu1.ts [--rehearsal]");
   process.exit(0);
 }
