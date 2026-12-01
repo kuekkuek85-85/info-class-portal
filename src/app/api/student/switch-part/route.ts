@@ -35,8 +35,11 @@ export async function POST(request: Request) {
     if (targetId === current.id) return ok({ sessionId: targetId });
 
     const target = await getSession(targetId);
-    if (!target || isSessionClosed(target)) return fail("session_expired", "그 part 는 지금 열려 있지 않아요.");
-    if (target.status === "scheduled") await setSessionStatus(target.id, "active");
+    if (!target) return fail("session_expired", "그 part 는 지금 열려 있지 않아요.");
+    // 지금 세션이 열려 있으면, 시작 전이거나 종료됐던 다른 part 는 여기서 연다(교사가 하루에 여러 번 여닫는다)
+    if (isSessionClosed(current)) return fail("session_expired");
+    if (target.status !== "active") await setSessionStatus(target.id, "active");
+    else if (isSessionClosed(target)) return fail("session_expired", "그 part 는 지금 열려 있지 않아요.");
 
     await recordAttendance({
       studentId: me.studentId,

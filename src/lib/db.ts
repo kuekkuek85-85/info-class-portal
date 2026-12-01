@@ -377,6 +377,12 @@ export function isSessionClosed(session: ClassSession, now: Date = new Date()): 
   if (session.rehearsal) return dateKeyKST(now) > session.date;
 
   /*
+   * part 보충 세션(partSessions)은 교사가 하루에 여러 번 열고 닫는다(2교시에 열었다 닫고 방과 후에 다시).
+   * 여섯 시간 자동 만료 대신 교사의 수업 종료와 날짜로만 닫는다.
+   */
+  if ((session.partSessions?.length ?? 0) > 0) return dateKeyKST(now) > session.date;
+
+  /*
    * 교시 시각을 아는 수업은 **그 시각만** 본다.
    *
    * 시간 상한을 함께 걸면 미리 열어 둔 수업이 정작 수업 날 닫혀 있다 — 하루 전에
@@ -600,8 +606,18 @@ export async function deleteSession(id: string): Promise<void> {
 
 export async function setSessionStatus(id: string, status: SessionStatus): Promise<void> {
   const patch: Partial<ClassSession> = { status };
-  if (status === "active") patch.startedAt = Date.now();
+  if (status === "active") {
+    patch.startedAt = Date.now();
+    /*
+     * 종료했던 수업을 다시 시작하면 종료 직전 단계로 되돌린다. 종료는 단계를 done 으로 바꾸므로,
+     * 이게 없으면 다시 연 수업이 학생에게 끝 화면만 보인다(보충 세션처럼 하루에 여러 번 여닫는 경우).
+     */
+    const current = await getSession(id);
+    if (current?.phase === "done" && current.phaseBeforeEnd) patch.phase = current.phaseBeforeEnd;
+  }
   if (status === "ended") {
+    const current = await getSession(id);
+    if (current && current.phase !== "done") patch.phaseBeforeEnd = current.phase;
     patch.endedAt = Date.now();
     patch.phase = "done";
   }

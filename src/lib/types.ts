@@ -1962,6 +1962,8 @@ export interface ClassSession {
    * roster 는 그 part 를 해야 하는 학번 - 없는 학생에게는 「해당 없음」 으로 안내한다.
    */
   partSessions?: { sessionId: string; label: string; roster: string[] }[];
+  /** 수업 종료 직전 단계 - 종료했던 수업을 다시 시작하면 이 단계로 돌아간다 (db.ts setSessionStatus) */
+  phaseBeforeEnd?: LessonPhase;
   /**
    * 화면에 쓸 분반 이름 ("화요일 1기").
    *

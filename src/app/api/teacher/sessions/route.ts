@@ -343,6 +343,18 @@ export async function PATCH(request: Request) {
     }
     if (body.status && ["scheduled", "active", "ended"].includes(body.status)) {
       await setSessionStatus(body.id, body.status);
+      /*
+       * part 보충 세션(리포트 ① + 2부)은 코드가 있는 세션을 종료하면 다른 part 도 같이 닫는다.
+       * 다시 시작할 때는 다른 part 를 건드리지 않는다 - 학생이 part 단추로 넘어갈 때 저절로 열린다.
+       */
+      if (body.status === "ended") {
+        const main = await getSession(body.id);
+        for (const p of main?.partSessions ?? []) {
+          if (p.sessionId === body.id) continue;
+          const other = await getSession(p.sessionId);
+          if (other && other.status !== "ended") await setSessionStatus(p.sessionId, "ended");
+        }
+      }
     }
 
     return ok();
