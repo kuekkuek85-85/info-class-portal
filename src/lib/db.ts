@@ -6,7 +6,16 @@ import { dateKeyKST } from "./datetime";
 import { db } from "./firebase-admin";
 import { pickSeat, type SeatMap, type SeatPick } from "./name-entry";
 import { recordCommentId } from "./record-comment-id";
-import { DEFAULT_RELAY_TOPICS, splitIntoGroups, type RelayGroup } from "./relay";
+import {
+  DEFAULT_RELAY_TOPICS,
+  freshPresentIds,
+  isTurnExpired,
+  planAutoAdvance,
+  planLateJoins,
+  splitIntoGroups,
+  turnStartOf,
+  type RelayGroup,
+} from "./relay";
 import { BOARD_SIZE, emptyBoard, makeDeck, shuffle, type Slot } from "./streams";
 import {
   boardDocId,
@@ -53,6 +62,8 @@ export const COLLECTIONS = {
   artifactFeedbacks: "artifactFeedbacks",
   /** 릴레이 그림 모둠 상태 (relay_draw). 문서 ID = `수업ID__g모둠번호`. 이미지가 커서 세션 문서와 분리한다. */
   relayGroups: "relayGroups",
+  /** 릴레이 그림 화면 접속 기록 (relay_draw). 문서 ID = `수업ID__학번`. 출석과 별개로 최근 접속 시각만 둔다. */
+  relayPresence: "relayPresence",
   /**
    * STREAMS 동기화 개인전(streams_broadcast)의 공유 매치 상태. 문서 ID = 세션ID.
    * 공용 셔플 덱·뽑은 장수·타임스탬프를 담는다(교사만 쓰고 학생은 폴링으로 읽음).
@@ -1836,10 +1847,61 @@ export async function purge(target: PurgeTarget): Promise<number> {
 
 // ------------------------------------------------- 릴레이 그림 (relay_draw)
 
+/** 한 학생의 릴레이 화면 접속 기록. 문서 ID = `수업ID__학번`. 출석(attendance)과 별개다. */
+interface RelayPresenceDoc {
+  sessionId: string;
+  studentId: string;
+  seenAt: number;
+}
+
+/** 같은 학생의 접속 기록 쓰기를 이 간격 안에서는 건너뛴다(쓰기 수 줄이기, 인스턴스 메모리 기준). */
+const RELAY_PRESENCE_WRITE_MS = 10_000;
+const relayPresenceWrittenAt = new Map<string, number>();
+
+/** 학생이 릴레이 화면에서 폴링할 때 부른다. 최근 접속 시각만 남긴다. */
+export async function touchRelayPresence(sessionId: string, studentId: string): Promise<void> {
+  const id = entryId(sessionId, studentId);
+  const now = Date.now();
+  const last = relayPresenceWrittenAt.get(id) ?? 0;
+  if (now - last < RELAY_PRESENCE_WRITE_MS) return;
+  if (relayPresenceWrittenAt.size > 2000) relayPresenceWrittenAt.clear();
+  relayPresenceWrittenAt.set(id, now);
+  const doc: RelayPresenceDoc = { sessionId, studentId, seenAt: now };
+  await db().collection(COLLECTIONS.relayPresence).doc(id).set(doc);
+}
+
+/** 이 수업의 릴레이 화면 접속 기록 전체. */
+export async function listRelayPresence(sessionId: string): Promise<RelayPresenceDoc[]> {
+  const snap = await db()
+    .collection(COLLECTIONS.relayPresence)
+    .where("sessionId", "==", sessionId)
+    .get();
+  return snap.docs.map((d) => d.data() as RelayPresenceDoc);
+}
+
+/** 지금 릴레이 화면에 있는 학번 집합(최근 접속). studentIds 를 주면 그 학생들만 읽는다. */
+export async function relayPresentIds(sessionId: string, studentIds?: string[]): Promise<Set<string>> {
+  let rows: RelayPresenceDoc[];
+  if (studentIds) {
+    if (studentIds.length === 0) return new Set();
+    const refs = studentIds.map((id) =>
+      db().collection(COLLECTIONS.relayPresence).doc(entryId(sessionId, id)),
+    );
+    const snaps = await db().getAll(...refs);
+    rows = snaps.filter((s) => s.exists).map((s) => s.data() as RelayPresenceDoc);
+  } else {
+    rows = await listRelayPresence(sessionId);
+  }
+  return freshPresentIds(rows, Date.now());
+}
+
 /**
- * 릴레이 그림 모둠을 새로 나눈다. 접속(출석)한 학번을 섞어 N모둠으로 가르고, 각 모둠 안은
- * 학번 순(턴 순서)으로 정렬한다. 주제는 풀에서 모둠마다 하나씩(섞어) 뽑는다. 기존 모둠은 지운다.
- * 반환: 만든 모둠 수.
+ * 릴레이 그림 모둠을 새로 나눈다. 넘겨받은 학번(지금 릴레이 화면에 있는 출석 학생)을 섞어
+ * N모둠으로 가르고, 각 모둠 안은 학번 순(턴 순서)으로 정렬한다. 주제는 풀에서 모둠마다 하나씩
+ * 뽑는다. 기존 모둠은 지운다.
+ *
+ * 트랜잭션 하나로 세션의 relayGeneration 을 1 올리고, 공개를 잠그고(relayReveal=false), 모둠을
+ * 만든다. 두 교사 탭이 동시에 눌러도 세션 문서 충돌로 직렬화되고, 옛 세대 화면의 제출은 거절된다.
  */
 export async function setupRelayGroups(input: {
   sessionId: string;
@@ -1849,41 +1911,54 @@ export async function setupRelayGroups(input: {
   nameOf: (studentId: string) => string;
   groupCount: number;
   topics: string[];
-}): Promise<number> {
+}): Promise<{ groups: number; generation: number }> {
   const groups = splitIntoGroups(shuffle(input.studentIds), input.groupCount);
   const pool = shuffle(input.topics.length ? input.topics : [...DEFAULT_RELAY_TOPICS]);
-
-  const existing = await db()
+  const sessionRef = db().collection(COLLECTIONS.classSessions).doc(input.sessionId);
+  const groupsQuery = db()
     .collection(COLLECTIONS.relayGroups)
-    .where("sessionId", "==", input.sessionId)
-    .get();
+    .where("sessionId", "==", input.sessionId);
 
-  const batch = db().batch();
-  for (const doc of existing.docs) batch.delete(doc.ref);
+  const generation = await db().runTransaction(async (tx) => {
+    const sessionSnap = await tx.get(sessionRef);
+    const existing = await tx.get(groupsQuery);
+    const prev = (sessionSnap.data() as { relayGeneration?: number } | undefined)?.relayGeneration;
+    const gen = (typeof prev === "number" ? prev : 0) + 1;
 
-  const now = Date.now();
-  groups.forEach((members, i) => {
-    const groupNo = i + 1;
-    const id = `${input.sessionId}__g${groupNo}`;
-    const group: RelayGroup = {
-      id,
-      sessionId: input.sessionId,
-      classNo: input.classNo,
-      activityId: input.activityId,
-      groupNo,
-      members,
-      memberNames: members.map(input.nameOf),
-      topic: pool[i % pool.length] ?? "자유 주제",
-      image: "",
-      turnIndex: 0,
-      status: "drawing",
-      rev: 0,
-      updatedAt: now,
-    };
-    batch.set(db().collection(COLLECTIONS.relayGroups).doc(id), group);
+    const now = Date.now();
+    const newIds = new Set<string>();
+    groups.forEach((members, i) => {
+      const groupNo = i + 1;
+      const id = `${input.sessionId}__g${groupNo}`;
+      newIds.add(id);
+      const group: RelayGroup = {
+        id,
+        sessionId: input.sessionId,
+        classNo: input.classNo,
+        activityId: input.activityId,
+        groupNo,
+        members,
+        memberNames: members.map(input.nameOf),
+        topic: pool[i % pool.length] ?? "자유 주제",
+        image: "",
+        turnIndex: 0,
+        status: "drawing",
+        rev: 0,
+        updatedAt: now,
+        turnStartedAt: now,
+        drawerSeenAt: 0,
+        generation: gen,
+      };
+      tx.set(db().collection(COLLECTIONS.relayGroups).doc(id), group);
+    });
+    for (const doc of existing.docs) {
+      if (!newIds.has(doc.id)) tx.delete(doc.ref);
+    }
+    tx.set(sessionRef, { relayGeneration: gen, relayReveal: false }, { merge: true });
+    return gen;
   });
-  await batch.commit();
-  return groups.length;
+  invalidateSessionCache(input.sessionId);
+  return { groups: groups.length, generation };
 }
 
 /** 이 수업의 모든 릴레이 모둠(모둠번호 순). */
@@ -1904,15 +1979,21 @@ export async function getRelayGroupForStudent(
   return groups.find((g) => g.members.includes(studentId)) ?? null;
 }
 
+/** 턴이 바뀔 때 같이 적는 값. 새 차례 시작 시각과 비운 하트비트. */
+function newTurnFields(now: number): Pick<RelayGroup, "turnStartedAt" | "drawerSeenAt" | "updatedAt"> {
+  return { turnStartedAt: now, drawerSeenAt: 0, updatedAt: now };
+}
+
 /**
  * 내 차례일 때 이어 그린 이미지를 제출하고 턴을 넘긴다. 동시 제출 충돌은 트랜잭션으로 막는다
- * (현재 턴의 학생만, 지금 상태가 drawing 일 때만 통과).
+ * (현재 턴의 학생만, 지금 상태가 drawing 일 때만 통과). generation 을 주면 모둠 세대와 같을 때만
+ * 받는다(새 판이 시작된 뒤 옛 화면의 제출 방지). 세대가 없는 옛 문서는 검사하지 않는다.
  */
 export async function submitRelayTurn(input: {
   sessionId: string;
   studentId: string;
   image: string;
-  topic?: string;
+  generation?: number;
 }): Promise<{ ok: boolean; reason?: string; group?: RelayGroup }> {
   const mine = await getRelayGroupForStudent(input.sessionId, input.studentId);
   if (!mine) return { ok: false, reason: "no_group" };
@@ -1922,13 +2003,19 @@ export async function submitRelayTurn(input: {
     const snap = await tx.get(ref);
     if (!snap.exists) return { ok: false, reason: "gone" };
     const g = snap.data() as RelayGroup;
+    if (
+      typeof input.generation === "number" &&
+      typeof g.generation === "number" &&
+      g.generation !== input.generation
+    ) {
+      return { ok: false, reason: "stale" };
+    }
     if (g.status !== "drawing") return { ok: false, reason: "done" };
     if (g.members[g.turnIndex] !== input.studentId) return { ok: false, reason: "not_your_turn" };
 
     const turnIndex = g.turnIndex + 1;
     const status: RelayGroup["status"] = turnIndex >= g.members.length ? "done" : "drawing";
-    // 주제는 모둠 나누기 때 배정된 것으로 고정 — 학생 제출의 topic 인자는 무시한다(부적절 입력
-    // 원천 차단). input.topic 은 하위호환으로 받되 반영하지 않는다.
+    // 주제는 모둠 나누기 때 배정된 것으로 고정이라 학생 제출로 바꾸지 않는다.
     const updated: RelayGroup = {
       ...g,
       image: input.image,
@@ -1936,7 +2023,7 @@ export async function submitRelayTurn(input: {
       turnIndex,
       status,
       rev: g.rev + 1,
-      updatedAt: Date.now(),
+      ...newTurnFields(Date.now()),
     };
     tx.set(ref, updated);
     return { ok: true, group: updated };
@@ -1953,76 +2040,177 @@ export async function skipRelayTurn(sessionId: string, groupNo: number): Promise
     if (g.status !== "drawing") return false;
     const turnIndex = g.turnIndex + 1;
     const status: RelayGroup["status"] = turnIndex >= g.members.length ? "done" : "drawing";
-    tx.set(ref, { ...g, turnIndex, status, rev: g.rev + 1, updatedAt: Date.now() });
+    tx.set(ref, { ...g, turnIndex, status, rev: g.rev + 1, ...newTurnFields(Date.now()) });
     return true;
   });
 }
 
 /**
- * 멈춘 턴 자동 넘김 — **현재 그릴 학생이 접속해 있지 않을 때만**(결석) 다음 사람으로 넘긴다.
- *
- * 왜 필요한가: 결석 학생이 그릴 차례가 되면 그 학생 클라이언트가 없어 20초 자동 제출이 안
- * 일어나 모둠이 막힌다("빠진 친구가 1번이면 막힘").
- *
- * ## 접속한 학생을 억울하게 넘기지 않는 법 (하트비트)
- *
- * 시간만으로 판단하면, 폴링이 조금 늦은 접속 학생을 그 학생 클라이언트가 20초 자동 제출을
- * 하기도 전에 서버가 넘겨 버린다(실제로 그런 사고가 났다). 그래서 **현재 그릴 학생이 최근에
- * 폴링했는지(drawerSeenAt)** 를 본다. 접속해 그리는 중인 학생은 4초마다 폴링하므로 drawerSeenAt
- * 이 최신이라 절대 안 넘어간다(그 학생 클라이언트가 20초에 자동 제출해 넘어간다). 폴링이 끊긴
- * (결석) 학생만, 턴이 제한 시간을 넘기고 하트비트도 끊겼을 때 넘긴다.
+ * 교사가 모둠에서 학생을 뺀다. 아직 차례가 안 온 학생(또는 지금 차례인 학생)만 뺄 수 있다.
+ * 지금 차례인 학생을 빼면 건너뛰기와 같다(다음 사람 차례가 새로 시작). 뺀 학생은 미배정이 되어
+ * 다시 넣을 수 있다.
  */
-/** 현재 그릴 학생의 폴링이 이만큼 끊기면 '접속 안 함(결석)'으로 본다(폴링 4초의 약 2.5배). */
-const RELAY_DRAWER_STALE_MS = 10_000;
+export async function removeRelayMember(
+  sessionId: string,
+  groupNo: number,
+  studentId: string,
+): Promise<{ ok: boolean; reason?: string }> {
+  const ref = db().collection(COLLECTIONS.relayGroups).doc(`${sessionId}__g${groupNo}`);
+  return db().runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) return { ok: false, reason: "gone" };
+    const g = snap.data() as RelayGroup;
+    const idx = g.members.indexOf(studentId);
+    if (idx < 0) return { ok: false, reason: "not_member" };
+    if (g.status !== "drawing" || idx < g.turnIndex) return { ok: false, reason: "already_drew" };
+    const members = g.members.filter((_, i) => i !== idx);
+    const memberNames = g.memberNames.filter((_, i) => i !== idx);
+    const status: RelayGroup["status"] = g.turnIndex >= members.length ? "done" : "drawing";
+    const now = Date.now();
+    const turnFields =
+      idx === g.turnIndex
+        ? newTurnFields(now)
+        : { updatedAt: now, turnStartedAt: turnStartOf(g) };
+    tx.set(ref, { ...g, members, memberNames, status, rev: g.rev + 1, ...turnFields });
+    return { ok: true };
+  });
+}
 
-/** 그릴 학생이 접속(폴링)하고 있지 않고 턴 시간이 지났으면 다음 사람으로 넘긴다. 트랜잭션 안에서 재검사. */
-async function advanceRelayIfDrawerAbsent(groupId: string, turnSeconds: number): Promise<boolean> {
+/**
+ * 늦게 온 학생(릴레이 화면에는 있지만 어떤 모둠에도 없는 학생)을 모둠 순서 맨 뒤에 붙인다.
+ * 그리는 중인 모둠 가운데 인원이 가장 적은 곳을 먼저 고르고, 모두 끝났으면 가장 작은 완료
+ * 모둠을 다시 그리기 상태로 되살린다(planLateJoins). 반환: 실제로 넣은 학생 수.
+ */
+export async function addLateRelayStudents(
+  sessionId: string,
+  studentIds: string[],
+  nameOf: (studentId: string) => string,
+): Promise<number> {
+  const groupsQuery = db().collection(COLLECTIONS.relayGroups).where("sessionId", "==", sessionId);
+  return db().runTransaction(async (tx) => {
+    const snap = await tx.get(groupsQuery);
+    const groups = snap.docs.map((d) => d.data() as RelayGroup);
+    if (groups.length === 0) return 0;
+    const assigned = new Set(groups.flatMap((g) => g.members));
+    const ids = [...new Set(studentIds)].filter((id) => !assigned.has(id));
+    if (ids.length === 0) return 0;
+
+    const plan = planLateJoins(
+      groups.map((g) => ({ groupNo: g.groupNo, size: g.members.length, done: g.status === "done" })),
+      ids,
+    );
+    const now = Date.now();
+    let added = 0;
+    for (const g of groups) {
+      const extra = plan.get(g.groupNo);
+      if (!extra || extra.length === 0) continue;
+      const members = [...g.members, ...extra];
+      const memberNames = [...g.memberNames, ...extra.map(nameOf)];
+      // 옛 문서(turnStartedAt 없음)도 진행 중인 턴 시작 시각을 그대로 옮겨 적어, updatedAt 이
+      // 바뀌어도 지금 턴 시간이 늘어나지 않게 한다.
+      const next: RelayGroup =
+        g.status === "done"
+          ? {
+              ...g,
+              members,
+              memberNames,
+              status: "drawing",
+              turnIndex: g.members.length,
+              rev: g.rev + 1,
+              ...newTurnFields(now),
+            }
+          : {
+              ...g,
+              members,
+              memberNames,
+              rev: g.rev + 1,
+              updatedAt: now,
+              turnStartedAt: turnStartOf(g),
+            };
+      tx.set(db().collection(COLLECTIONS.relayGroups).doc(g.id), next);
+      added += extra.length;
+    }
+    return added;
+  });
+}
+
+/**
+ * 멈춘 턴을 서버가 넘긴다(트랜잭션 안에서 다시 검사). 규칙은 relay.ts 의 isTurnExpired 와
+ * planAutoAdvance 에 있다:
+ *  - 턴 시간이 지나고 그릴 학생의 하트비트가 끊겼으면 넘긴다(결석).
+ *  - 하트비트가 있어도 턴 시간 + 하드 유예가 지나면 무조건 넘긴다(자동 제출 실패, 새로고침
+ *    반복 등으로 생기는 무한 대기 방지).
+ *  - 다음 차례 학생이 릴레이 화면에 없으면 같은 처리에서 바로 이어서 넘긴다(최대 횟수 제한).
+ */
+async function advanceExpiredRelayTurn(
+  groupId: string,
+  turnSeconds: number,
+  presentIds: ReadonlySet<string>,
+): Promise<boolean> {
   const ref = db().collection(COLLECTIONS.relayGroups).doc(groupId);
   return db().runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     if (!snap.exists) return false;
     const g = snap.data() as RelayGroup;
-    if (g.status !== "drawing") return false;
     const now = Date.now();
-    if (now - g.updatedAt <= turnSeconds * 1000) return false; // 아직 턴 시간 안 지남
-    if (now - (g.drawerSeenAt ?? 0) <= RELAY_DRAWER_STALE_MS) return false; // 그릴 학생 접속 중 → 넘기지 않음
-    const turnIndex = g.turnIndex + 1;
-    const status: RelayGroup["status"] = turnIndex >= g.members.length ? "done" : "drawing";
-    // 다음 사람의 하트비트는 비워 둔다(그 사람이 처음 폴링할 때 채워짐).
-    tx.set(ref, { ...g, turnIndex, status, rev: g.rev + 1, updatedAt: now, drawerSeenAt: 0 });
+    const plan = planAutoAdvance(g, now, turnSeconds, presentIds);
+    if (plan.steps === 0) return false;
+    tx.set(ref, {
+      ...g,
+      turnIndex: plan.turnIndex,
+      status: plan.status,
+      rev: g.rev + 1,
+      ...newTurnFields(now),
+    });
     return true;
   });
 }
 
-/** 세션의 모든 모둠에서, 그릴 학생이 결석인 멈춘 턴을 자동으로 넘긴다(교사 폴링용). 넘긴 모둠 수 반환. */
-export async function autoAdvanceStaleRelayTurns(sessionId: string, turnSeconds: number): Promise<number> {
+/** 세션의 모든 모둠에서 멈춘 턴을 넘긴다(교사 폴링용). 넘긴 모둠 수 반환. */
+export async function autoAdvanceStaleRelayTurns(
+  sessionId: string,
+  turnSeconds: number,
+  presentIds: ReadonlySet<string> = new Set(),
+): Promise<number> {
   if (!turnSeconds || turnSeconds <= 0) return 0;
   const groups = await listRelayGroups(sessionId);
   const now = Date.now();
   let advanced = 0;
   for (const g of groups) {
-    if (g.status !== "drawing") continue;
-    if (now - g.updatedAt <= turnSeconds * 1000) continue;
-    if (now - (g.drawerSeenAt ?? 0) <= RELAY_DRAWER_STALE_MS) continue;
-    if (await advanceRelayIfDrawerAbsent(g.id, turnSeconds)) advanced += 1;
+    if (!isTurnExpired(g, now, turnSeconds)) continue;
+    if (await advanceExpiredRelayTurn(g.id, turnSeconds, presentIds)) advanced += 1;
   }
   return advanced;
 }
 
 /**
- * 학생 폴링 처리 — 내가 지금 그릴 사람이면 하트비트(drawerSeenAt)를 갱신하고(자동 넘김 방지),
- * 아니면 그릴 학생이 결석인 멈춘 턴을 넘긴다. 현재(갱신 후) 내 모둠을 돌려준다.
+ * 학생 폴링 처리. 릴레이 화면 접속 기록을 남기고, 내 모둠의 턴이 만료됐으면 넘긴 뒤, 내가 지금
+ * 그릴 사람이면 하트비트(drawerSeenAt)를 갱신한다. 현재(갱신 후) 내 모둠을 돌려준다.
  */
 export async function pollRelayForStudent(
   sessionId: string,
   studentId: string,
   turnSeconds: number,
 ): Promise<RelayGroup | null> {
-  const mine = await getRelayGroupForStudent(sessionId, studentId);
+  // 접속 기록 실패가 폴링 자체를 막지 않게 한다.
+  await touchRelayPresence(sessionId, studentId).catch((error) =>
+    console.error("[relay] presence", error instanceof Error ? error.message : error),
+  );
+  let mine = await getRelayGroupForStudent(sessionId, studentId);
   if (!mine || mine.status !== "drawing" || !turnSeconds || turnSeconds <= 0) return mine;
 
+  if (isTurnExpired(mine, Date.now(), turnSeconds)) {
+    const present = await relayPresentIds(sessionId, mine.members);
+    if (await advanceExpiredRelayTurn(mine.id, turnSeconds, present)) {
+      const snap = await db().collection(COLLECTIONS.relayGroups).doc(mine.id).get();
+      const fresh = snap.exists ? (snap.data() as RelayGroup) : null;
+      mine = fresh && fresh.members.includes(studentId) ? fresh : null;
+      if (!mine || mine.status !== "drawing") return mine;
+    }
+  }
+
   if (mine.members[mine.turnIndex] === studentId) {
-    // 내가 지금 그릴 사람 → 하트비트 갱신(자동 넘김 방지). turnIndex 가 그대로일 때만.
+    // 내가 지금 그릴 사람이면 하트비트 갱신. turnIndex 가 그대로일 때만.
     const ref = db().collection(COLLECTIONS.relayGroups).doc(mine.id);
     await db().runTransaction(async (tx) => {
       const snap = await tx.get(ref);
@@ -2031,15 +2219,6 @@ export async function pollRelayForStudent(
       if (g.status !== "drawing" || g.members[g.turnIndex] !== studentId) return;
       tx.set(ref, { drawerSeenAt: Date.now() }, { merge: true });
     });
-    return mine;
-  }
-
-  // 다른 모둠원 폴링 → 그릴 학생이 결석이면 넘긴다.
-  const now = Date.now();
-  if (now - mine.updatedAt <= turnSeconds * 1000) return mine;
-  if (now - (mine.drawerSeenAt ?? 0) <= RELAY_DRAWER_STALE_MS) return mine;
-  if (await advanceRelayIfDrawerAbsent(mine.id, turnSeconds)) {
-    return getRelayGroupForStudent(sessionId, studentId);
   }
   return mine;
 }

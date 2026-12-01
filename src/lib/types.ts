@@ -1181,8 +1181,8 @@ export interface WorksheetQuestion {
   dilemmaRounds?: number;
   /**
    * relay_draw 의 제시어(주제) 풀. 교사가 모둠을 나눌 때 이 풀에서 모둠별 주제를 하나씩 뽑는다.
-   * 첫 차례 학생이 직접 주제를 쓰는 것도 허용한다(풀은 기본값·부적절 입력 대비). 안 주면 서버
-   * 기본 풀을 쓴다 (relay.ts 의 DEFAULT_RELAY_TOPICS).
+   * 주제는 배정 뒤 고정이며 학생이 직접 정하거나 바꿀 수 없다(서버가 학생 입력을 받지 않는다).
+   * 안 주면 서버 기본 풀을 쓴다 (relay.ts 의 DEFAULT_RELAY_TOPICS).
    */
   relayTopics?: string[];
   /**
@@ -2023,6 +2023,11 @@ export interface ClassSession {
    * 보고, true 가 되면 모든 모둠 완성 그림을 함께 본다(교사 신호 전엔 잠금).
    */
   relayReveal?: boolean;
+  /**
+   * 릴레이 그림 모둠 나누기 세대. 교사가 모둠을 (다시) 나눌 때마다 1 올라간다. 학생 제출이 다른
+   * 세대 모둠으로 들어가는 것(옛 화면의 제출)을 막는 데 쓴다. 옛 세션에는 없다.
+   */
+  relayGeneration?: number;
   /**
    * 라이브 발표 진행 — quizIndex 와 같은 broadcast 패턴(교사만 쓰고 학생이 폴링으로 읽음).
    *
