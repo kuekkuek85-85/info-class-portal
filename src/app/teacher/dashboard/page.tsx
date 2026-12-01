@@ -44,6 +44,8 @@ const POLL_INTERVAL_MS = 20_000;
 
 interface SessionRow {
   id: string;
+  /** 반이 섞인 보충 세션(수행평가 보충). 켜져 있으면 「수업 진행」 단계 단추를 숨긴다 */
+  rosterOnly?: boolean;
   classNo: number;
   period: number;
   lessonNo: number;
@@ -1118,6 +1120,16 @@ function Dashboard() {
             </section>
           )}
 
+          {/*
+            보충 세션(rosterOnly)은 학생이 한 화면(활동지 쓰기)에서 끝까지 한다. 단계 단추를 숨겨
+            교사가 실수로 단계를 넘기지 않게 한다. 정규·분반 세션은 아래 원래 카드 그대로.
+          */}
+          {session.rosterOnly ? (
+            <section className="card">
+              <p className="t-body-sm">보충 세션은 단계를 넘기지 않아요. 학생이 한 화면에서 끝까지 합니다.</p>
+            </section>
+          ) : (
+            <>
           {/* 학생 화면은 여기서 정한 단계만 보여준다. 학생은 스스로 옮길 수 없다. */}
           <section className="card flex flex-col gap-4">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -1186,6 +1198,8 @@ function Dashboard() {
               </button>
             </div>
           </section>
+            </>
+          )}
 
           {/*
             라이브 발표 진행 — presentationPhase 단계일 때만 뜨는 제어 패널(퀴즈 패널과 같은 조건부 방식).
