@@ -109,6 +109,8 @@ interface LessonData {
     title: string;
     /** 분반으로 여는 수업이면 그 이름 ("화요일 1기"). 있으면 반·차시 번호를 감춘다 */
     groupLabel?: string;
+    /** 보충 세션의 part 고르기 (리포트 ① / 2부). 없으면 빈 배열 */
+    parts?: { sessionId: string; label: string; current: boolean; forMe: boolean }[];
     moodCheckEnabled: boolean;
     game: Content;
     gameExplainer: Content;
@@ -1267,6 +1269,45 @@ export default function LessonPage() {
             }
           : {})}
       >
+        {/*
+          보충 세션 part 고르기 - 한 코드로 들어와 리포트 ① / 2부를 오간다 (/api/student/switch-part).
+          나에게 해당하지 않는 part 는 「해당 없음」 으로 알려 준다.
+        */}
+        {(session.parts?.length ?? 0) > 1 && (
+          <section className="mb-5 flex flex-col gap-2 rounded-xl border-2 border-ink bg-cream p-4">
+            <p className="t-subhead">보충할 part 를 골라요</p>
+            <div className="flex flex-wrap gap-2">
+              {session.parts!.map((p) => (
+                <button
+                  key={p.sessionId}
+                  type="button"
+                  disabled={p.current}
+                  onClick={async () => {
+                    const res = await fetch("/api/student/switch-part", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ sessionId: p.sessionId }),
+                    })
+                      .then((x) => x.json())
+                      .catch(() => null);
+                    if (res?.ok) window.location.reload();
+                    else alert(res?.message ?? "다시 눌러 주세요.");
+                  }}
+                  className={`pill t-body-sm ${p.current ? "pill-primary" : "pill-secondary"}`}
+                >
+                  {p.label}
+                  {p.current ? " (지금)" : ""}
+                  {p.forMe ? "" : " · 해당 없음"}
+                </button>
+              ))}
+            </div>
+            <p className="t-caption">
+              {session.parts!.find((p) => p.current)?.forMe === false
+                ? "이 part 는 나에게 해당하지 않아요. 다른 part 를 눌러요."
+                : "해당하는 part 를 모두 끝내요. 쓴 것은 자동으로 저장돼요."}
+            </p>
+          </section>
+        )}
         {/*
           지난 차시(33차) 선생님 피드백 - 34차 단계 화면 맨 위. 카드를 누르면 그 단계로 간다(되돌아가기가 꺼져 있어도).
         */}

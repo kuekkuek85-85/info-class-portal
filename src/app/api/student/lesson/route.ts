@@ -88,6 +88,13 @@ export async function GET() {
           없다 — 22명이 5~8반에서 모여 앉는다. 반 번호는 데이터 통 번호일 뿐이다.
         */
         groupLabel: session.groupLabel ?? "",
+        // 보충 세션의 part 고르기 (types.ts partSessions). 명단은 내보내지 않고 나에게 해당하는지만 싣는다
+        parts: (session.partSessions ?? []).map((p) => ({
+          sessionId: p.sessionId,
+          label: p.label,
+          current: p.sessionId === session.id,
+          forMe: p.roster.includes(me.studentId),
+        })),
         moodCheckEnabled: session.moodCheckEnabled,
         game: present(session.game),
         gameExplainer: present(session.gameExplainer),

@@ -1956,6 +1956,13 @@ export interface ClassSession {
    */
   rosterOnly?: boolean;
   /**
+   * 한 코드로 들어와 여러 활동 통(part)을 오가는 보충 세션 (수행평가1 보충: 리포트 ① + 2부).
+   * 세션 하나에는 활동 통이 하나뿐이라 part 마다 세션 문서를 두고, 학생은 화면 위 단추로 오간다
+   * (/api/student/switch-part 가 학생 쿠키의 세션을 바꾼다). 코드는 첫 part 에만 있다.
+   * roster 는 그 part 를 해야 하는 학번 - 없는 학생에게는 「해당 없음」 으로 안내한다.
+   */
+  partSessions?: { sessionId: string; label: string; roster: string[] }[];
+  /**
    * 화면에 쓸 분반 이름 ("화요일 1기").
    *
    * 차시 계획에서 찾아 쓸 수도 있지만, 그러면 수업 목록을 그릴 때마다 계획 문서를
