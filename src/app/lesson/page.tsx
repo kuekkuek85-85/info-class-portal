@@ -129,7 +129,7 @@ interface LessonData {
     reflectionPublic: boolean;
     /** 학생이 지나온 단계로 되돌아갈 수 있는가 */
     freeNavigation?: boolean;
-    /** "다 했어요 — 선생님께 알리기" 버튼 숨김 여부(24차~). 기본 false=보임 */
+    /** "다 했어요 - 선생님께 알리기" 버튼 숨김 여부(24차~). 기본 false=보임 */
     hideDoneButton?: boolean;
     /** 접속 직후 앱 링크 제출 모달을 띄울 학번 목록. 비면 아무에게도 안 뜸 */
     linkPromptStudentIds?: string[];
