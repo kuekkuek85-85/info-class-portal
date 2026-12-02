@@ -109,6 +109,8 @@ interface LessonData {
     title: string;
     /** 분반으로 여는 수업이면 그 이름 ("화요일 1기"). 있으면 반·차시 번호를 감춘다 */
     groupLabel?: string;
+    /** 이 수업 전에 이미 통과한 학생인가 (12/2 35차) */
+    prePassed?: boolean;
     /** 보충 세션의 part 고르기 (리포트 ① / 2부). 없으면 빈 배열 */
     parts?: { sessionId: string; label: string; current: boolean; forMe: boolean }[];
     moodCheckEnabled: boolean;
@@ -1269,6 +1271,18 @@ export default function LessonPage() {
             }
           : {})}
       >
+        {/*
+          이미 통과한 학생 - 마음 체크인을 마친 뒤 「이미 통과」 카드와 게임 모음 단추. 나머지 화면은 그대로 둔다.
+        */}
+        {session.prePassed && (!session.moodCheckEnabled || moodSaved) && (
+          <section className="mb-5 flex flex-col gap-2 rounded-xl border-2 border-ink bg-lime p-4">
+            <p className="t-subhead">이미 통과했어요! 수고했어요. 👏</p>
+            <p className="t-body-sm">선생님 검토를 지난 시간에 통과했어요. 남은 시간은 게임 모음에서 자유롭게 보내요.</p>
+            <a href="/games" className="pill pill-primary t-body self-start">
+              게임 모음으로 가기
+            </a>
+          </section>
+        )}
         {/*
           보충 세션 part 고르기 - 한 코드로 들어와 리포트 ① / 2부를 오간다 (/api/student/switch-part).
           나에게 해당하지 않는 part 는 「해당 없음」 으로 알려 준다.

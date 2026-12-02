@@ -1962,6 +1962,12 @@ export interface ClassSession {
    * roster 는 그 part 를 해야 하는 학번 - 없는 학생에게는 「해당 없음」 으로 안내한다.
    */
   partSessions?: { sessionId: string; label: string; roster: string[] }[];
+  /**
+   * 이 수업 전에 이미 통과한 학번 (12/2 35차: 지난 차시에 선생님이 「고생하셨습니다」를 준 학생).
+   * 들어오면 학생 화면에 「이미 통과」 카드와 게임 모음 단추가 뜨고, 대시보드 단계 검토 보드에서
+   * 바로 「통과」 묶음에 선다(입장할 때 출석에 통과를 적는다 - student/confirm).
+   */
+  prePassed?: string[];
   /** 수업 종료 직전 단계 - 종료했던 수업을 다시 시작하면 이 단계로 돌아간다 (db.ts setSessionStatus) */
   phaseBeforeEnd?: LessonPhase;
   /**

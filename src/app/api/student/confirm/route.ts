@@ -5,6 +5,7 @@ import {
   getStudent,
   isSessionClosed,
   recordAttendance,
+  markAttendancePrePassed,
   setSessionStatus,
   upsertStudents,
 } from "@/lib/db";
@@ -75,6 +76,11 @@ export async function POST(request: Request) {
       date: session.date,
       joinedAt: Date.now(),
     });
+
+    // 이미 통과한 학생(prePassed)은 이 수업 대시보드에서도 바로 「통과」 묶음에 서게 출석에 적는다
+    if ((session.prePassed ?? []).includes(parsed.studentId)) {
+      await markAttendancePrePassed(session.id, parsed.studentId);
+    }
 
     /*
      * 지난 차시에서 이어지는 학생은 제출 단계를 물려받는다.

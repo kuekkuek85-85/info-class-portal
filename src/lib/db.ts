@@ -1641,6 +1641,14 @@ export async function setAttendanceStepReview(
 }
 
 /** 이 수업에서 단계 검토를 요청한 시각 (34차 instantUnlock: 이 수업 요청만 게임을 연다). 없으면 null */
+/** 이미 통과한 학생(session.prePassed)을 출석에 「통과」로 적는다. 이 수업에서 이미 판정이 있으면(교사가 다시 본 경우) 건드리지 않는다 */
+export async function markAttendancePrePassed(sessionId: string, studentId: string): Promise<void> {
+  const ref = db().collection(COLLECTIONS.attendance).doc(entryId(sessionId, studentId));
+  const snap = await ref.get();
+  if (!snap.exists || (snap.data() as { stepVerdict?: string }).stepVerdict) return;
+  await ref.set({ stepReviewedAt: Date.now(), stepVerdict: "good" }, { merge: true });
+}
+
 export async function getAttendanceStepRequestedAt(sessionId: string, studentId: string): Promise<number | null> {
   const snap = await db().collection(COLLECTIONS.attendance).doc(entryId(sessionId, studentId)).get();
   const at = snap.exists ? (snap.data() as { stepReviewRequestedAt?: number }).stepReviewRequestedAt : undefined;
