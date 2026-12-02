@@ -20,7 +20,6 @@ const CLASS_GAMES: { label: string; url: string }[] = [
   { label: "끝없는 계단", url: "https://endless-stairs-game.vercel.app/" },
   { label: "스네이크", url: "https://snake-game-iota-puce.vercel.app/" },
   { label: "과일 상자", url: "https://fruit-box-game-delta.vercel.app/" },
-  { label: "파이썬 타자 도우미", url: "https://python-typing-helper.vercel.app/" },
 ];
 
 export default function GamesPage() {
