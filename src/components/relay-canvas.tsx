@@ -82,16 +82,42 @@ export const RelayCanvas = forwardRef<
     redraw();
   }, [background, redraw]);
 
+  // 테두리·여백 두께. 획을 시작할 때 한 번 읽어 둔다(움직일 때마다 읽으면 손이 걸린다).
+  const insetRef = useRef({ left: 0, right: 0, top: 0, bottom: 0 });
+
+  function readInset(canvas: HTMLCanvasElement) {
+    const s = getComputedStyle(canvas);
+    const px = (v: string) => parseFloat(v) || 0;
+    insetRef.current = {
+      left: px(s.borderLeftWidth) + px(s.paddingLeft),
+      right: px(s.borderRightWidth) + px(s.paddingRight),
+      top: px(s.borderTopWidth) + px(s.paddingTop),
+      bottom: px(s.borderBottomWidth) + px(s.paddingBottom),
+    };
+  }
+
+  /**
+   * 화면 좌표 → 논리 좌표(480x360). 테두리와 안쪽 여백을 빼고 센다.
+   * 예전엔 className 의 "block" 이 같은 이름의 디자인 클래스(여백 32px)와 겹쳐
+   * 펜 끝과 선이 어긋났다(12/3 교사 제보). draw-board 와 같은 방식으로 고쳤다.
+   */
   function toLogical(event: React.PointerEvent<HTMLCanvasElement>): [number, number] {
     const rect = event.currentTarget.getBoundingClientRect();
-    const x = ((event.clientX - rect.left) / rect.width) * W;
-    const y = ((event.clientY - rect.top) / rect.height) * H;
+    const inset = insetRef.current;
+    const left = rect.left + inset.left;
+    const top = rect.top + inset.top;
+    const width = rect.width - inset.left - inset.right;
+    const height = rect.height - inset.top - inset.bottom;
+    if (width <= 0 || height <= 0) return [0, 0];
+    const x = ((event.clientX - left) / width) * W;
+    const y = ((event.clientY - top) / height) * H;
     return [Math.max(0, Math.min(W, x)), Math.max(0, Math.min(H, y))];
   }
 
   function handleDown(event: React.PointerEvent<HTMLCanvasElement>) {
     if (disabled || submitting) return;
     event.currentTarget.setPointerCapture(event.pointerId);
+    readInset(event.currentTarget);
     const [x, y] = toLogical(event);
     drawingRef.current = {
       color: eraser ? ERASER : color,
@@ -165,10 +191,11 @@ export const RelayCanvas = forwardRef<
           onPointerMove={handleMove}
           onPointerUp={handleUp}
           onPointerCancel={handleUp}
-          className="block w-full touch-none rounded-lg border-2 border-ink bg-white"
+          // "block" 클래스는 globals.css 의 디자인 클래스(여백 32px)와 겹치므로 쓰지 않는다.
+          className="w-full touch-none rounded-lg border-2 border-ink bg-white"
           // width:100% 로 열 너비를 채우되, maxWidth 로 '높이 64vh' 에 해당하는 너비 상한을 둔다
           // → 세로가 화면을 넘지 않으면서 가능한 한 크게.
-          style={{ aspectRatio: "4 / 3", maxWidth: "calc(64vh * 4 / 3)" }}
+          style={{ display: "block", aspectRatio: "4 / 3", maxWidth: "calc(64vh * 4 / 3)" }}
         />
       </div>
 
