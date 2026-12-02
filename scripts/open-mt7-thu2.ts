@@ -11,6 +11,18 @@
  *  · 감상은 rule_ideas 한 칸일 때만 켬. 릴레이 그림은 relayGroups 경로(세션별)로 공개.
  *  · 6~7교시 연속이지만 7교시 세션 하나(시작 후 15:55+10분까지 산다).
  * 목2기는 206 을 11/5 에 이미 해서 활동4·5 캐리오버 없음.
+ *
+ * -- --games-only (12/3 교사 결정: "오늘은 게임들만, 천천히 즐기면서") ----------
+ *  규칙 단계(problem 규칙 만들기·피드백 / gallery 서로 감상 / build 규칙 완성)를 세션에서 뺀다.
+ *  계획(공용 시드)과 화2기 세션은 건드리지 않고 이 세션 스냅샷만 바꾼다.
+ *   · phaseOrder: 대기 > 릴레이 그림 > 돌아보기 > 죄수의 딜레마 > STREAMS > 마음일기
+ *   · 규칙 문항(_rule_intro·rule_ideas·rule_feedback·_rules_done_intro·rule_result) 제거
+ *   · 감상 끔(galleryEnabled false, 나가는 칸 없음) - 친구에게 나가는 글이 하나도 없다
+ *   · 규칙으로 이어지던 딜레마 소감 질문과 마음일기 질문을 게임 경험 쪽으로 바꾼다
+ *  규칙 만들기는 다음 목2기 공동체 회기로 옮긴다.
+ *
+ * -- --force -------------------------------------------------------
+ *  이미 있는 세션을 같은 코드로 다시 연다. 진짜 학생(번호 1~29) 출석이 있으면 멈춘다.
  */
 
 import { cert, initializeApp } from "firebase-admin/app";
@@ -48,6 +60,39 @@ const PERIOD = 7;
 
 /** --rehearsal 이면 rehearsal: true (아무 때나 열림, clear-rehearsals 로 정리). */
 const REHEARSAL = process.argv.includes("--rehearsal");
+const GAMES_ONLY = process.argv.includes("--games-only");
+const FORCE = process.argv.includes("--force");
+
+/** 규칙 단계(빼는 쪽) */
+const RULE_PHASES = new Set(["problem", "gallery", "build"]);
+
+/** 게임만 하는 날: 규칙 단계·문항을 빼고, 규칙으로 잇던 질문을 게임 경험 쪽으로 바꾼다 */
+function gamesOnly(content: Record<string, any>): Record<string, any> {
+  const worksheet = (content.activity.worksheet as WorksheetQuestion[])
+    .filter((q) => !RULE_PHASES.has(String(q.phase)))
+    .map((q) =>
+      q.key === "pd_reflect"
+        ? {
+            ...q,
+            label: "계속 배신하면 어떻게 됐나요? 서로 협력하면 무엇이 달라졌나요?",
+            hint: "게임을 떠올리며 한두 줄로 적어 보세요. 이 칸은 나와 선생님만 봐요.",
+          }
+        : q,
+    );
+  const labels = Object.fromEntries(
+    Object.entries(content.phaseLabels as Record<string, string>).filter(([k]) => !RULE_PHASES.has(k)),
+  );
+  return {
+    ...content,
+    title: "디지털 마음 톡톡 7회기(목) - 릴레이 그림 + 함께하는 게임",
+    phaseOrder: (content.phaseOrder as string[]).filter((ph) => !RULE_PHASES.has(ph)),
+    phaseLabels: labels,
+    reflectionQuestions: [
+      "오늘 게임 중 가장 즐거웠던 순간은 언제였나요? 친구와 함께라서 달라진 점이 있었다면 적어 주세요.",
+    ],
+    activity: { ...content.activity, worksheet, galleryEnabled: false, galleryAnswerKeys: [] },
+  };
+}
 
 const EMPTY = { heading: "", body: "", url: "" };
 
@@ -111,7 +156,8 @@ async function main(): Promise<void> {
     kept.push(next);
   }
 
-  const content = planContent(plan, kept);
+  const base = planContent(plan, kept);
+  const content = GAMES_ONLY ? gamesOnly(base) : base;
 
   // 기본은 오늘(KST). --date=YYYY-MM-DD 를 주면 그 날짜로 연다(미리 다음 수업일로 개설할 때).
   const dateArg = process.argv.find((a) => a.startsWith("--date="))?.split("=")[1];
@@ -119,10 +165,24 @@ async function main(): Promise<void> {
   const id = `${today}__${PERIOD}__${GROUP_KEY}`;
   const existing = await db.collection("classSessions").doc(id).get();
 
+  let keptCode = "";
   if (existing.exists) {
     const s = existing.data() as { code: string; status: string };
-    console.log(`이미 있습니다 - ${id} (코드 ${s.code}, ${s.status}). 덮어쓰지 않고 멈춥니다.`);
-    process.exit(0);
+    if (!FORCE) {
+      console.log(`이미 있습니다 - ${id} (코드 ${s.code}, ${s.status}). 덮어쓰지 않고 멈춥니다(다시 열려면 --force).`);
+      process.exit(0);
+    }
+    const att = await db.collection("attendance").where("sessionId", "==", id).get();
+    const real = att.docs.filter((d) => {
+      const n = Number(String((d.data() as { studentId?: string }).studentId ?? "").slice(-2));
+      return n >= 1 && n <= 29;
+    });
+    if (real.length > 0) {
+      console.error(`✗ ${id} 에 진짜 학생 출석 ${real.length}명이 있어 다시 열지 않습니다.`);
+      process.exit(1);
+    }
+    keptCode = s.code;
+    console.log(`↻ --force: 같은 코드 ${keptCode} 로 다시 엽니다(진짜 학생 데이터 없음).`);
   }
 
   const taken = new Set(
@@ -131,13 +191,13 @@ async function main(): Promise<void> {
       .filter((s) => s.status !== "ended" || s.date === today)
       .map((s) => s.code),
   );
-  let code = "";
+  let code = keptCode;
   const reserved = new Set(
     (await db.collection("codeReservations").where("date", "==", today).get()).docs.map(
       (d) => String((d.data() as { code?: string }).code ?? ""),
     ),
   );
-  for (let n = 11; n <= 99; n += 1) {
+  for (let n = 11; n <= 99 && !code; n += 1) {
     if (!taken.has(String(n)) && !reserved.has(String(n))) {
       code = String(n);
       break;
