@@ -13,6 +13,7 @@ import type { WorksheetQuestion } from "@/lib/types";
 /** AI 응답을 90초까지 기다린다(vibe-code.ts TIMEOUT_MS). 함수 시간 상한을 그보다 넉넉히 둔다 */
 export const maxDuration = 120;
 import {
+  codeLimitOf,
   MICROBIT_MANBOGI_BASE,
   vibeCodeGenerate,
   type VibeCodeEntry,
@@ -42,6 +43,8 @@ const WINDOW_MS = 60 * 60_000;
 const MAX_PROMPT = 4000;
 /** 아티팩트에 쌓아 둘 기록 최대 개수 (Firestore 문서 방어). 오래된 것부터 버린다 */
 const MAX_ENTRIES = 12;
+/** html 게임(36차) 기록은 한 개가 수만 자라 최근 6개만 (6 x 4만 + 붙여넣은 코드 < 1MB) */
+const HTML_MAX_ENTRIES = 6;
 /** '내 코드로 이어서' 에 붙여넣을 수 있는 최대 길이 (vibe-code.ts 의 MAX_BASE_CODE 와 같다) */
 const MAX_MINE_CODE = 6000;
 
@@ -145,14 +148,16 @@ export async function POST(request: Request) {
     } else if (question.vibeContinue && body?.from === "mine") {
       const code = (body?.code ?? "").trim();
       if (!code) return fail("invalid_input", "이어서 고칠 내 코드를 붙여넣어 주세요.");
-      if (code.length > MAX_MINE_CODE) {
-        return fail("invalid_input", `코드가 너무 길어요(${MAX_MINE_CODE}자까지). 필요한 부분만 붙여넣어 주세요.`);
+      const mineLimit = target === "html" ? codeLimitOf("html") : MAX_MINE_CODE;
+      if (code.length > mineLimit) {
+        return fail("invalid_input", `코드가 너무 길어요(${mineLimit}자까지). 필요한 부분만 붙여넣어 주세요.`);
       }
       from = "mine";
       baseCode = code;
       startCode = code;
     }
-    if (!baseCode) return fail("server_error", "현재 코드가 준비되지 않았어요. 선생님께 알려 주세요.");
+    // html(36차)은 처음엔 바탕 코드 없이 기획만으로 새로 만든다
+    if (!baseCode && target !== "html") return fail("server_error", "현재 코드가 준비되지 않았어요. 선생님께 알려 주세요.");
 
     if (!rateLimit(`vibecode:${me.studentId}`, PER_STUDENT, WINDOW_MS)) {
       return fail("too_many_attempts", "오늘 AI에게 코드를 받을 수 있는 횟수를 다 썼어요.");
@@ -190,7 +195,8 @@ export async function POST(request: Request) {
     };
     const log: VibeCodeLog = {
       // 오래된 것부터 버리고 최신 MAX_ENTRIES 개만 남긴다 (Firestore 문서 방어).
-      entries: [...latestLog.entries, entry].slice(-MAX_ENTRIES),
+      // html 은 한 기록이 수만 자라 더 적게 남긴다(문서 1MB 방어)
+      entries: [...latestLog.entries, entry].slice(target === "html" ? -HTML_MAX_ENTRIES : -MAX_ENTRIES),
       updatedAt: now,
     };
     // 이 키 하나만 merge 로 쓴다 - answers 전체를 펼쳐 쓰면 생성 중에 학생이 저장한 다른 답을 옛 값으로 덮는다.

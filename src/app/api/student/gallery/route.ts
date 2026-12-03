@@ -345,7 +345,15 @@ export async function GET() {
         .map((row) => ({
           // 정해진 답 칸만 싣는다 — 감정 낱말은 열고 경험 글은 닫는다.
           // 실명 세션이면 author 에 이름을 채우고(익명 세션은 "" 그대로), 답 칸 범위는 그대로다.
-          ...toCard(row, studentById ? displayName(studentById.get(row.studentId)) : "", allowKeys),
+          ...toCard(
+            row,
+            studentById
+              ? displayName(studentById.get(row.studentId))
+              : session.activity?.galleryShowStudentId
+                ? `by ${row.studentId}`
+                : "",
+            allowKeys,
+          ),
           // 꼭 봐야 할 두 편. 자유 선택만 두면 잘 그린 몇 명에게 몰린다 (assignPeers 참조)
           assigned: assignedIds.has(row.id),
           /** 이 활동지가 어느 필터에 걸리는가. 화면은 이것만 보고 거른다 */

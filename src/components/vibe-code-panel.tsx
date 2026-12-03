@@ -25,7 +25,7 @@ interface Log {
 }
 
 /** 대상 — turtle(22차 똥피하기) / microbit(25차 만보기·26차 주사위·27차 가위바위보). 열기 링크·안내·예시가 달라진다. */
-type VibeTarget = "turtle" | "microbit";
+type VibeTarget = "turtle" | "microbit" | "html";
 
 const ONECOMPILER_URL = "https://onecompiler.com/turtle";
 const MAKECODE_URL = "https://makecode.microbit.org/";
@@ -76,6 +76,16 @@ function microbitCopy(noun: string, placeholder: string): VibeCopy {
   };
 }
 
+/** html 문구 (36차 게임 업그레이드). 열기 링크 없이 다음 단계 미리보기에서 실행한다 */
+const HTML_COPY: VibeCopy = {
+  notice: "내가 AI에게 보낸 말과 받은 코드는 저장되고, 선생님이 볼 수 있어요. 게임과 관련된 것만 요청해요.",
+  promptLabel: "AI에게 무엇을 만들어 달라고 할까요?",
+  placeholder: "「기획으로 프롬프트 채우기」를 누르고, 더 하고 싶은 말을 덧붙여요.",
+  openUrl: "",
+  openLabel: "",
+  runHint: "다음 단계(미리보기)에서 「AI가 만든 마지막 코드 가져오기」를 눌러 바로 실행해 봐요.",
+};
+
 /** 이어서 부탁하기의 출발점 (서버 VibeCodeEntry.from 과 같다) */
 type StartFrom = "base" | "last" | "mine";
 const START_LABEL: Record<StartFrom, string> = {
@@ -106,7 +116,10 @@ export function VibeCodePanel({
   sendLabel,
   continueEnabled = false,
   continueRaw = "",
+  promptSeed = "",
 }: {
+  /** 「기획으로 프롬프트 채우기」가 넣을 글 (vibePromptFrom 으로 모은 기획). 비면 단추를 숨긴다 */
+  promptSeed?: string;
   questionKey: string;
   raw: string;
   onResult: (raw: string) => void;
@@ -127,7 +140,9 @@ export function VibeCodePanel({
   sendLabel?: string;
 }) {
   const copy =
-    target === "microbit"
+    target === "html"
+      ? { ...HTML_COPY, placeholder: examplePrompt ?? HTML_COPY.placeholder }
+      : target === "microbit"
       ? microbitCopy(
           projectNoun ?? MICROBIT_DEFAULT_NOUN,
           examplePrompt ?? MICROBIT_DEFAULT_PLACEHOLDER,
@@ -141,6 +156,9 @@ export function VibeCodePanel({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
+  const [promptCopied, setPromptCopied] = useState(false);
+  /** 붙여넣는 내 코드 상한 - html 은 한 파일이 길다(서버 vibe-code.ts codeLimitOf 와 같게) */
+  const mineLimit = target === "html" ? 40000 : 6000;
 
   /** 이어서 고칠 코드가 있나 - 이 칸 기록, 없으면 앞 차시 칸 기록(continueRaw). 실제 코드는 서버가 꺼낸다 */
   const hasPrevious =
@@ -231,10 +249,14 @@ export function VibeCodePanel({
           {from === "mine" && (
             <textarea
               value={mine}
-              onChange={(event) => setMine(event.target.value.slice(0, 6000))}
+              onChange={(event) => setMine(event.target.value.slice(0, mineLimit))}
               rows={6}
               spellCheck={false}
-              placeholder="MakeCode 'Python' 에 있는 내 코드를 전부 복사해 붙여넣어요. (예시 코드를 붙여도 돼요)"
+              placeholder={
+                target === "html"
+                  ? "미리보기 칸의 내 게임 코드를 전부 복사해 붙여넣어요."
+                  : "MakeCode 'Python' 에 있는 내 코드를 전부 복사해 붙여넣어요. (예시 코드를 붙여도 돼요)"
+              }
               className="field font-mono text-sm"
             />
           )}
@@ -249,11 +271,42 @@ export function VibeCodePanel({
           id={`vibe-${questionKey}`}
           value={draft}
           onChange={(event) => setDraft(event.target.value.slice(0, 4000))}
-          rows={3}
+          rows={promptSeed ? 7 : 3}
           disabled={disabled || loading}
           placeholder={copy.placeholder}
           className="field"
         />
+        {promptSeed && (
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={disabled || loading}
+              onClick={() => {
+                if (draft.trim() && !window.confirm("지금 쓴 프롬프트를 기획 내용으로 바꿀까요?")) return;
+                setDraft(promptSeed.slice(0, 4000));
+              }}
+              className="pill pill-secondary t-body-sm"
+            >
+              기획으로 프롬프트 채우기
+            </button>
+            <button
+              type="button"
+              disabled={!draft.trim()}
+              onClick={() => {
+                void navigator.clipboard.writeText(draft).then(
+                  () => {
+                    setPromptCopied(true);
+                    setTimeout(() => setPromptCopied(false), 1500);
+                  },
+                  () => setError("복사가 안 되면 프롬프트 칸을 길게 눌러 직접 복사해 주세요."),
+                );
+              }}
+              className="pill pill-secondary t-body-sm disabled:opacity-50"
+            >
+              {promptCopied ? "복사됐어요" : "프롬프트 복사"}
+            </button>
+          </div>
+        )}
         <button
           type="button"
           onClick={() => void send()}
@@ -312,14 +365,16 @@ export function VibeCodePanel({
                 >
                   {copied ? "복사됐어요" : "코드 복사하기"}
                 </button>
-                <a
-                  href={copy.openUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="pill pill-primary t-body-sm"
-                >
-                  {copy.openLabel}
-                </a>
+                {copy.openUrl && (
+                  <a
+                    href={copy.openUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="pill pill-primary t-body-sm"
+                  >
+                    {copy.openLabel}
+                  </a>
+                )}
               </div>
               <p className="t-caption text-muted">{copy.runHint}</p>
             </>

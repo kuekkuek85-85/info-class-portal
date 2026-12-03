@@ -27,7 +27,7 @@ interface Feed {
   comments: Comment[];
 }
 
-export function GameBoard() {
+export function GameBoard({ countSince }: { countSince?: number } = {}) {
   const [feed, setFeed] = useState<Feed | null>(null);
   const [open, setOpen] = useState<string | null>(null);
 
@@ -45,8 +45,20 @@ export function GameBoard() {
     return () => clearTimeout(id);
   }, [load]);
 
+  // 수업 단계 안에 띄울 때(36차): 오늘 내가 남긴 피드백 수
+  const mineToday =
+    countSince !== undefined && feed?.me
+      ? (feed.comments ?? []).filter((c) => c.studentId === feed.me && c.createdAt >= countSince).length
+      : null;
+
   return (
     <div className="flex flex-col gap-3">
+      {mineToday !== null && (
+        <p className={`self-start rounded-lg border-2 border-ink px-3 py-2 t-body-sm font-semibold ${mineToday > 0 ? "bg-lime" : "bg-cream"}`}>
+          오늘 내가 남긴 피드백: {mineToday}개 {mineToday > 0 ? "✔" : "(1개 이상 남겨요)"}
+          <button type="button" onClick={() => void load()} className="ml-2 underline t-caption">새로고침</button>
+        </p>
+      )}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {GAMES.map((g) => {
           const list = (feed?.comments ?? []).filter((c) => c.gameId === g.id);

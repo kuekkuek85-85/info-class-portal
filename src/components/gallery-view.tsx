@@ -7,6 +7,7 @@ import { CardNews, type CardNewsData } from "@/components/card-news";
 import { usePolled } from "@/lib/use-polled";
 import { REACTIONS, type WorksheetQuestion } from "@/lib/types";
 import { normalizeUrl, URL_ANSWER_KEYS } from "@/lib/url";
+import { looksLikeHtml } from "@/lib/html-sandbox";
 
 /**
  * 작품 감상.
@@ -165,6 +166,8 @@ function summaryOf(
          * 두면 카드가 알아볼 수 없는 글자로 꽉 찬다. 실제로 여는 것은 카드를 눌러 들어간
          * 상세 화면이 맡는다(card-news.tsx). URL_ANSWER_KEYS 는 스킴이 빠져 저장됐어도 감춘다.
          */
+        // HTML 게임(36차)은 코드를 카드에 찍지 않는다 - 눌러서 들어간 상세에서 실행한다
+        if (looksLikeHtml(value)) return [{ label: sharedLabels[key] ?? "", values: ["🎮 눌러서 게임 해 보기"] }];
         const shown = URL_ANSWER_KEYS.has(key) ? normalizeUrl(value) : value;
         return [
           {

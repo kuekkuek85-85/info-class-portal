@@ -759,6 +759,25 @@ export interface WorksheetQuestion {
      */
     | "code_fill"
     /**
+     * html_play — 36차 「나만의 게임」 미리보기. 학생이 HTML 한 파일을 붙여넣으면(또는 바이브 코딩 칸
+     * htmlFromVibeKey 의 마지막 코드를 가져오면) 포털 안 sandbox iframe(srcdoc, allow-scripts 만)으로
+     * 실행한다. allow-same-origin 이 없어 포털 쿠키·저장소에 못 닿고, 팝업·알림창·위쪽 이동도 막힌다.
+     * 답은 answers[key] 에 HTML 그대로(maxLength 까지) 저장된다 (html-play · html-sandbox.ts).
+     */
+    | "html_play"
+    /**
+     * games_board — 게임 모음(/games)의 카드·피드백 댓글을 수업 단계 안에 그대로 띄운다(36차 첫 활동).
+     * 「오늘 내가 남긴 피드백 N개」를 함께 보여 준다. 답을 저장하지 않는다(game-board · game-feedback).
+     */
+    | "games_board"
+    /**
+     * html_gallery — 36차 게임 감상. 같은 반 같은 활동에서 html_play 칸(gallerySourceKey)을 채운
+     * 친구들의 게임을 학번만 붙여 목록으로 띄우고, 하나씩 골라 sandbox 로 플레이한다. 게임마다
+     * 피드백 댓글(학번만 표시, 자기 것만 고치기·지우기, 교사는 지우기)을 단다
+     * (html-gallery · /api/student/html-gallery · htmlGameFeedback 컬렉션). 답을 저장하지 않는다.
+     */
+    | "html_gallery"
+    /**
      * code_choose — 코드 빈칸 '선택'으로 채우기 (31차 미션② 리스트 리팩토링). code_fill 과 달리 자유 타자가
      * 없다. 왼쪽에 참조 코드(codeRefTemplate, 읽기전용 '변수 하나하나' 완성본)를, 오른쪽에 리팩토링 코드
      * (codeTemplate, `{{토큰}}` 자리)를 **좌우로 나란히** 보여 주고, 오른쪽 빈칸마다 보기(codeSlots.options,
@@ -1027,7 +1046,18 @@ export interface WorksheetQuestion {
    * 안 주면 "turtle" — 22차 문항은 그대로다(순수 추가). vibe-code.ts 가 대상별 시스템 프롬프트를,
    * vibe-code-panel.tsx 가 대상별 열기 링크·안내를 고른다.
    */
-  vibeTarget?: "turtle" | "microbit";
+  /*
+   *  · "html" — 36차: 한 파일짜리 HTML 게임(HTML+CSS+JS). 외부 파일·네트워크 없이 그대로 돌아가야 한다.
+   *    열기 링크 없이 포털 안 미리보기(html_play)에서 sandbox 로 실행한다.
+   */
+  vibeTarget?: "turtle" | "microbit" | "html";
+  /**
+   * vibe_code 전용 - 「기획으로 프롬프트 채우기」(36차). 이 칸들의 답을 이름표와 함께 모아 프롬프트 칸에
+   * 채워 준다. 학생은 고쳐서 보내거나 「프롬프트 복사」로 다른 곳에 쓸 수 있다.
+   */
+  vibePromptFrom?: { key: string; label: string }[];
+  /** vibePromptFrom 으로 채울 때 맨 앞에 붙일 말 (예: "아래 기획대로 ... 게임을 만들어 줘") */
+  vibePromptIntro?: string;
   /**
    * microbit 바이브 패널 문구에 쓰는 '만든 것' 이름 — 안내·입력 라벨의 "{noun}와 관련된 기능만",
    * "{noun}에 어떤 기능을…". 안 주면 "만보기"(25차). 26차 주사위·27차 가위바위보가 여기서 덮어쓴다.
@@ -1054,6 +1084,10 @@ export interface WorksheetQuestion {
    * 기록은 학번별 공유 답안 문서에 있어 차시를 넘어 이어진다.
    */
   vibeContinueFromKey?: string;
+  /** html_play 전용 - 「AI가 만든 마지막 코드 가져오기」가 읽을 vibe_code 칸의 키 (36차) */
+  htmlFromVibeKey?: string;
+  /** html_gallery 전용 - 친구 게임을 꺼낼 html_play 칸의 키 (36차) */
+  gallerySourceKey?: string;
   /**
    * ai_review 가 AI 에게 보낼 답들. 순서대로 이름표를 붙여 함께 보낸다.
    * 안 쓴 칸은 자동으로 빠진다 — 학생이 비워 둔 것까지 "왜 안 썼냐"고 묻지 않는다.
@@ -1579,6 +1613,11 @@ export interface ActivityContent {
    * 칸(galleryAnswerKeys)을 넓히지 않는다. 위기 신호 필터(checkCrisis)도 그대로 걸린다.
    */
   galleryShowNames?: boolean;
+  /**
+   * 감상 카드에 이름 대신 **학번만** 붙인다 (36차 「업그레이드 by 학번」, 교사 요청).
+   * galleryShowNames 가 켜져 있으면 그쪽(이름)이 먼저다.
+   */
+  galleryShowStudentId?: boolean;
   /**
    * 친구에게 보여줄 **답 칸을 딱 집어 정한다.** 안 적으면 지금까지처럼 전부 보인다.
    *

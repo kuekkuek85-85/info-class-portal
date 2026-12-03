@@ -35,7 +35,16 @@ export interface VibeCodeResult {
 }
 
 /** vibe_code 대상 — turtle(22차 똥피하기) / microbit(25차 만보기 MakeCode Python). 안 주면 turtle. */
-export type VibeTarget = "turtle" | "microbit";
+export type VibeTarget = "turtle" | "microbit" | "html";
+
+/**
+ * 대상별 코드 길이 상한. html 게임(36차)은 한 파일에 HTML·CSS·JS 가 다 들어가 파이썬보다 훨씬 길다.
+ * 기록은 최근 몇 개만 문서에 남기므로(라우트 MAX_ENTRIES) Firestore 1MB 안에 든다.
+ */
+export function codeLimitOf(target: VibeTarget): number {
+  return target === "html" ? HTML_MAX_CODE : MAX_CODE_OUT;
+}
+const HTML_MAX_CODE = 40000;
 
 /**
  * 25차 만보기 기본 코드 — AI가 '여기에 기능을 더한' 전체 프로그램을 만들 바탕 (MakeCode static Python).
@@ -296,13 +305,47 @@ function buildMicrobitSystem(baseCode: string): string {
   ].join("\n");
 }
 
+/**
+ * 36차 「나만의 게임」 - 한 파일짜리 HTML 게임. 포털 안 sandbox(allow-scripts 만)에서 돌아가므로
+ * 외부 파일·네트워크·알림창·팝업·저장소를 쓰면 안 된다(써도 막혀서 게임이 멈춘다).
+ */
+function buildHtmlSystem(baseCode: string): string {
+  return [
+    "너는 중학교 1학년 학생이 자기가 기획한 간단한 웹 게임을 만들도록 돕는 도우미다.",
+    "학생의 기획(또는 고칠 점)을 읽고, **HTML 파일 하나로 완성된 게임 전체**를 만들어 준다.",
+    "",
+    "반드시 지킬 규칙 (이 게임은 학교 포털 안의 잠긴 칸(sandbox)에서 실행된다):",
+    "- <!DOCTYPE html> 부터 </html> 까지 파일 하나. CSS 는 <style>, 자바스크립트는 <script> 안에 모두 넣는다.",
+    "- 외부 파일·라이브러리·이미지 주소·폰트·CDN 을 쓰지 않는다(<script src>, <link>, <img src=\"http..\"> 금지). 그림은 canvas 나 도형·이모지로 그린다.",
+    "- fetch, XMLHttpRequest, WebSocket, localStorage, sessionStorage, document.cookie, alert, confirm, prompt, window.open 을 쓰지 않는다(막혀 있다). 메시지는 화면 안 글자로 보여 준다.",
+    "- 다른 페이지로 이동하는 링크(<a href>)나 form 제출을 넣지 않는다.",
+    "- 화면 크기는 가로 800px 이하로, 작은 화면에서도 보이게 한다. 키보드(방향키·스페이스)나 마우스/터치로 조작한다.",
+    "- 시작 화면 또는 시작 안내, 점수(또는 승패), 게임 오버와 다시 하기 를 넣는다.",
+    "- 무한 반복(while(true) 등)으로 화면이 멈추지 않게 requestAnimationFrame 이나 setInterval 로 움직인다.",
+    "- 화면 글씨와 주석은 한국어로 써도 된다. 중학교 1학년이 읽을 수 있게 코드는 짧고 쉽게, 주석을 조금 단다.",
+    "- 게임과 상관없는 요청, 또는 부적절한(폭력적·선정적·혐오·개인정보·욕설·도박 등) 요청은 코드를 주지 말고 정중히 거절한다.",
+    "",
+    "출력 형식을 반드시 지켜라:",
+    "    먼저 코드 한 덩어리를 ```html 과 ``` 사이에 넣는다(생략 없이 전체).",
+    "    그다음 줄에 '설명:' 으로 시작해, 무엇을 만들었고 어떻게 조작하는지 2~4문장으로 쉽게 설명한다.",
+    "    (거절할 때는 코드 블록 없이 '설명:' 뒤에 왜 도와줄 수 없는지 한두 문장만 적는다.)",
+    "",
+    baseCode.trim()
+      ? ["지금까지의 코드(이 코드를 고쳐서 전체를 다시 준다):", "```html", baseCode.slice(0, HTML_MAX_CODE), "```"].join("\n")
+      : "지금까지의 코드: 없음(처음부터 새로 만든다).",
+  ].join("\n");
+}
+
 function buildSystem(baseCode: string, target: VibeTarget): string {
+  if (target === "html") return buildHtmlSystem(baseCode);
   return target === "microbit" ? buildMicrobitSystem(baseCode) : buildTurtleSystem(baseCode);
 }
 
 /** ```python ...``` 코드 블록과 그 뒤 '설명:' 을 갈라낸다. 형식이 어긋나도 최대한 건진다. */
-function parseOutput(text: string): VibeCodeResult {
-  const fence = text.match(/```(?:python|py)?\s*\n([\s\S]*?)```/i);
+function parseOutput(text: string, target: VibeTarget = "turtle"): VibeCodeResult {
+  const fence = target === "html"
+    ? text.match(/```(?:html)?\s*\n([\s\S]*?)```/i)
+    : text.match(/```(?:python|py)?\s*\n([\s\S]*?)```/i);
   let code = "";
   let rest = text;
   if (fence) {
@@ -313,7 +356,7 @@ function parseOutput(text: string): VibeCodeResult {
   const marker = rest.indexOf("설명:");
   const explanation = (marker >= 0 ? rest.slice(marker + 3) : rest).trim();
   return {
-    code: code.slice(0, MAX_CODE_OUT),
+    code: code.slice(0, codeLimitOf(target)),
     explanation: (explanation || "설명을 받지 못했어요. 코드를 실행해 보고, 안 되면 다시 요청해 보세요.").slice(
       0,
       MAX_EXPLAIN_OUT,
@@ -335,7 +378,7 @@ export async function vibeCodeGenerate(input: {
   if (!apiKey) return null;
 
   const system = buildSystem(input.baseCode, input.target ?? "turtle");
-  const userText = `추가하고 싶은 기능: ${input.prompt.trim().slice(0, MAX_PROMPT)}`;
+  const userText = (input.target === "html" ? "학생의 요청: " : "추가하고 싶은 기능: ") + input.prompt.trim().slice(0, MAX_PROMPT);
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
@@ -365,7 +408,7 @@ export async function vibeCodeGenerate(input: {
       .join("")
       .trim();
     if (!text) return null;
-    return parseOutput(text);
+    return parseOutput(text, input.target ?? "turtle");
   } catch {
     return null;
   } finally {

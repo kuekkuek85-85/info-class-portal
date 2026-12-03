@@ -1,6 +1,7 @@
 "use client";
 
 import { ArtifactCanvas } from "@/components/artifact-canvas";
+import { HtmlPlayer } from "@/components/html-player";
 import type { Stroke, TextItem, WorksheetQuestion } from "@/lib/types";
 import { normalizeUrl, URL_ANSWER_KEYS } from "@/lib/url";
 
@@ -129,6 +130,9 @@ export function CardNews({
                       </span>
                     ))}
                   </span>
+                ) : question.kind === "html_play" ? (
+                  /* HTML 게임(36차)은 코드 대신 실행 칸으로. 누르기 전에는 돌지 않는다 */
+                  <HtmlPlayer html={data.answers[question.key] ?? ""} title={question.label || "게임"} />
                 ) : question.kind === "image" ? (
                   /*
                     사진은 사진으로 그린다.

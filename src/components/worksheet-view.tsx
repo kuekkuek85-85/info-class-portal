@@ -17,6 +17,9 @@ import { CodeFill } from "@/components/code-fill";
 import { CodeChoose } from "@/components/code-choose";
 import { StreamsBroadcast } from "@/components/streams-broadcast";
 import { VibeCodePanel } from "@/components/vibe-code-panel";
+import { HtmlPlayField } from "@/components/html-play-field";
+import { GameBoard } from "@/components/game-board";
+import { buildPromptFrom } from "@/lib/html-sandbox";
 import { EmotionQuiz } from "@/components/emotion-quiz";
 import { ImageField } from "@/components/image-field";
 import { ListField } from "@/components/list-field";
@@ -1083,6 +1086,11 @@ export function WorksheetView({
               continueRaw={
                 question.vibeContinueFromKey ? value.answers[question.vibeContinueFromKey] ?? "" : ""
               }
+              promptSeed={
+                question.vibePromptFrom?.length
+                  ? buildPromptFrom(question.vibePromptIntro ?? "", question.vibePromptFrom, value.answers)
+                  : ""
+              }
             />
           ) : question.kind === "ai_feedback" ? (
             /*
@@ -1178,6 +1186,18 @@ export function WorksheetView({
               onChange={(raw) => setAnswer(question.key, raw)}
               disabled={disabled}
             />
+          ) : question.kind === "html_play" ? (
+            /* 36차 ⑤ 미리보기 - HTML 게임을 붙여넣고 포털 안 sandbox 로 실행 (html-play-field) */
+            <HtmlPlayField
+              value={value.answers[question.key] ?? ""}
+              onChange={(raw) => setAnswer(question.key, raw)}
+              maxLength={question.maxLength}
+              vibeRaw={question.htmlFromVibeKey ? value.answers[question.htmlFromVibeKey] ?? "" : ""}
+              disabled={disabled}
+            />
+          ) : question.kind === "games_board" ? (
+            /* 36차 첫 활동 - 게임 모음 카드와 피드백 댓글을 그대로 (game-board). 오늘 단 피드백 수도 */
+            <GameBoard countSince={new Date(new Date().toDateString()).getTime()} />
           ) : question.kind === "code_fill" ? (
             /* 28차 — 고정 코드 readonly + {{토큰}} 자리만 인라인 2줄 편집칸 → 완성 코드 복사 (code-fill) */
             <CodeFill
