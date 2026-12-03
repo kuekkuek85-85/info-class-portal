@@ -771,13 +771,6 @@ export interface WorksheetQuestion {
      */
     | "games_board"
     /**
-     * html_gallery — 36차 게임 감상. 같은 반 같은 활동에서 html_play 칸(gallerySourceKey)을 채운
-     * 친구들의 게임을 학번만 붙여 목록으로 띄우고, 하나씩 골라 sandbox 로 플레이한다. 게임마다
-     * 피드백 댓글(학번만 표시, 자기 것만 고치기·지우기, 교사는 지우기)을 단다
-     * (html-gallery · /api/student/html-gallery · htmlGameFeedback 컬렉션). 답을 저장하지 않는다.
-     */
-    | "html_gallery"
-    /**
      * code_choose — 코드 빈칸 '선택'으로 채우기 (31차 미션② 리스트 리팩토링). code_fill 과 달리 자유 타자가
      * 없다. 왼쪽에 참조 코드(codeRefTemplate, 읽기전용 '변수 하나하나' 완성본)를, 오른쪽에 리팩토링 코드
      * (codeTemplate, `{{토큰}}` 자리)를 **좌우로 나란히** 보여 주고, 오른쪽 빈칸마다 보기(codeSlots.options,
@@ -1086,8 +1079,6 @@ export interface WorksheetQuestion {
   vibeContinueFromKey?: string;
   /** html_play 전용 - 「AI가 만든 마지막 코드 가져오기」가 읽을 vibe_code 칸의 키 (36차) */
   htmlFromVibeKey?: string;
-  /** html_gallery 전용 - 친구 게임을 꺼낼 html_play 칸의 키 (36차) */
-  gallerySourceKey?: string;
   /**
    * ai_review 가 AI 에게 보낼 답들. 순서대로 이름표를 붙여 함께 보낸다.
    * 안 쓴 칸은 자동으로 빠진다 — 학생이 비워 둔 것까지 "왜 안 썼냐"고 묻지 않는다.
