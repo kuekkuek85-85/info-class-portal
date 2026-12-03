@@ -4,7 +4,7 @@ import { HtmlPlayer } from "@/components/html-player";
 import { lastVibeCode } from "@/lib/html-sandbox";
 
 /**
- * html_play 칸 (36차 ④ 바이브 코딩·미리보기). 코드를 붙여넣거나 바이브 코딩 칸의 마지막 코드를 가져와,
+ * html_play 칸 (36차 ③ 바이브 코딩·미리보기). 코드를 붙여넣거나 바이브 코딩 칸의 마지막 코드를 가져와,
  * 바로 아래에서 실행해 본다. 저장은 일반 자동저장(answers[key])이 한다.
  */
 export function HtmlPlayField({

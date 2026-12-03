@@ -6,7 +6,7 @@ import { buildSandboxDoc } from "@/lib/html-sandbox";
 import { asPlayHtml, PLAY_READY } from "@/lib/play-window";
 
 /**
- * 학생 HTML 게임 큰 창 (36차 ④ 미리보기·⑥ 감상의 「새 창에서 실행」, 2026-12-04 교사 요청).
+ * 학생 HTML 게임 큰 창 (36차 ③ 미리보기·⑤ 감상의 「새 창에서 실행」, 2026-12-04 교사 요청).
  *
  * 수업 화면이 이 페이지를 window.open 으로 연다. 이 페이지는 준비되면 opener 에 READY 를 보내고,
  * opener 가 postMessage 로 건넨 HTML 을 잠긴 iframe(sandbox="allow-scripts" 만, srcdoc + CSP meta)

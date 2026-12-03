@@ -1187,7 +1187,7 @@ export function WorksheetView({
               disabled={disabled}
             />
           ) : question.kind === "html_play" ? (
-            /* 36차 ④ 미리보기 - HTML 게임을 붙여넣고 포털 안 sandbox 로 실행 (html-play-field) */
+            /* 36차 ③ 미리보기 - HTML 게임을 붙여넣고 포털 안 sandbox 로 실행 (html-play-field) */
             <HtmlPlayField
               value={value.answers[question.key] ?? ""}
               onChange={(raw) => setAnswer(question.key, raw)}

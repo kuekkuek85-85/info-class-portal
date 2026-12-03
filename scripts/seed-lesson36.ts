@@ -8,16 +8,16 @@
  *   대기(파이썬 타자 링크)·마음 체크인
  *   → ⓪ 게임 해 보기: 게임 모음(승엽쌤 게임)을 해 보고 피드백 1개 이상 (games_board, 오늘 단 피드백 수 표시)
  *   → ① 업그레이드 기획: 게임 모음(피드백 다시 보기) · 고를 게임 · 이름 · 아쉬웠던 점 · 업그레이드 아이디어
- *   → ② 화면 기획 → ③ 기능 기획
- *   → ④ 바이브 코딩·미리보기: 「기획으로 프롬프트 채우기」 → 포털 AI(Gemini)가 HTML 한 파일 생성 (vibe_code, vibeTarget html)
+ *   → ② 화면·기능 기획: 입력창 둘(화면 하나 gu36_screen, 기능 하나 gu36_func) - 12/4 교사 피드백으로 합침
+ *   → ③ 바이브 코딩·미리보기: 「기획으로 프롬프트 채우기」 → 포털 AI(Gemini)가 HTML 한 파일 생성 (vibe_code, vibeTarget html)
  *        → 같은 단계 맨 아래 「AI가 만든 마지막 코드 가져오기」 → 포털 안 sandbox 로 실행 (html_play)
- *        (되돌아가기가 꺼져 있어 단계를 나누면 ⑤ 에서 ④ 로 고치러 못 간다 - 12/4 운영 확인에서 합침)
- *   → ⑤ 게임 소개: 친구에게 보일 소개 한 줄 · 고친 점
- *   → ⑥ 감상·피드백: 친구 게임 3편 무작위 배정, 플레이하고 좋은 점·고칠 점 (인간과 인공지능 5차 동료 검토 그대로)
- *   → ⑦ 마무리 성찰
+ *        (되돌아가기가 꺼져 있어 단계를 나누면 다음 단계에서 고치러 못 간다 - 12/4 운영 확인에서 합침)
+ *   → ④ 게임 소개: 친구에게 보일 소개 한 줄 · 고친 점
+ *   → ⑤ 감상·피드백: 친구 게임 3편 무작위 배정, 플레이하고 좋은 점·고칠 점 (인간과 인공지능 5차 동료 검토 그대로)
+ *   → ⑥ 마무리 성찰
  *
  * ## 진로탐색 「인간과 인공지능」에서 가져온 것
- *  · 문제 찾기 → MVP 기획 → 만들기 → 검토 흐름(①~③ 기획 → ④ 만들기 → ⑥ 동료 검토)
+ *  · 문제 찾기 → MVP 기획 → 만들기 → 검토 흐름(①~② 기획 → ③ 만들기 → ⑤ 동료 검토)
  *  · 동료 검토 인프라 그대로: peerAssign random · peerCount 3 · galleryAssignedOnly · galleryAnswerKeys
  *    · feedbackPrompts(좋은 점 / 고칠 점) - hai5 설정을 게임용 문구로
  *  · 캔바 링크 대신 포털 안에서 만들고 실행한다(학교 관리자가 캔바 게시 링크를 막았다).
@@ -27,8 +27,8 @@
  *  그래서 원작은 「게임 설명」으로 주고(보기 문구), AI가 그 규칙 위에 업그레이드 기획을 더해 새로 만든다.
  *
  * ## 새 키 (활동 통 game-upgrade)
- *  gu36_game · gu36_title · gu36_pain · gu36_idea · gu36_scr_start · gu36_scr_play · gu36_scr_end
- *  gu36_func1~3 · gu36_control · gu36_vibe · gu36_html · gu36_howto · gu36_fixed · gu36_reflect
+ *  gu36_game · gu36_title · gu36_pain · gu36_idea · gu36_screen · gu36_func
+ *  gu36_vibe · gu36_html · gu36_howto · gu36_fixed · gu36_reflect
  */
 
 import { cert, initializeApp } from "firebase-admin/app";
@@ -130,38 +130,41 @@ const WORKSHEET: WorksheetQuestion[] = [
     maxLength: 500,
   }),
 
-  /* ② 화면 기획 (build) */
+  /* ② 화면·기능 기획 (build) - 12/4 교사 피드백: 칸을 나누지 않고 화면 하나, 기능 하나 */
   Q({
-    key: "_gu36_screen_note",
+    key: "_gu36_design_note",
     phase: "build",
-    label: "② 화면 기획",
-    hint: "게임이 열렸을 때, 하는 중일 때, 끝났을 때 화면에 무엇이 보이는지 적어요.\n색, 글자, 점수 위치처럼 눈에 보이는 것을 구체적으로.",
+    label: "② 화면·기능 기획",
+    hint:
+      "화면에 무엇이 보이는지, 어떤 기능이 있는지 적어요.\n" +
+      "새로 추가할 수도, 원래 것을 개선하거나 고칠 수도 있어요.\n" +
+      "「무엇을 하면 → 무엇이 된다」 꼴로 쓰면 AI가 잘 알아들어요.",
     kind: "note",
   }),
-  Q({ key: "gu36_scr_start", phase: "build", label: "시작 화면", hint: "예) 제목과 「시작」 단추, 조작 방법 안내", kind: "long", maxLength: 300 }),
-  Q({ key: "gu36_scr_play", phase: "build", label: "게임 화면", hint: "예) 위에 점수와 목숨, 배경은 밤하늘", kind: "long", maxLength: 300 }),
-  Q({ key: "gu36_scr_end", phase: "build", label: "끝 화면", hint: "예) 최종 점수와 「다시 하기」 단추", kind: "long", maxLength: 300 }),
-
-  /* ③ 기능 기획 (grill) */
   Q({
-    key: "_gu36_func_note",
-    phase: "grill",
-    label: "③ 기능 기획",
-    hint: "업그레이드에 꼭 필요한 기능을 하나씩 적어요.\n「무엇을 하면 → 무엇이 된다」 꼴로 쓰면 AI가 잘 알아들어요.",
-    kind: "note",
+    key: "gu36_screen",
+    phase: "build",
+    label: "화면 기획",
+    hint: "예) 시작 화면에 제목과 「시작」 단추, 게임 중에는 위에 점수와 목숨, 끝나면 최종 점수와 「다시 하기」",
+    kind: "long",
+    maxLength: 800,
   }),
-  Q({ key: "gu36_func1", phase: "grill", label: "기능 ① (필수)", hint: "예) 아이템을 먹으면 5초 동안 무적이 된다", kind: "text", maxLength: 150 }),
-  Q({ key: "gu36_func2", phase: "grill", label: "기능 ②", kind: "text", maxLength: 150 }),
-  Q({ key: "gu36_func3", phase: "grill", label: "기능 ③", kind: "text", maxLength: 150 }),
-  Q({ key: "gu36_control", phase: "grill", label: "조작 방법", hint: "예) 방향키로 움직이고 스페이스로 점프", kind: "text", maxLength: 150 }),
+  Q({
+    key: "gu36_func",
+    phase: "build",
+    label: "기능 기획 (조작 방법도 함께)",
+    hint: "예) 아이템을 먹으면 5초 동안 무적이 된다. 방향키로 움직이고 스페이스로 점프",
+    kind: "long",
+    maxLength: 800,
+  }),
 
-  /* ④ 바이브 코딩·미리보기 (emotion) - 되돌아가기가 꺼져 있으니 만들기·해 보기·고치기를 한 단계에서 오간다 */
+  /* ③ 바이브 코딩·미리보기 (emotion) - 되돌아가기가 꺼져 있으니 만들기·해 보기·고치기를 한 단계에서 오간다 */
   Q({
     key: "_gu36_vibe_note",
     phase: "emotion",
-    label: "④ 바이브 코딩·미리보기 - AI로 HTML 게임 만들고 바로 해 보기",
+    label: "③ 바이브 코딩·미리보기 - AI로 HTML 게임 만들고 바로 해 보기",
     hint:
-      "「기획으로 프롬프트 채우기」로 ①~③ 을 모으고, 더 할 말을 덧붙여 보내요. 1분쯤 걸려요.\n" +
+      "「기획으로 프롬프트 채우기」로 ①~② 를 모으고, 더 할 말을 덧붙여 보내요. 1분쯤 걸려요.\n" +
       "받으면 맨 아래 「AI가 만든 마지막 코드 가져오기」 → 「실행하기」로 해 봐요.\n" +
       "이상하면 '마지막으로 받은 코드에서 이어서' 로 한 가지씩 고쳐 달라고 하고, 다시 가져와요.",
     kind: "note",
@@ -184,13 +187,8 @@ const WORKSHEET: WorksheetQuestion[] = [
       { key: "gu36_title", label: "업그레이드판 이름(화면 제목)" },
       { key: "gu36_pain", label: "원작에서 아쉬웠던 점" },
       { key: "gu36_idea", label: "업그레이드 아이디어" },
-      { key: "gu36_scr_start", label: "시작 화면" },
-      { key: "gu36_scr_play", label: "게임 화면" },
-      { key: "gu36_scr_end", label: "끝 화면" },
-      { key: "gu36_func1", label: "기능 1" },
-      { key: "gu36_func2", label: "기능 2" },
-      { key: "gu36_func3", label: "기능 3" },
-      { key: "gu36_control", label: "조작 방법" },
+      { key: "gu36_screen", label: "화면" },
+      { key: "gu36_func", label: "기능·조작 방법" },
     ],
   }),
 
@@ -203,12 +201,12 @@ const WORKSHEET: WorksheetQuestion[] = [
     maxLength: 50000,
   }),
 
-  /* ⑤ 게임 소개 (wrapmap) */
+  /* ④ 게임 소개 (wrapmap) */
   Q({
     key: "_gu36_intro_note",
     phase: "wrapmap",
-    label: "⑤ 게임 소개 - 친구에게 보여 줄 한 줄",
-    hint: "④ 미리보기 칸에 넣은 게임이 친구들에게 보여요.\n무엇이 업그레이드됐고 어떻게 하는지 한 줄로 소개해요.",
+    label: "④ 게임 소개 - 친구에게 보여 줄 한 줄",
+    hint: "③ 미리보기 칸에 넣은 게임이 친구들에게 보여요.\n무엇이 업그레이드됐고 어떻게 하는지 한 줄로 소개해요.",
     kind: "note",
   }),
   Q({
@@ -223,7 +221,7 @@ const WORKSHEET: WorksheetQuestion[] = [
     key: "gu36_fixed",
     phase: "wrapmap",
     label: "해 보고 고친 점 (선택)",
-    hint: "④ 에서 해 보며 무엇이 이상했고 어떻게 고쳐 달라고 했는지 적어요.",
+    hint: "③ 에서 해 보며 무엇이 이상했고 어떻게 고쳐 달라고 했는지 적어요.",
     kind: "long",
     maxLength: 500,
   }),
@@ -264,14 +262,13 @@ const PLAN: Omit<LessonPlan, "id" | "createdAt" | "updatedAt"> = {
   phaseLabels: {
     problem: "⓪ 게임 해 보기",
     mvp: "① 업그레이드 기획",
-    build: "② 화면 기획",
-    grill: "③ 기능 기획",
-    emotion: "④ 바이브 코딩·미리보기",
-    wrapmap: "⑤ 게임 소개",
-    gallery: "⑥ 감상·피드백",
-    reflection: "⑦ 마무리",
+    build: "② 화면·기능 기획",
+    emotion: "③ 바이브 코딩·미리보기",
+    wrapmap: "④ 게임 소개",
+    gallery: "⑤ 감상·피드백",
+    reflection: "⑥ 마무리",
   },
-  phaseOrder: ["waiting", "problem", "mvp", "build", "grill", "emotion", "wrapmap", "gallery", "reflection"],
+  phaseOrder: ["waiting", "problem", "mvp", "build", "emotion", "wrapmap", "gallery", "reflection"],
   freeNavigation: false,
 
   activity: {
@@ -281,7 +278,7 @@ const PLAN: Omit<LessonPlan, "id" | "createdAt" | "updatedAt"> = {
     worksheet: WORKSHEET,
     sourcesEnabled: false,
 
-    // ⑥ 감상·피드백 - 인간과 인공지능 5차 동료 검토 설정을 그대로 (무작위 3편, 배정만 노출)
+    // ⑤ 감상·피드백 - 인간과 인공지능 5차 동료 검토 설정을 그대로 (무작위 3편, 배정만 노출)
     galleryEnabled: true,
     peerAssign: "random",
     peerCount: 3,
@@ -353,7 +350,7 @@ async function main(): Promise<void> {
     }
     console.log(`   열린 수업 ${applied}개에 반영`);
   }
-  console.log("단계: 대기 → 기분 → ⓪ 게임 해 보기 → ①~③ 기획 → ④ 바이브 코딩·미리보기 → ⑤ 게임 소개 → ⑥ 감상·피드백 → ⑦ 마무리");
+  console.log("단계: 대기 → 기분 → ⓪ 게임 해 보기 → ① 업그레이드 기획 → ② 화면·기능 기획 → ③ 바이브 코딩·미리보기 → ④ 게임 소개 → ⑤ 감상·피드백 → ⑥ 마무리");
   process.exit(0);
 }
 
