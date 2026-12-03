@@ -129,6 +129,8 @@ interface LessonData {
     reflectionPublic: boolean;
     /** 학생이 지나온 단계로 되돌아갈 수 있는가 */
     freeNavigation?: boolean;
+    /** 혼자 하는 보충 세션에서 처음 열 단계 (freeNavigation 이 켜졌을 때만) */
+    freeStartPhase?: LessonPhase;
     /** "다 했어요 - 선생님께 알리기" 버튼 숨김 여부(24차~). 기본 false=보임 */
     hideDoneButton?: boolean;
     /** 접속 직후 앱 링크 제출 모달을 띄울 학번 목록. 비면 아무에게도 안 뜸 */
@@ -432,7 +434,10 @@ export default function LessonPage() {
       setPhase(payload.session.phase);
       // 마음 체크인 관문 — freeNav off + 미완료면 강제 단계 대신 'mood' 로(gatePhase).
       setViewPhase(
-        gatePhase(payload.session.phase, {
+        gatePhase(
+          payload.session.freeNavigation && payload.session.freeStartPhase
+            ? payload.session.freeStartPhase
+            : payload.session.phase, {
           free: Boolean(payload.session.freeNavigation),
           moodEnabled: payload.session.moodCheckEnabled,
           moodDone: Boolean(payload.mood),

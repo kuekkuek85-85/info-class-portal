@@ -114,6 +114,8 @@ export async function GET() {
         reflectionImage: session.reflectionImage,
         reflectionPublic: session.reflectionPublic,
         freeNavigation: session.freeNavigation ?? false,
+        // 혼자 하는 보충 세션의 첫 단계(12/4). 여기 실어야 학생 화면까지 온다
+        freeStartPhase: session.freeStartPhase,
         // "다 했어요" 제출 버튼 숨김 여부(24차~). 기본 false=기존대로 보임.
         hideDoneButton: session.hideDoneButton ?? false,
         // 접속 직후 앱 링크 제출 모달을 띄울 학번 목록. 여기 실어야 클라로 전달된다(안 실으면

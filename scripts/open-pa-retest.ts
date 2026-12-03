@@ -21,6 +21,13 @@
  *  · 이미 있는 세션은 코드·상태를 그대로 두고 명단·part 정보만 고친다.
  *
  * 수행평가2 보충도 --key·--part 만 바꿔 쓴다.
+ *
+ * ## 단계가 여러 개인 계획 (수행평가2 보충, 2026-12-04)
+ *  · 기본은 「대기 → 활동지 → 성찰」 세 단계로 고정한다(수행평가1 처럼 활동지 한 단계에 다 있는 계획).
+ *  · --plan-phases : 계획의 단계 순서(phaseOrder)를 그대로 쓰고, 대기 다음 첫 단계에서 시작한다
+ *    (35차처럼 ①~⑥ · 마무리가 단계로 나뉜 계획). 이때 마음 체크인은 그대로 끈다.
+ *  · --free-nav : 되돌아가기(단계 자유 이동)를 켠다. 선생님 없이 하루 종일 혼자 하는 보충에서
+ *    학생이 단계를 넘어가려면 필요하다(이 세션만, 교사 결정).
  */
 
 import { readFileSync } from "node:fs";
@@ -68,6 +75,8 @@ const DATE = arg("date");
 const PERIOD = Number(arg("period", "9"));
 const STUDENTS_FILE = arg("students");
 const WRITE = process.argv.includes("--write");
+const PLAN_PHASES = process.argv.includes("--plan-phases");
+const FREE_NAV = process.argv.includes("--free-nav");
 const PARTS = args("part").map((p) => {
   const [part, planId, ...rest] = p.split("=");
   return { part, planId, label: rest.join("=") };
@@ -75,6 +84,20 @@ const PARTS = args("part").map((p) => {
 if (PARTS.length === 0) {
   console.error("✗ --part 가 하나 이상 필요합니다.");
   process.exit(1);
+}
+
+/**
+ * 시작 단계와 단계 순서. --plan-phases 면 계획 순서 그대로, 아니면 대기 → 활동지 → 성찰.
+ * 되돌아가기는 교사 단계(phase)까지만 열리므로, --free-nav 와 함께면 phase 를 마지막 단계로 두어
+ * 모든 단계를 열고 학생 화면은 첫 단계(freeStartPhase)에서 시작한다.
+ */
+function phasesOf(plan: Record<string, unknown>): { phase: string; phaseOrder: string[]; freeStartPhase?: string } {
+  const order = Array.isArray(plan.phaseOrder) ? (plan.phaseOrder as string[]) : [];
+  if (!PLAN_PHASES || order.length === 0) return { phase: "worksheet", phaseOrder: ["waiting", "worksheet", "reflection"] };
+  const steps = order.filter((ph) => ph !== "waiting" && ph !== "mood" && ph !== "done");
+  const first = steps[0] ?? "worksheet";
+  if (FREE_NAV) return { phase: steps[steps.length - 1] ?? first, phaseOrder: order, freeStartPhase: first };
+  return { phase: first, phaseOrder: order };
 }
 
 async function pickCode(): Promise<string> {
@@ -116,7 +139,8 @@ async function main(): Promise<void> {
     const sessionId = `${DATE}__${PERIOD}__${KEY}-${p.part}`;
     const existing = (await db.collection("classSessions").doc(sessionId).get()).data() as { code?: string; status?: string } | undefined;
     plans.push({ ...p, plan, missing, sessionId, existing });
-    console.log(`${sessionId} ${existing ? `(있음, 코드 ${existing.code || "-"} ${existing.status})` : "(새로)"} · L${plan.lessonNo} ${plan.activity.activityId} · ${p.label} 명단 ${lists[p.part].length}명 · 빈 문서 만들 학생 ${missing.length}명`);
+    const ph = phasesOf(plan);
+    console.log(`${sessionId} ${existing ? `(있음, 코드 ${existing.code || "-"} ${existing.status})` : "(새로)"} · L${plan.lessonNo} ${plan.activity.activityId} · ${p.label} 명단 ${lists[p.part].length}명 · 빈 문서 만들 학생 ${missing.length}명 · 교사 단계 ${ph.phase} · 학생 시작 ${ph.freeStartPhase ?? ph.phase} · 단계 ${ph.phaseOrder.join(">")} · 되돌아가기 ${FREE_NAV ? "켬" : "끔"}`);
   }
   // 예전 명단 중 이번에 빠지는 학생 (지우기 전에 기록이 있는지 본다)
   const oldRows = await db.collection("enrollments").where("groupKey", "==", KEY).get();
@@ -179,10 +203,9 @@ async function main(): Promise<void> {
       code,
       status: "scheduled",
       // 보충이라 바로 쓰는 단계에서 시작한다. 마음 체크인은 끈다(정규 수업 중 짧게 들어오는 학생이 많다).
-      phase: "worksheet",
-      phaseOrder: ["waiting", "worksheet", "reflection"],
+      ...phasesOf(p.plan),
       moodCheckEnabled: false,
-      freeNavigation: false,
+      freeNavigation: FREE_NAV,
       rehearsal: false,
       teacherNote: "",
       startedAt: null,
