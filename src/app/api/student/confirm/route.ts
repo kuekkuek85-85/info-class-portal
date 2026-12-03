@@ -3,6 +3,7 @@ import {
   carryOverSubmitStage,
   getSession,
   getStudent,
+  isOnSessionRoster,
   isSessionClosed,
   recordAttendance,
   markAttendancePrePassed,
@@ -43,6 +44,10 @@ export async function POST(request: Request) {
     if (!session || isSessionClosed(session)) return fail("session_expired");
     // 반이 섞인 수업(선택과목)은 반 검사를 걸 수 없다 — identify 쪽 주석 참조
     if (!session.groupKey && parsed.classNo !== session.classNo) return fail("class_mismatch");
+    // 명단 세션(보충 등 rosterOnly)은 명단에 있는 학생만 (db.ts isOnSessionRoster)
+    if (session.rosterOnly && session.groupKey && !(await isOnSessionRoster(session, parsed.studentId))) {
+      return fail("class_mismatch", "이 코드는 명단에 있는 학생만 들어올 수 있어요. 선생님께 우리 반 코드를 물어보세요.");
+    }
 
     let name = "";
     if (parsed.temporary) {

@@ -1,5 +1,5 @@
 import { deviceKey, fail, guard, networkKey, ok, rateLimit, readJson } from "@/lib/api";
-import { getSession, getStudent, isSessionClosed } from "@/lib/db";
+import { getSession, getStudent, isOnSessionRoster, isSessionClosed } from "@/lib/db";
 import { readCodeToken } from "@/lib/session";
 import { describeStudentId, parseStudentId } from "@/lib/student-id";
 
@@ -46,6 +46,10 @@ export async function POST(request: Request) {
         "class_mismatch",
         `이 코드는 ${session.classNo}반 수업이에요. 학번을 다시 확인해 주세요.`,
       );
+    }
+    // 명단 세션(보충 등 rosterOnly)은 명단에 있는 학생만 (db.ts isOnSessionRoster)
+    if (session.rosterOnly && session.groupKey && !(await isOnSessionRoster(session, parsed.studentId))) {
+      return fail("class_mismatch", "이 코드는 명단에 있는 학생만 들어올 수 있어요. 선생님께 우리 반 코드를 물어보세요.");
     }
 
     // 명렬표에 없는 학생은 그 반 90번대 임시 번호로 이름 없이 통과시킨다.

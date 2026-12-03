@@ -201,6 +201,20 @@ export async function listRoster(session: {
   return [...byId.values()].sort((a, b) => a.studentId.localeCompare(b.studentId));
 }
 
+/**
+ * 명단 세션(rosterOnly)에 들어올 수 있는 학생인가. 명단(enrollments)이나 part 명단에 있어야 한다.
+ * 보충 세션 코드를 알아낸 다른 학생이 들어와 게임으로 새는 것을 막는다(12/2 약 20명).
+ */
+export async function isOnSessionRoster(
+  session: { groupKey?: string; partSessions?: { roster: string[] }[] },
+  studentId: string,
+): Promise<boolean> {
+  if ((session.partSessions ?? []).some((p) => p.roster.includes(studentId))) return true;
+  if (!session.groupKey) return false;
+  const snap = await db().collection(COLLECTIONS.enrollments).doc(`${session.groupKey}__${studentId}`).get();
+  return snap.exists;
+}
+
 /** 학번 → 이름 조회용 맵. 활동 기록에 이름을 조인할 때 쓴다. */
 export async function studentNameMap(studentIds: string[]): Promise<Map<string, Student>> {
   const unique = [...new Set(studentIds)].filter(Boolean);
