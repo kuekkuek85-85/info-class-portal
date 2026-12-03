@@ -15,6 +15,7 @@ import { isPlayReady, PLAY_HTML, PLAY_PATH, PLAY_WINDOW_NAME, popupFeatures } fr
  * 「새 창에서 실행」(12/4 교사 요청): 포털의 /play 페이지를 화면 크기 창으로 열고, 준비 신호(READY)가
  * 오면 postMessage 로 HTML 을 건넨다. 학생 코드는 /play 안의 같은 잠긴 iframe 에서만 돈다
  * (blob:/data:/document.write 로 새 창에 넣지 않는다. lib/play-window.ts). 팝업이 막히면 이 칸에서 실행한다.
+ * 「이 화면에서 실행」 단추는 두지 않는다(12/4 교사 요청) - 새 창 실행만, 막혔을 때만 자동으로 이 칸.
  */
 export function HtmlPlayer({ html, title = "게임" }: { html: string; title?: string }) {
   const [run, setRun] = useState(0);
@@ -61,14 +62,12 @@ export function HtmlPlayer({ html, title = "게임" }: { html: string; title?: s
         >
           ▶ 새 창에서 실행하기
         </button>
-        <button
-          type="button"
-          onClick={() => setRun((n) => n + 1)}
-          disabled={empty}
-          className="pill pill-secondary t-body-sm disabled:opacity-50"
-        >
-          {playing ? "↻ 이 화면에서 다시 실행" : "이 화면에서 실행"}
-        </button>
+        {/* 「이 화면에서 실행」은 숨긴다(12/4 교사 요청). 팝업이 막혀 이 화면에서 돌 때만 다시 실행·멈추기를 띄운다 */}
+        {playing && (
+          <button type="button" onClick={() => setRun((n) => n + 1)} className="pill pill-secondary t-body-sm">
+            ↻ 다시 실행
+          </button>
+        )}
         {playing && (
           <button type="button" onClick={() => setRun(0)} className="pill pill-secondary t-body-sm">
             ■ 멈추기
