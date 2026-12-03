@@ -759,14 +759,14 @@ export interface WorksheetQuestion {
      */
     | "code_fill"
     /**
-     * html_play — 36차 「나만의 게임」 미리보기. 학생이 HTML 한 파일을 붙여넣으면(또는 바이브 코딩 칸
+     * html_play - 36차 「나만의 게임」 미리보기. 학생이 HTML 한 파일을 붙여넣으면(또는 바이브 코딩 칸
      * htmlFromVibeKey 의 마지막 코드를 가져오면) 포털 안 sandbox iframe(srcdoc, allow-scripts 만)으로
      * 실행한다. allow-same-origin 이 없어 포털 쿠키·저장소에 못 닿고, 팝업·알림창·위쪽 이동도 막힌다.
      * 답은 answers[key] 에 HTML 그대로(maxLength 까지) 저장된다 (html-play · html-sandbox.ts).
      */
     | "html_play"
     /**
-     * games_board — 게임 모음(/games)의 카드·피드백 댓글을 수업 단계 안에 그대로 띄운다(36차 첫 활동).
+     * games_board - 게임 모음(/games)의 카드·피드백 댓글을 수업 단계 안에 그대로 띄운다(36차 첫 활동).
      * 「오늘 내가 남긴 피드백 N개」를 함께 보여 준다. 답을 저장하지 않는다(game-board · game-feedback).
      */
     | "games_board"
@@ -1040,7 +1040,7 @@ export interface WorksheetQuestion {
    * vibe-code-panel.tsx 가 대상별 열기 링크·안내를 고른다.
    */
   /*
-   *  · "html" — 36차: 한 파일짜리 HTML 게임(HTML+CSS+JS). 외부 파일·네트워크 없이 그대로 돌아가야 한다.
+   *  · "html" - 36차: 한 파일짜리 HTML 게임(HTML+CSS+JS). 외부 파일·네트워크 없이 그대로 돌아가야 한다.
    *    열기 링크 없이 포털 안 미리보기(html_play)에서 sandbox 로 실행한다.
    */
   vibeTarget?: "turtle" | "microbit" | "html";
