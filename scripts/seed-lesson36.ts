@@ -7,10 +7,12 @@
  * ## 흐름 (45분)
  *   대기(파이썬 타자 링크)·마음 체크인
  *   → ⓪ 게임 해 보기: 게임 모음(승엽쌤 게임)을 해 보고 피드백 1개 이상 (games_board, 오늘 단 피드백 수 표시)
- *   → ① 업그레이드 기획: 고를 게임 · 이름 · 아쉬웠던 점(내 피드백·친구 피드백) · 업그레이드 아이디어
+ *   → ① 업그레이드 기획: 게임 모음(피드백 다시 보기) · 고를 게임 · 이름 · 아쉬웠던 점 · 업그레이드 아이디어
  *   → ② 화면 기획 → ③ 기능 기획
- *   → ④ 바이브 코딩: 「기획으로 프롬프트 채우기」 → 포털 AI(Gemini)가 HTML 한 파일 생성 (vibe_code, vibeTarget html)
- *   → ⑤ 미리보기: 「AI가 만든 마지막 코드 가져오기」 → 포털 안 sandbox 로 바로 실행 (html_play)
+ *   → ④ 바이브 코딩·미리보기: 「기획으로 프롬프트 채우기」 → 포털 AI(Gemini)가 HTML 한 파일 생성 (vibe_code, vibeTarget html)
+ *        → 같은 단계 맨 아래 「AI가 만든 마지막 코드 가져오기」 → 포털 안 sandbox 로 실행 (html_play)
+ *        (되돌아가기가 꺼져 있어 단계를 나누면 ⑤ 에서 ④ 로 고치러 못 간다 - 12/4 운영 확인에서 합침)
+ *   → ⑤ 게임 소개: 친구에게 보일 소개 한 줄 · 고친 점
  *   → ⑥ 감상·피드백: 친구 게임 3편 무작위 배정, 플레이하고 좋은 점·고칠 점 (인간과 인공지능 5차 동료 검토 그대로)
  *   → ⑦ 마무리 성찰
  *
@@ -97,9 +99,11 @@ const WORKSHEET: WorksheetQuestion[] = [
     key: "_gu36_plan_note",
     phase: "mvp",
     label: "① 업그레이드 기획",
-    hint: "피드백하던 눈으로, 업그레이드할 게임 하나를 골라요.\n앞에서 남긴 내 피드백과 친구 피드백을 근거로 무엇을 바꿀지 정해요.",
+    hint: "피드백하던 눈으로, 업그레이드할 게임 하나를 골라요.\n아래 게임 모음에서 내 피드백과 친구 피드백을 다시 열어 보고, 무엇을 바꿀지 정해요.",
     kind: "note",
   }),
+  // 되돌아가기가 꺼져 있어 ⓪ 로 못 돌아가므로, 피드백을 다시 볼 수 있게 ① 에도 게임 모음을 둔다
+  Q({ key: "_gu36_games_again", phase: "mvp", label: "게임 모음 - 피드백 다시 보기", kind: "games_board" }),
   Q({ key: "gu36_game", phase: "mvp", label: "업그레이드할 게임 (원작: 승엽쌤)", kind: "choice", choices: GAME_CHOICES, maxLength: 120 }),
   Q({
     key: "gu36_title",
@@ -113,7 +117,7 @@ const WORKSHEET: WorksheetQuestion[] = [
     key: "gu36_pain",
     phase: "mvp",
     label: "해 보면서 아쉬웠던 점 (내 피드백·친구 피드백 참고)",
-    hint: "게임 모음의 피드백을 다시 열어 보고, 고치고 싶은 점을 적어요.",
+    hint: "위 게임 모음의 피드백을 참고해 고치고 싶은 점을 적어요.",
     kind: "long",
     maxLength: 500,
   }),
@@ -151,15 +155,15 @@ const WORKSHEET: WorksheetQuestion[] = [
   Q({ key: "gu36_func3", phase: "grill", label: "기능 ③", kind: "text", maxLength: 150 }),
   Q({ key: "gu36_control", phase: "grill", label: "조작 방법", hint: "예) 방향키로 움직이고 스페이스로 점프", kind: "text", maxLength: 150 }),
 
-  /* ④ 바이브 코딩 (emotion) */
+  /* ④ 바이브 코딩·미리보기 (emotion) - 되돌아가기가 꺼져 있으니 만들기·해 보기·고치기를 한 단계에서 오간다 */
   Q({
     key: "_gu36_vibe_note",
     phase: "emotion",
-    label: "④ 바이브 코딩 - AI로 HTML 게임 한 파일 만들기",
+    label: "④ 바이브 코딩·미리보기 - AI로 HTML 게임 만들고 바로 해 보기",
     hint:
-      "「기획으로 프롬프트 채우기」를 누르면 ①~③ 이 프롬프트로 모여요.\n" +
-      "더 하고 싶은 말을 덧붙여 보내요. 1분쯤 걸려요.\n" +
-      "받은 뒤에는 '마지막으로 받은 코드에서 이어서' 로 한 가지씩 고쳐 달라고 해요.",
+      "「기획으로 프롬프트 채우기」로 ①~③ 을 모으고, 더 할 말을 덧붙여 보내요. 1분쯤 걸려요.\n" +
+      "받으면 맨 아래 「AI가 만든 마지막 코드 가져오기」 → 「실행하기」로 해 봐요.\n" +
+      "이상하면 '마지막으로 받은 코드에서 이어서' 로 한 가지씩 고쳐 달라고 하고, 다시 가져와요.",
     kind: "note",
   }),
   Q({
@@ -190,24 +194,22 @@ const WORKSHEET: WorksheetQuestion[] = [
     ],
   }),
 
-  /* ⑤ 미리보기 (wrapmap) */
-  Q({
-    key: "_gu36_preview_note",
-    phase: "wrapmap",
-    label: "⑤ 미리보기 - 내 게임 바로 해 보기",
-    hint:
-      "「AI가 만든 마지막 코드 가져오기」를 누르고 「실행하기」를 눌러요.\n" +
-      "이상한 곳이 있으면 ④ 로 돌아가 고쳐 달라고 한 뒤 다시 가져와요.\n" +
-      "이 칸에 있는 게임이 친구들에게 보여요.",
-    kind: "note",
-  }),
   Q({
     key: "gu36_html",
-    phase: "wrapmap",
+    phase: "emotion",
     label: "내 업그레이드 게임 (친구들이 이 게임을 해 봐요)",
     kind: "html_play",
     htmlFromVibeKey: "gu36_vibe",
     maxLength: 50000,
+  }),
+
+  /* ⑤ 게임 소개 (wrapmap) */
+  Q({
+    key: "_gu36_intro_note",
+    phase: "wrapmap",
+    label: "⑤ 게임 소개 - 친구에게 보여 줄 한 줄",
+    hint: "④ 미리보기 칸에 넣은 게임이 친구들에게 보여요.\n무엇이 업그레이드됐고 어떻게 하는지 한 줄로 소개해요.",
+    kind: "note",
   }),
   Q({
     key: "gu36_howto",
@@ -221,7 +223,7 @@ const WORKSHEET: WorksheetQuestion[] = [
     key: "gu36_fixed",
     phase: "wrapmap",
     label: "해 보고 고친 점 (선택)",
-    hint: "미리보기에서 무엇이 이상했고 어떻게 고쳤는지 적어요.",
+    hint: "④ 에서 해 보며 무엇이 이상했고 어떻게 고쳐 달라고 했는지 적어요.",
     kind: "long",
     maxLength: 500,
   }),
@@ -264,8 +266,8 @@ const PLAN: Omit<LessonPlan, "id" | "createdAt" | "updatedAt"> = {
     mvp: "① 업그레이드 기획",
     build: "② 화면 기획",
     grill: "③ 기능 기획",
-    emotion: "④ 바이브 코딩",
-    wrapmap: "⑤ 미리보기",
+    emotion: "④ 바이브 코딩·미리보기",
+    wrapmap: "⑤ 게임 소개",
     gallery: "⑥ 감상·피드백",
     reflection: "⑦ 마무리",
   },
@@ -351,7 +353,7 @@ async function main(): Promise<void> {
     }
     console.log(`   열린 수업 ${applied}개에 반영`);
   }
-  console.log("단계: 대기 → 기분 → ⓪ 게임 해 보기 → ①~③ 기획 → ④ 바이브 코딩 → ⑤ 미리보기 → ⑥ 감상·피드백 → ⑦ 마무리");
+  console.log("단계: 대기 → 기분 → ⓪ 게임 해 보기 → ①~③ 기획 → ④ 바이브 코딩·미리보기 → ⑤ 게임 소개 → ⑥ 감상·피드백 → ⑦ 마무리");
   process.exit(0);
 }
 

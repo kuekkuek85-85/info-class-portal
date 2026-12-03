@@ -83,7 +83,7 @@ const HTML_COPY: VibeCopy = {
   placeholder: "「기획으로 프롬프트 채우기」를 누르고, 더 하고 싶은 말을 덧붙여요.",
   openUrl: "",
   openLabel: "",
-  runHint: "다음 단계(미리보기)에서 「AI가 만든 마지막 코드 가져오기」를 눌러 바로 실행해 봐요.",
+  runHint: "아래 미리보기 칸에서 「AI가 만든 마지막 코드 가져오기」를 눌러 바로 실행해 봐요.",
 };
 
 /** 이어서 부탁하기의 출발점 (서버 VibeCodeEntry.from 과 같다) */
