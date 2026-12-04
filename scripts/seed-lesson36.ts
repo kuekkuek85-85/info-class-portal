@@ -63,6 +63,8 @@ const FORCE = process.argv.includes("--force");
 const ACTIVITY_ID = "game-upgrade";
 
 /** 원작 게임 - 게임 모음(lib/game-feedback.ts GAMES) 순서. 보기 문구가 곧 AI에게 가는 원작 설명이다 */
+const OTHER_CHOICE = "기타 - 내가 정한 주제로 새 게임 만들기 (아래 칸에 직접 적기)";
+
 const GAME_CHOICES = [
   "UNO - 같은 색이나 같은 숫자 카드를 내며 손에 든 카드를 먼저 다 내는 카드 게임",
   "똥피하기 - 위에서 떨어지는 똥을 좌우로 움직여 피하는 게임",
@@ -75,6 +77,8 @@ const GAME_CHOICES = [
   "끝없는 계단 - 방향을 바꿔 가며 계단을 끝없이 오르는 게임",
   "스네이크 - 먹이를 먹을수록 길어지는 뱀이 벽이나 자기 몸에 부딪히지 않게 움직이는 게임",
   "과일 상자 - 숫자가 적힌 과일을 묶어 합이 10이 되면 없애는 게임",
+  // 12/4 교사 요청(3교시 중): 승엽쌤 게임 말고 내가 정한 주제로 새로 만들 수도 있다. 아래 gu36_topic 에 적는다
+  OTHER_CHOICE,
 ];
 
 const Q = (q: Partial<WorksheetQuestion> & Pick<WorksheetQuestion, "key" | "phase" | "label" | "kind">): WorksheetQuestion =>
@@ -99,24 +103,32 @@ const WORKSHEET: WorksheetQuestion[] = [
     key: "_gu36_plan_note",
     phase: "mvp",
     label: "① 업그레이드 기획",
-    hint: "피드백하던 눈으로, 업그레이드할 게임 하나를 골라요.\n아래 게임 모음에서 내 피드백과 친구 피드백을 다시 열어 보고, 무엇을 바꿀지 정해요.",
+    hint: "피드백하던 눈으로, 업그레이드할 게임 하나를 골라요.\n아래 게임 모음에서 내 피드백과 친구 피드백을 다시 열어 보고, 무엇을 바꿀지 정해요.\n내가 정한 주제로 새 게임을 만들고 싶으면 「기타」를 고르고 주제를 적어요.",
     kind: "note",
   }),
   // 되돌아가기가 꺼져 있어 ⓪ 로 못 돌아가므로, 피드백을 다시 볼 수 있게 ① 에도 게임 모음을 둔다
   Q({ key: "_gu36_games_again", phase: "mvp", label: "게임 모음 - 피드백 다시 보기", kind: "games_board" }),
-  Q({ key: "gu36_game", phase: "mvp", label: "업그레이드할 게임 (원작: 승엽쌤)", kind: "choice", choices: GAME_CHOICES, maxLength: 120 }),
+  Q({ key: "gu36_game", phase: "mvp", label: "업그레이드할 게임 (원작: 승엽쌤) 또는 기타 주제", kind: "choice", choices: GAME_CHOICES, maxLength: 120 }),
+  Q({
+    key: "gu36_topic",
+    phase: "mvp",
+    label: "기타를 골랐다면 - 내가 만들 게임 주제와 규칙",
+    hint: "승엽쌤 게임을 골랐다면 비워 둬요.\n예) 떨어지는 과일을 바구니로 받는 게임, 놓치면 목숨이 줄어요",
+    kind: "long",
+    maxLength: 500,
+  }),
   Q({
     key: "gu36_title",
     phase: "mvp",
-    label: "업그레이드판 이름",
-    hint: "예) 똥피하기 업그레이드, 스네이크 2",
+    label: "게임 이름",
+    hint: "예) 똥피하기 업그레이드, 스네이크 2, 과일 받기",
     kind: "text",
     maxLength: 40,
   }),
   Q({
     key: "gu36_pain",
     phase: "mvp",
-    label: "해 보면서 아쉬웠던 점 (내 피드백·친구 피드백 참고)",
+    label: "해 보면서 아쉬웠던 점 (기타 주제면: 이 게임을 만들고 싶은 까닭)",
     hint: "위 게임 모음의 피드백을 참고해 고치고 싶은 점을 적어요.",
     kind: "long",
     maxLength: 500,
@@ -124,8 +136,8 @@ const WORKSHEET: WorksheetQuestion[] = [
   Q({
     key: "gu36_idea",
     phase: "mvp",
-    label: "업그레이드 아이디어 - 무엇을 더하거나 바꿀까요?",
-    hint: "한두 가지면 충분해요. 원작의 기본 규칙은 살려요.",
+    label: "업그레이드 아이디어 - 무엇을 더하거나 바꿀까요? (기타 주제면: 꼭 넣을 재미 요소)",
+    hint: "한두 가지면 충분해요. 승엽쌤 게임을 골랐다면 원작의 기본 규칙은 살려요.",
     kind: "long",
     maxLength: 500,
   }),
@@ -181,11 +193,12 @@ const WORKSHEET: WorksheetQuestion[] = [
     vibeSendLabel: "바이브 코딩 하기",
     vibePlaceholder: "「기획으로 프롬프트 채우기」를 누르고, 더 하고 싶은 말을 덧붙여요.",
     vibePromptIntro:
-      "승엽쌤이 만든 웹 게임을 업그레이드한 새 버전을 HTML 파일 하나로 만들어 줘. 원작의 기본 규칙은 살리고, 아래 업그레이드 기획을 더해 줘.",
+      "아래 기획대로 웹 게임을 HTML 파일 하나로 만들어 줘. 원작이 승엽쌤 게임이면 기본 규칙은 살려 업그레이드하고, 기타 주제면 그 주제로 새로 만들어 줘.",
     vibePromptFrom: [
       { key: "gu36_game", label: "원작 게임" },
-      { key: "gu36_title", label: "업그레이드판 이름(화면 제목)" },
-      { key: "gu36_pain", label: "원작에서 아쉬웠던 점" },
+      { key: "gu36_topic", label: "직접 정한 주제와 규칙" },
+      { key: "gu36_title", label: "게임 이름(화면 제목)" },
+      { key: "gu36_pain", label: "아쉬웠던 점 또는 만들고 싶은 까닭" },
       { key: "gu36_idea", label: "업그레이드 아이디어" },
       { key: "gu36_screen", label: "화면" },
       { key: "gu36_func", label: "기능·조작 방법" },
@@ -286,10 +299,11 @@ const PLAN: Omit<LessonPlan, "id" | "createdAt" | "updatedAt"> = {
     galleryNoun: "게임",
     galleryTabLabel: "친구 게임 해 보기",
     galleryShowStudentId: true,
-    galleryAnswerKeys: ["gu36_title", "gu36_game", "gu36_howto", "gu36_html"],
+    galleryAnswerKeys: ["gu36_title", "gu36_game", "gu36_topic", "gu36_howto", "gu36_html"],
     galleryAnswerLabels: {
       gu36_title: "게임",
       gu36_game: "원작(승엽쌤)",
+      gu36_topic: "직접 정한 주제",
       gu36_howto: "소개",
       gu36_html: "해 보기",
     },
