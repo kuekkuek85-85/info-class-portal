@@ -6,8 +6,8 @@
  *
  * ## 흐름 (45분)
  *   대기(파이썬 타자 링크)·마음 체크인
- *   → ⓪ 게임 해 보기: 게임 모음(승엽쌤 게임)을 해 보고 피드백 1개 이상 (games_board, 오늘 단 피드백 수 표시)
- *   → ① 업그레이드 기획: 게임 모음(피드백 다시 보기) · 고를 게임 · 이름 · 아쉬웠던 점 · 업그레이드 아이디어
+ *   → ① 게임 해 보기·업그레이드 기획: 게임 모음(해 보고 피드백 1개 이상) · 고를 게임 · 이름 · 아쉬웠던 점 · 업그레이드 아이디어
+ *        (12/4 교사 요청: 게임 해 보기 단계를 기획 단계에 합침, phase problem 없음)
  *   → ② 화면·기능 기획: 입력창 둘(화면 하나 gu36_screen, 기능 하나 gu36_func) - 12/4 교사 피드백으로 합침
  *   → ③ 바이브 코딩·미리보기: 「기획으로 프롬프트 채우기」 → 포털 AI(Gemini)가 HTML 한 파일 생성 (vibe_code, vibeTarget html)
  *        → 같은 단계 맨 아래 「AI가 만든 마지막 코드 가져오기」 → 포털 안 sandbox 로 실행 (html_play)
@@ -85,29 +85,25 @@ const Q = (q: Partial<WorksheetQuestion> & Pick<WorksheetQuestion, "key" | "phas
   ({ hint: "", maxLength: 0, ...q }) as WorksheetQuestion;
 
 const WORKSHEET: WorksheetQuestion[] = [
-  /* ⓪ 게임 해 보기 (problem) */
+  /* ① 게임 해 보기·업그레이드 기획 (mvp) - 12/4 교사 요청으로 게임 해 보기 단계를 합침 */
   Q({
     key: "_gu36_play_note",
-    phase: "problem",
-    label: "⓪ 승엽쌤 게임 해 보기",
+    phase: "mvp",
+    label: "① 승엽쌤 게임 해 보기",
     hint:
       "게임 이름을 누르면 새 탭으로 열려요. 두세 개를 해 보세요.\n" +
       "해 본 게임의 「피드백」을 눌러 아쉬운 점이나 더하고 싶은 것을 1개 이상 남겨요.\n" +
       "오늘은 이 게임 중 하나를 골라 나만의 업그레이드판을 만들어요!",
     kind: "note",
   }),
-  Q({ key: "_gu36_games", phase: "problem", label: "게임 모음 (만든 사람: 승엽쌤)", kind: "games_board" }),
-
-  /* ① 업그레이드 기획 (mvp) */
+  Q({ key: "_gu36_games", phase: "mvp", label: "게임 모음 (만든 사람: 승엽쌤)", kind: "games_board" }),
   Q({
     key: "_gu36_plan_note",
     phase: "mvp",
-    label: "① 업그레이드 기획",
-    hint: "피드백하던 눈으로, 업그레이드할 게임 하나를 골라요.\n아래 게임 모음에서 내 피드백과 친구 피드백을 다시 열어 보고, 무엇을 바꿀지 정해요.\n내가 정한 주제로 새 게임을 만들고 싶으면 「기타」를 고르고 주제를 적어요.",
+    label: "업그레이드 기획",
+    hint: "피드백하던 눈으로, 업그레이드할 게임 하나를 골라요.\n위 게임 모음에서 내 피드백과 친구 피드백을 다시 열어 보고, 무엇을 바꿀지 정해요.\n내가 정한 주제로 새 게임을 만들고 싶으면 「기타」를 고르고 주제를 적어요.",
     kind: "note",
   }),
-  // 되돌아가기가 꺼져 있어 ⓪ 로 못 돌아가므로, 피드백을 다시 볼 수 있게 ① 에도 게임 모음을 둔다
-  Q({ key: "_gu36_games_again", phase: "mvp", label: "게임 모음 - 피드백 다시 보기", kind: "games_board" }),
   Q({ key: "gu36_game", phase: "mvp", label: "업그레이드할 게임 (원작: 승엽쌤) 또는 기타 주제", kind: "choice", choices: GAME_CHOICES, maxLength: 120 }),
   Q({
     key: "gu36_topic",
@@ -270,18 +266,17 @@ const PLAN: Omit<LessonPlan, "id" | "createdAt" | "updatedAt"> = {
   reflectionPublic: false,
   reflectionAnswerKey: "gu36_reflect",
 
-  // 게임은 새 탭으로 연다(⓪), 대기·바이브 코딩·미리보기·감상도 자리를 오래 비우지 않지만 탭을 오간다
-  focusExempt: ["waiting", "problem", "mvp", "emotion", "wrapmap", "gallery"],
+  // 게임은 새 탭으로 연다(①), 대기·바이브 코딩·미리보기·감상도 자리를 오래 비우지 않지만 탭을 오간다
+  focusExempt: ["waiting", "mvp", "emotion", "wrapmap", "gallery"],
   phaseLabels: {
-    problem: "⓪ 게임 해 보기",
-    mvp: "① 업그레이드 기획",
+    mvp: "① 게임 해 보기·기획",
     build: "② 화면·기능 기획",
     emotion: "③ 바이브 코딩·미리보기",
     wrapmap: "④ 게임 소개",
     gallery: "⑤ 감상·피드백",
     reflection: "⑥ 마무리",
   },
-  phaseOrder: ["waiting", "problem", "mvp", "build", "emotion", "wrapmap", "gallery", "reflection"],
+  phaseOrder: ["waiting", "mvp", "build", "emotion", "wrapmap", "gallery", "reflection"],
   freeNavigation: false,
 
   activity: {
@@ -364,7 +359,7 @@ async function main(): Promise<void> {
     }
     console.log(`   열린 수업 ${applied}개에 반영`);
   }
-  console.log("단계: 대기 → 기분 → ⓪ 게임 해 보기 → ① 업그레이드 기획 → ② 화면·기능 기획 → ③ 바이브 코딩·미리보기 → ④ 게임 소개 → ⑤ 감상·피드백 → ⑥ 마무리");
+  console.log("단계: 대기 → 기분 → ① 게임 해 보기·기획 → ② 화면·기능 기획 → ③ 바이브 코딩·미리보기 → ④ 게임 소개 → ⑤ 감상·피드백 → ⑥ 마무리");
   process.exit(0);
 }
 
