@@ -113,6 +113,19 @@ export async function GET(request: Request) {
     const names = await studentNameMap(rows.map((row) => row.studentId));
     // 그림 안 그린 회기(그리기 장소 없음)는, 통을 이어 쓴 다른 회기의 그림 수를 세지 않는다.
     const listHasDrawing = (session.activity?.places?.length ?? 0) > 0;
+    /*
+     * HTML 게임 칸(html_play, 36차)이 있는 차시만 줄마다 「실행」 단추를 단다.
+     * 코드 자체는 목록에 싣지 않는다(28편이면 수백 KB) - 누르면 그 한 편만 따로 받는다.
+     */
+    const listWorksheet = session.activity?.worksheet ?? [];
+    const htmlKeys = listWorksheet.filter((q) => q.kind === "html_play").map((q) => q.key);
+    const titleKey = listWorksheet.find((q) => /(^|_)title$/.test(q.key) && q.kind !== "html_play")?.key;
+    const playOf = (answers: Record<string, string> | undefined) => {
+      if (htmlKeys.length === 0) return null;
+      const key = htmlKeys.find((k) => (answers?.[k] ?? "").trim());
+      if (!key) return null;
+      return { key, gameTitle: titleKey ? (answers?.[titleKey] ?? "").trim().slice(0, 60) : "" };
+    };
 
     return ok({
       activity: true,
@@ -125,6 +138,8 @@ export async function GET(request: Request) {
         hidden: row.hidden,
         strokeCount: listHasDrawing ? (row.strokes?.length ?? 0) : 0,
         updatedAt: row.updatedAt,
+        studentId: row.studentId,
+        play: playOf(row.answers),
       })),
       stats: {
         total: rows.length,

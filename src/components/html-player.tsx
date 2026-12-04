@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { buildSandboxDoc } from "@/lib/html-sandbox";
-import { isPlayReady, PLAY_HTML, PLAY_PATH, PLAY_WINDOW_NAME, popupFeatures } from "@/lib/play-window";
+import { launchPlayWindow } from "@/lib/play-launch";
 
 /**
  * 학생 HTML 게임 실행 칸 (36차 미리보기·감상).
@@ -28,27 +28,18 @@ export function HtmlPlayer({ html, title = "게임" }: { html: string; title?: s
 
   const openWindow = () => {
     stopListening.current?.();
-    const popup = window.open(PLAY_PATH, PLAY_WINDOW_NAME, popupFeatures(window.screen.availWidth, window.screen.availHeight));
-    if (!popup) {
-      setNotice("새 창이 막혀서 이 화면에서 실행해요. 주소창의 팝업 차단을 풀면 새 창으로 열려요.");
+    const stop = launchPlayWindow({ html, title });
+    if (!stop) {
+      setNotice(POPUP_BLOCKED_NOTICE);
       setRun((n) => n + 1);
       return;
     }
     setNotice("");
     setRun(0);
-    const onMessage = (event: MessageEvent) => {
-      if (event.origin !== window.location.origin || event.source !== popup || !isPlayReady(event.data)) return;
-      popup.postMessage({ type: PLAY_HTML, html, title }, window.location.origin);
-    };
-    window.addEventListener("message", onMessage);
-    // 새 창이 다시 불러와져도(↻) 받을 수 있게 잠시 귀를 열어 둔다
-    const timer = window.setTimeout(() => stopListening.current?.(), 120000);
     stopListening.current = () => {
-      window.removeEventListener("message", onMessage);
-      window.clearTimeout(timer);
+      stop();
       stopListening.current = null;
     };
-    popup.focus();
   };
 
   return (
@@ -76,22 +67,28 @@ export function HtmlPlayer({ html, title = "게임" }: { html: string; title?: s
         {empty && <span className="t-caption text-muted">코드가 아직 없어요.</span>}
       </div>
       {notice && <p className="t-caption text-coral">{notice}</p>}
-      {playing && (
-        <iframe
-          key={run}
-          title={title}
-          sandbox="allow-scripts"
-          srcDoc={buildSandboxDoc(html)}
-          referrerPolicy="no-referrer"
-          allow=""
-          className="h-[560px] w-full rounded-lg border-2 border-ink bg-white"
-        />
-      )}
+      {playing && <InlinePlayFrame key={run} html={html} title={title} />}
       {playing && (
         <p className="t-caption text-muted">
           키보드로 하는 게임은 게임 화면을 한 번 눌러야 움직여요. 화면이 멈추면 「멈추기」를 눌러요.
         </p>
       )}
     </div>
+  );
+}
+
+export const POPUP_BLOCKED_NOTICE = "새 창이 막혀서 이 화면에서 실행해요. 주소창의 팝업 차단을 풀면 새 창으로 열려요.";
+
+/** 팝업이 막혔을 때 쓰는 같은 잠긴 칸 (sandbox allow-scripts 만, srcdoc). 교사 대시보드도 쓴다 */
+export function InlinePlayFrame({ html, title }: { html: string; title: string }) {
+  return (
+    <iframe
+      title={title}
+      sandbox="allow-scripts"
+      srcDoc={buildSandboxDoc(html)}
+      referrerPolicy="no-referrer"
+      allow=""
+      className="h-[560px] w-full rounded-lg border-2 border-ink bg-white"
+    />
   );
 }

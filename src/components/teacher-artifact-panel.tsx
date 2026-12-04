@@ -1,8 +1,10 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { CardNews, type CardNewsData } from "@/components/card-news";
+import { InlinePlayFrame, POPUP_BLOCKED_NOTICE } from "@/components/html-player";
+import { launchPlayWindow } from "@/lib/play-launch";
 import { NewsPaper, templateOf } from "@/components/news-paper";
 import { usePolled } from "@/lib/use-polled";
 import type { WorksheetQuestion } from "@/lib/types";
@@ -24,6 +26,9 @@ interface Row {
   status: "draft" | "submitted";
   hidden: boolean;
   strokeCount: number;
+  studentId?: string;
+  /** HTML 게임 칸(html_play)에 코드가 있으면 그 칸 키와 게임 이름. 없으면 null - 「실행」 단추를 안 단다 */
+  play?: { key: string; gameTitle: string } | null;
 }
 
 interface Detail {
@@ -70,6 +75,40 @@ export function TeacherArtifactPanel({
    * 새 학생은 채점 화면으로 시작해야 한다.
    */
   const [showPaper, setShowPaper] = useState(false);
+  /** 팝업이 막혔을 때 대시보드 안에서 띄운 게임 (그 줄 아래) */
+  const [inlinePlay, setInlinePlay] = useState<{ id: string; html: string; title: string } | null>(null);
+  const [playNotice, setPlayNotice] = useState<{ id: string; text: string } | null>(null);
+  const stopPlay = useRef<(() => void) | null>(null);
+  useEffect(() => () => stopPlay.current?.(), []);
+
+  /*
+   * 「실행」(36차 교사 요청): 학생 HTML 게임을 /play 새 창에서 돌린다.
+   * 창은 누른 순간 열어야 팝업 차단에 안 걸리므로 먼저 열고, 코드는 그 한 편만 받아 뒤따라 건넨다.
+   * 새 창이 막히면 같은 잠긴 칸(sandbox allow-scripts 만)으로 이 줄 아래에서 실행한다.
+   */
+  function runGame(row: Row) {
+    if (!row.play) return;
+    const key = row.play.key;
+    const title = [row.studentId, row.play.gameTitle].filter(Boolean).join(" ") || "학생 게임";
+    const game = fetch(`/api/teacher/artifacts?sessionId=${sessionId}&id=${row.id}`)
+      .then((response) => response.json())
+      .then((result) => ({ html: String(result?.card?.answers?.[key] ?? ""), title }));
+    stopPlay.current?.();
+    stopPlay.current = launchPlayWindow(game);
+    setInlinePlay(null);
+    if (stopPlay.current) {
+      setPlayNotice(null);
+      return;
+    }
+    setPlayNotice({ id: row.id, text: POPUP_BLOCKED_NOTICE });
+    void game.then(
+      (loaded) =>
+        loaded.html.trim()
+          ? setInlinePlay({ id: row.id, ...loaded })
+          : setPlayNotice({ id: row.id, text: "게임 코드를 불러오지 못했어요." }),
+      () => setPlayNotice({ id: row.id, text: "게임 코드를 불러오지 못했어요." }),
+    );
+  }
 
   // 간격 없음 — 열 때 한 번. 그 뒤로는 새로고침 버튼과 숨김 처리 뒤에만 다시 읽는다.
   const { data, reload: loadList } = usePolled<{
@@ -162,6 +201,11 @@ export function TeacherArtifactPanel({
                 </p>
               </div>
               <div className="flex shrink-0 gap-2">
+                {row.play && (
+                  <button type="button" onClick={() => runGame(row)} className="pill pill-primary t-body-sm">
+                    ▶ 실행
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => void openDetail(openId === row.id ? "" : row.id)}
@@ -178,6 +222,26 @@ export function TeacherArtifactPanel({
                 </button>
               </div>
             </div>
+
+            {playNotice?.id === row.id && <p className="t-caption px-3 text-coral">{playNotice.text}</p>}
+            {inlinePlay?.id === row.id && (
+              <div className="flex flex-col gap-2 rounded-lg border border-line bg-surface p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="t-body-sm font-semibold">{inlinePlay.title}</p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setInlinePlay(null);
+                      setPlayNotice(null);
+                    }}
+                    className="pill pill-secondary t-body-sm"
+                  >
+                    닫기
+                  </button>
+                </div>
+                <InlinePlayFrame html={inlinePlay.html} title={inlinePlay.title} />
+              </div>
+            )}
 
             {openId === row.id && !detail && (
               <p className="t-body-sm px-3">작품을 불러오는 중…</p>
