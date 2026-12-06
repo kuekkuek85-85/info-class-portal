@@ -234,6 +234,10 @@ export async function GET() {
               stepReview: session.activity.stepReview ?? null,
               noClipboard: session.activity.noClipboard === true,
               noClipboardPhases: session.activity.noClipboardPhases ?? [],
+              // 37차 대표 게임 투표 규칙 (투표 칸이 자기 API 로도 다시 받지만, 화면이 기준 문구를 먼저 그린다)
+              gameVote: session.activity.gameVote ?? null,
+              // 37차 피드백 칸 위 한 줄 안내 ("내 이름이 함께 보여요")
+              feedbackNotice: session.activity.feedbackNotice ?? "",
             }
           : null,
         date: session.date,

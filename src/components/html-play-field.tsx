@@ -1,7 +1,10 @@
 "use client";
 
+import { useRef } from "react";
+
 import { HtmlPlayer } from "@/components/html-player";
 import { lastVibeCode } from "@/lib/html-sandbox";
+import { htmlHash } from "@/lib/play-window";
 
 /**
  * html_play 칸 (36차 ③ 바이브 코딩·미리보기). 코드를 붙여넣거나 바이브 코딩 칸의 마지막 코드를 가져와,
@@ -22,6 +25,30 @@ export function HtmlPlayField({
   disabled?: boolean;
 }) {
   const fromAi = lastVibeCode(vibeRaw);
+  /*
+   * 37차: 내 게임이 점수 신호를 보내면 「이 코드는 점수 전송 됨」을 서버에 한 번 알린다(점수는 안 보낸다).
+   * 저장된 코드와 지문이 같을 때만 서버가 받는다 - 교사 투표 화면의 「점수 전송」 표시가 이것이다.
+   * 투표가 없는 차시는 서버가 그냥 넘긴다.
+   */
+  const reported = useRef("");
+  const onScore = () => {
+    const hash = htmlHash(value);
+    if (reported.current === hash) return;
+    reported.current = hash;
+    void fetch("/api/student/score-check", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ hash }),
+    })
+      .then((response) => response.json())
+      .then((result) => {
+        // 아직 자동저장 전이라 지문이 안 맞으면 다음 점수 때 다시 알린다
+        if (!result?.ok || !result.matched) reported.current = "";
+      })
+      .catch(() => {
+        reported.current = "";
+      });
+  };
   const limit = maxLength || 50000;
 
   return (
@@ -53,7 +80,7 @@ export function HtmlPlayField({
         placeholder="<!DOCTYPE html> 로 시작하는 게임 코드 전체를 붙여넣어요."
         className="field font-mono text-sm"
       />
-      <HtmlPlayer html={value} title="내 게임 미리보기" />
+      <HtmlPlayer html={value} title="내 게임 미리보기" onScore={onScore} />
     </div>
   );
 }

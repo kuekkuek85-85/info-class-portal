@@ -62,6 +62,8 @@ interface GalleryData {
   /** 그 칸들에 붙일 짧은 이름표 (key → 이름표). 없으면 이름표 없이 값만 */
   sharedLabels?: Record<string, string>;
   feedbackPrompts: FeedbackPrompts;
+  /** 피드백 칸 위 한 줄 안내 (37차 "내 이름이 함께 보여요"). 없으면 빈 문자열 */
+  feedbackNotice?: string;
   /**
    * 배정된 작품만 노출하는 차시인가 (5차시). true 면 서버가 배정 편만 내려보내고,
    * 화면은 필터·자유 선택·전체 둘러보기를 감춘 채 배정된 몇 편만 격자로 보여준다.
@@ -487,6 +489,7 @@ export function GalleryView({ disabled, noun = "작품" }: { disabled?: boolean;
           worksheet={data.worksheet}
           noun={noun}
           prompts={data.feedbackPrompts}
+          notice={data.feedbackNotice ?? ""}
           hideLabels={(data.sharedKeys ?? []).length > 0}
           onClose={() => setOpenId("")}
           onSaved={reload}
@@ -647,6 +650,7 @@ function DetailModal({
   worksheet,
   noun,
   prompts,
+  notice,
   hideLabels,
   onClose,
   onSaved,
@@ -656,6 +660,7 @@ function DetailModal({
   worksheet: WorksheetQuestion[];
   noun: string;
   prompts: FeedbackPrompts;
+  notice: string;
   /** 친구 것을 볼 때 질문 이름표를 뗄지 (차시가 공유 칸을 골라 둔 경우) */
   hideLabels: boolean;
   onClose: () => void;
@@ -688,6 +693,7 @@ function DetailModal({
             disabled={disabled}
           />
 
+          {notice && <p className="t-caption font-semibold">{notice}</p>}
           <FeedbackForm
             key={work.id}
             artifactId={work.id}

@@ -19,6 +19,7 @@ import { StreamsBroadcast } from "@/components/streams-broadcast";
 import { VibeCodePanel } from "@/components/vibe-code-panel";
 import { HtmlPlayField } from "@/components/html-play-field";
 import { GameBoard } from "@/components/game-board";
+import { GameVotePanel } from "@/components/game-vote-panel";
 import { buildPromptFrom } from "@/lib/html-sandbox";
 import { EmotionQuiz } from "@/components/emotion-quiz";
 import { ImageField } from "@/components/image-field";
@@ -1198,6 +1199,9 @@ export function WorksheetView({
           ) : question.kind === "games_board" ? (
             /* 36차 첫 활동 - 게임 모음 카드와 피드백 댓글을 그대로 (game-board). 오늘 단 피드백 수도 */
             <GameBoard countSince={new Date(new Date().toDateString()).getTime()} />
+          ) : question.kind === "game_vote" || question.kind === "game_vote_result" ? (
+            /* 37차 우리 반 대표 게임 투표·발표 - 익명 목록·표는 서버(gameVotes), answers 에 안 남는다 (game-vote-panel) */
+            <GameVotePanel mode={question.kind === "game_vote" ? "vote" : "result"} />
           ) : question.kind === "code_fill" ? (
             /* 28차 — 고정 코드 readonly + {{토큰}} 자리만 인라인 2줄 편집칸 → 완성 코드 복사 (code-fill) */
             <CodeFill

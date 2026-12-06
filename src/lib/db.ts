@@ -71,6 +71,10 @@ export const COLLECTIONS = {
   streamsMatches: "streamsMatches",
   /** STREAMS 동기화 개인전의 학생별 개인 판. 문서 ID = `세션ID__학번`. */
   streamsBoards: "streamsBoards",
+  /** 우리 반 대표 게임 투표 (37차). 문서 ID = `활동ID__반__학번`. 반별로 남아 38차 대회 때 다시 읽는다 */
+  gameVotes: "gameVotes",
+  /** 교사가 확정한 반 대표 게임. 문서 ID = `활동ID__반` */
+  gameVoteResults: "gameVoteResults",
   /**
    * 교사 전용 발표 평가 (인간과 인공지능 7·8차시). 문서 ID = `활동ID__학번`.
    *
@@ -2549,4 +2553,66 @@ export async function clearStreamsMatch(sessionId: string): Promise<void> {
   for (const d of boards.docs) batch.delete(d.ref);
   if (matchExists.exists) batch.delete(matchExists.ref);
   await batch.commit();
+}
+
+// ------------------------------------------- 우리 반 대표 게임 투표 (37차, game_vote)
+
+/** 투표가 묶이는 반 열쇠. 정규 반은 반 번호, 분반은 분반 열쇠 */
+export function voteClassKey(session: { classNo: ClassNo; groupKey?: string }): string {
+  return String(session.groupKey ?? session.classNo);
+}
+
+export interface GameVoteDoc {
+  activityId: string;
+  classKey: string;
+  studentId: string;
+  sessionId: string;
+  /** 고른 게임의 작품 ID (활동ID__학번). 학생 화면에는 공개 번호로만 나간다 */
+  picks: string[];
+  updatedAt: number;
+}
+
+export interface GameVoteResultDoc {
+  activityId: string;
+  classKey: string;
+  sessionId: string;
+  /** 대표 게임, 등수 차례 */
+  selected: { artifactId: string; studentId: string; title: string; votes: number; rank: number }[];
+  /** 그때까지 투표한 학생 수 */
+  voterCount: number;
+  savedAt: number;
+}
+
+export async function getGameVote(activityId: string, classKey: string, studentId: string): Promise<GameVoteDoc | null> {
+  const doc = await db().collection(COLLECTIONS.gameVotes).doc(`${activityId}__${classKey}__${studentId}`).get();
+  return doc.exists ? (doc.data() as GameVoteDoc) : null;
+}
+
+export async function setGameVote(vote: GameVoteDoc): Promise<void> {
+  await db()
+    .collection(COLLECTIONS.gameVotes)
+    .doc(`${vote.activityId}__${vote.classKey}__${vote.studentId}`)
+    .set(vote);
+}
+
+export async function listGameVotes(activityId: string, classKey: string): Promise<GameVoteDoc[]> {
+  const snap = await db()
+    .collection(COLLECTIONS.gameVotes)
+    .where("activityId", "==", activityId)
+    .where("classKey", "==", classKey)
+    .get();
+  return snap.docs.map((doc) => doc.data() as GameVoteDoc);
+}
+
+export async function getGameVoteResult(activityId: string, classKey: string): Promise<GameVoteResultDoc | null> {
+  const doc = await db().collection(COLLECTIONS.gameVoteResults).doc(`${activityId}__${classKey}`).get();
+  return doc.exists ? (doc.data() as GameVoteResultDoc) : null;
+}
+
+export async function setGameVoteResult(result: GameVoteResultDoc): Promise<void> {
+  await db().collection(COLLECTIONS.gameVoteResults).doc(`${result.activityId}__${result.classKey}`).set(result);
+}
+
+export async function deleteGameVoteResult(activityId: string, classKey: string): Promise<void> {
+  await db().collection(COLLECTIONS.gameVoteResults).doc(`${activityId}__${classKey}`).delete();
 }

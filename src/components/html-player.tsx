@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { buildSandboxDoc } from "@/lib/html-sandbox";
 import { launchPlayWindow } from "@/lib/play-launch";
+import { asGameScore } from "@/lib/play-window";
 
 /**
  * 학생 HTML 게임 실행 칸 (36차 미리보기·감상).
@@ -17,9 +18,30 @@ import { launchPlayWindow } from "@/lib/play-launch";
  * (blob:/data:/document.write 로 새 창에 넣지 않는다. lib/play-window.ts). 팝업이 막히면 이 칸에서 실행한다.
  * 「이 화면에서 실행」 단추는 두지 않는다(12/4 교사 요청) - 새 창 실행만, 막혔을 때만 자동으로 이 칸.
  */
-export function HtmlPlayer({ html, title = "게임" }: { html: string; title?: string }) {
+/*
+ * onScore (37차): 게임이 점수 신호(game-score)를 보내면 「점수 전송 확인: N점」을 띄우고 알려 준다.
+ * 새 창(/play)이든 막혀서 이 칸에서 돌든 같다. 점수는 저장하지 않는다.
+ */
+export function HtmlPlayer({
+  html,
+  title = "게임",
+  onScore,
+}: {
+  html: string;
+  title?: string;
+  onScore?: (score: number) => void;
+}) {
   const [run, setRun] = useState(0);
   const [notice, setNotice] = useState("");
+  const [score, setScore] = useState<number | null>(null);
+  const scoreRef = useRef(onScore);
+  useEffect(() => {
+    scoreRef.current = onScore;
+  }, [onScore]);
+  const gotScore = (value: number) => {
+    setScore(value);
+    scoreRef.current?.(value);
+  };
   const stopListening = useRef<(() => void) | null>(null);
   const playing = run > 0;
   const empty = !html.trim();
@@ -28,7 +50,7 @@ export function HtmlPlayer({ html, title = "게임" }: { html: string; title?: s
 
   const openWindow = () => {
     stopListening.current?.();
-    const stop = launchPlayWindow({ html, title });
+    const stop = launchPlayWindow({ html, title }, { onScore: gotScore });
     if (!stop) {
       setNotice(POPUP_BLOCKED_NOTICE);
       setRun((n) => n + 1);
@@ -67,7 +89,12 @@ export function HtmlPlayer({ html, title = "게임" }: { html: string; title?: s
         {empty && <span className="t-caption text-muted">코드가 아직 없어요.</span>}
       </div>
       {notice && <p className="t-caption text-coral">{notice}</p>}
-      {playing && <InlinePlayFrame key={run} html={html} title={title} />}
+      {score !== null && (
+        <p className="t-body-sm font-semibold" role="status">
+          점수 전송 확인: {score.toLocaleString()}점
+        </p>
+      )}
+      {playing && <InlinePlayFrame key={run} html={html} title={title} onScore={gotScore} />}
       {playing && (
         <p className="t-caption text-muted">
           키보드로 하는 게임은 게임 화면을 한 번 눌러야 움직여요. 화면이 멈추면 「멈추기」를 눌러요.
@@ -79,10 +106,36 @@ export function HtmlPlayer({ html, title = "게임" }: { html: string; title?: s
 
 export const POPUP_BLOCKED_NOTICE = "새 창이 막혀서 이 화면에서 실행해요. 주소창의 팝업 차단을 풀면 새 창으로 열려요.";
 
-/** 팝업이 막혔을 때 쓰는 같은 잠긴 칸 (sandbox allow-scripts 만, srcdoc). 교사 대시보드도 쓴다 */
-export function InlinePlayFrame({ html, title }: { html: string; title: string }) {
+/**
+ * 팝업이 막혔을 때 쓰는 같은 잠긴 칸 (sandbox allow-scripts 만, srcdoc). 교사 대시보드도 쓴다.
+ * 점수 신호는 출처가 "null" 이라 보낸 창이 이 iframe 인지로 거른다 (lib/play-window.ts).
+ */
+export function InlinePlayFrame({
+  html,
+  title,
+  onScore,
+}: {
+  html: string;
+  title: string;
+  onScore?: (score: number) => void;
+}) {
+  const ref = useRef<HTMLIFrameElement>(null);
+  const scoreRef = useRef(onScore);
+  useEffect(() => {
+    scoreRef.current = onScore;
+  }, [onScore]);
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      if (!ref.current || event.source !== ref.current.contentWindow) return;
+      const score = asGameScore(event.data);
+      if (score !== null) scoreRef.current?.(score);
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, []);
   return (
     <iframe
+      ref={ref}
       title={title}
       sandbox="allow-scripts"
       srcDoc={buildSandboxDoc(html)}

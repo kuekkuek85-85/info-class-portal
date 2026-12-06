@@ -27,3 +27,19 @@ test("팝업은 화면 크기로, 너무 작으면 최소 크기로", () => {
   assert.equal(popupFeatures(0, 0), "popup=yes,width=1024,height=768,left=0,top=0");
   assert.equal(popupFeatures(200, 100), "popup=yes,width=320,height=320,left=0,top=0");
 });
+
+test("점수 신호: 0 이상 정수만", async () => {
+  const { asGameScore, htmlHash, GAME_SCORE } = await import("./play-window.ts");
+  assert.equal(asGameScore({ type: GAME_SCORE, score: 120 }), 120);
+  assert.equal(asGameScore({ type: GAME_SCORE, score: 0 }), 0);
+  assert.equal(asGameScore({ type: GAME_SCORE, score: "35" }), null);
+  assert.equal(asGameScore({ type: GAME_SCORE, score: 12.6 }), null);
+  assert.equal(asGameScore({ type: GAME_SCORE, score: 2_000_000_000 }), null);
+  assert.equal(asGameScore({ type: GAME_SCORE, score: -1 }), null);
+  assert.equal(asGameScore({ type: GAME_SCORE, score: Infinity }), null);
+  assert.equal(asGameScore({ type: GAME_SCORE, score: "" }), null);
+  assert.equal(asGameScore({ type: "other", score: 1 }), null);
+  assert.equal(asGameScore(null), null);
+  assert.equal(htmlHash("abc"), htmlHash("abc"));
+  assert.notEqual(htmlHash("abc"), htmlHash("abd"));
+});

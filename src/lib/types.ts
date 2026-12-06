@@ -771,6 +771,14 @@ export interface WorksheetQuestion {
      */
     | "games_board"
     /**
+     * game_vote - 우리 반 대표 게임 투표 (37차). 반 친구 게임을 익명(게임 이름 또는 「게임 N」)으로
+     * 학생마다 섞어 보여 주고, 해 본 뒤 activity.gameVote 규칙대로 표를 낸다. 표는 gameVotes 에
+     * 반별로 저장한다(answers 에 안 남는다) (game-vote-panel · game-vote.ts).
+     */
+    | "game_vote"
+    /** game_vote_result - 교사가 확정한 대표 게임 발표(순위·실행, 대표 게임만 만든 사람 공개) (37차) */
+    | "game_vote_result"
+    /**
      * code_choose — 코드 빈칸 '선택'으로 채우기 (31차 미션② 리스트 리팩토링). code_fill 과 달리 자유 타자가
      * 없다. 왼쪽에 참조 코드(codeRefTemplate, 읽기전용 '변수 하나하나' 완성본)를, 오른쪽에 리팩토링 코드
      * (codeTemplate, `{{토큰}}` 자리)를 **좌우로 나란히** 보여 주고, 오른쪽 빈칸마다 보기(codeSlots.options,
@@ -1609,6 +1617,20 @@ export interface ActivityContent {
    * galleryShowNames 가 켜져 있으면 그쪽(이름)이 먼저다.
    */
   galleryShowStudentId?: boolean;
+  /**
+   * 감상 카드의 게임 이름 칸 (37차). 학생이 이름을 안 적었으면 서버가 이 칸에 「게임 N」을 채워
+   * 익명 감상·투표에서 같은 번호로 부른다 (game-vote.ts 의 gameNumbers).
+   */
+  galleryNumberKey?: string;
+  /**
+   * 받은 피드백에 **쓴 사람(반·번호·이름)을 보인다** (37차 교사 결정: 욕설 막기).
+   * 만든 사람은 그대로 익명이다. 기본(없음)은 지금까지처럼 "친구".
+   */
+  feedbackShowAuthor?: boolean;
+  /** 피드백 칸 위에 붙일 한 줄 안내 (37차 "내 이름이 함께 보여요") */
+  feedbackNotice?: string;
+  /** 우리 반 대표 게임 투표 설정 (37차, game_vote · game_vote_result 칸이 읽는다) */
+  gameVote?: GameVoteConfig;
   /**
    * 친구에게 보여줄 **답 칸을 딱 집어 정한다.** 안 적으면 지금까지처럼 전부 보인다.
    *
@@ -2514,6 +2536,12 @@ export interface Artifact {
    */
   submitStageAt?: number;
   /**
+   * 게임 점수 전송 확인 (37차). 학생이 자기 게임을 실행해 점수 신호(game-score)가 한 번이라도
+   * 오면, 그때 돌린 코드의 지문(htmlHash)을 남긴다. 점수 자체는 저장하지 않는다(38차부터).
+   * 지문이 지금 코드와 같을 때만 교사 화면에 「점수 전송 됨」으로 보인다.
+   */
+  scoreCheck?: { hash: string; at: number };
+  /**
    * 1차 제출 때 코드가 짚은 것 + 오탈자.
    *
    * **반영 여부는 저장하지 않는다.** 교사가 여는 순간 다시 세므로(resolveItems),
@@ -2681,4 +2709,20 @@ export interface StudentSessionPayload {
 export interface CodeTokenPayload {
   sessionId: string;
   classNo: ClassNo;
+}
+
+/** 우리 반 대표 게임 투표 설정 (37차). 교사 미확정 값이라 계획(lessonPlans)에서 바꿀 수 있게 둔다 */
+export interface GameVoteConfig {
+  /** 학생에게 보여 줄 투표 기준 한 줄 */
+  criterion: string;
+  /** 한 사람이 내는 표 수 (같은 게임 중복 불가) */
+  votesPerStudent: number;
+  /** 대표로 뽑는 게임 수 */
+  topN: number;
+  /** 내 게임에도 투표할 수 있는가 (기본 false) */
+  allowSelf?: boolean;
+  /** 투표 대상 게임 코드가 든 html_play 칸 키 */
+  htmlKey: string;
+  /** 게임 이름 칸 키 (없으면 「게임 N」) */
+  titleKey?: string;
 }

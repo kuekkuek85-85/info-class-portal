@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { buildSandboxDoc } from "@/lib/html-sandbox";
-import { asPlayHtml, PLAY_READY } from "@/lib/play-window";
+import { asGameScore, asPlayHtml, PLAY_READY, PLAY_SCORE } from "@/lib/play-window";
 
 /**
  * 학생 HTML 게임 큰 창 (36차 ③ 미리보기·⑤ 감상의 「새 창에서 실행」, 2026-12-04 교사 요청).
@@ -20,6 +20,7 @@ export default function PlayPage() {
   const [run, setRun] = useState(1);
   const [waitedLong, setWaitedLong] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [score, setScore] = useState<number | null>(null);
   const frameRef = useRef<HTMLIFrameElement>(null);
   // 아이패드 사파리처럼 전체화면 API 가 없는 곳에서는 단추를 숨긴다 (서버 렌더에서는 false)
   const canFullscreen = useSyncExternalStore(
@@ -30,6 +31,17 @@ export default function PlayPage() {
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
+      /*
+       * 게임 점수 신호(37차): 잠긴 칸은 출처가 "null" 이라 보낸 창이 내 iframe 인지로 거른다.
+       * 저장하지 않고 화면에 확인만 띄우고, 수업 화면(opener)에 포털 출처로 넘긴다.
+       */
+      if (frameRef.current && event.source === frameRef.current.contentWindow) {
+        const score = asGameScore(event.data);
+        if (score === null) return;
+        setScore(score);
+        if (window.opener) window.opener.postMessage({ type: PLAY_SCORE, score }, window.location.origin);
+        return;
+      }
       if (event.origin !== window.location.origin) return;
       if (!window.opener || event.source !== window.opener) return;
       const message = asPlayHtml(event.data);
@@ -61,6 +73,11 @@ export default function PlayPage() {
     <div className="fixed inset-0 z-50 flex flex-col bg-inverse-canvas">
       <div className="flex h-11 shrink-0 items-center gap-2 bg-canvas px-3">
         <span className="t-body-sm min-w-0 flex-1 truncate font-semibold">{game?.title ?? "게임 실행"}</span>
+        {score !== null && (
+          <span className="t-caption shrink-0 rounded-full bg-lilac px-3 py-1 font-semibold" role="status">
+            점수 전송 확인: {score.toLocaleString()}점
+          </span>
+        )}
         {game && (
           <button type="button" onClick={() => setRun((n) => n + 1)} className="pill pill-secondary t-caption">
             ↻ 다시 시작

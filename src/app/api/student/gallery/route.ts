@@ -6,8 +6,10 @@ import {
   listSessionArtifacts,
   listFeedbacksFor,
   listStudents,
+  studentNameMap,
 } from "@/lib/db";
 import { checkCrisis } from "@/lib/emotion-lens";
+import { classGames, voteConfigOf } from "@/lib/game-vote-server";
 import {
   activityIdFor,
   assignPeers,
@@ -292,7 +294,10 @@ export async function GET() {
      * 여러 반이 섞인 분반에서 학번순으로 같은 반끼리 몰리는 것을 푼다 (gallery.ts 의 assignPeers).
      * 시드가 세션 고정이라 폴링마다 다시 섞이지 않고, 모든 앱은 여전히 정확히 두 번 배정된다.
      */
-    const assigned = assignPeers(visible, me.studentId, {
+    // 37차 게임 감상: 게임 코드를 낸 작품끼리만 배정한다 (빈 카드가 배정되지 않게)
+    const playKey = session.activity?.galleryNumberKey ? voteConfigOf(session)?.htmlKey : undefined;
+    const assignPool = playKey ? visible.filter((row) => (row.answers?.[playKey] ?? "").trim()) : visible;
+    const assigned = assignPeers(assignPool, me.studentId, {
       mode: session.activity?.peerAssign,
       seed: session.id,
       count: session.activity?.peerCount,
@@ -335,6 +340,20 @@ export async function GET() {
         ? (row.strokes?.length ?? 0) > 0 // 힐링 감상은 '그림을 그린' 학생만 카드로(답 글 무관)
         : !allowKeys || allowKeys.some((k) => (row.answers?.[k] ?? "").trim() !== "");
 
+    /*
+     * 37차: 게임 이름을 안 적은 카드는 투표 칸과 같은 「게임 N」으로 부른다 (만든 사람은 익명).
+     * 번호는 반 안에서 모두에게 같다 (game-vote-server 의 classGames).
+     */
+    const numberKey = session.activity?.galleryNumberKey;
+    const voteConfig = numberKey ? voteConfigOf(session) : null;
+    const gameTitles = voteConfig
+      ? new Map((await classGames(session, activityId, voteConfig)).map((game) => [game.artifact.id, game.title]))
+      : null;
+    const withNumber = <T extends { answers: Record<string, string> }>(card: T, artifactId: string): T =>
+      numberKey && gameTitles?.has(artifactId) && !(card.answers[numberKey] ?? "").trim()
+        ? { ...card, answers: { ...card.answers, [numberKey]: gameTitles.get(artifactId) ?? "" } }
+        : card;
+
     const works = inViewingOrder(
       visible
         .filter((row) => row.studentId !== me.studentId)
@@ -345,7 +364,7 @@ export async function GET() {
         .map((row) => ({
           // 정해진 답 칸만 싣는다 — 감정 낱말은 열고 경험 글은 닫는다.
           // 실명 세션이면 author 에 이름을 채우고(익명 세션은 "" 그대로), 답 칸 범위는 그대로다.
-          ...toCard(
+          ...withNumber(toCard(
             row,
             studentById
               ? displayName(studentById.get(row.studentId))
@@ -353,7 +372,7 @@ export async function GET() {
                 ? `by ${row.studentId}`
                 : "",
             allowKeys,
-          ),
+          ), row.id),
           // 꼭 봐야 할 두 편. 자유 선택만 두면 잘 그린 몇 명에게 몰린다 (assignPeers 참조)
           assigned: assignedIds.has(row.id),
           /** 이 활동지가 어느 필터에 걸리는가. 화면은 이것만 보고 거른다 */
@@ -366,6 +385,13 @@ export async function GET() {
     );
 
     const received = mine ? feedbacks.filter((row) => row.artifactId === mine.id) : [];
+    /*
+     * 37차 교사 결정: 피드백은 쓴 사람이 보인다(욕설 막기). 만든 사람은 그대로 익명이다.
+     * 플래그를 켠 차시만 이름을 읽는다 - 다른 차시는 지금까지처럼 "친구".
+     */
+    const authorNames = session.activity?.feedbackShowAuthor
+      ? await studentNameMap(received.map((row) => row.authorId).filter((id) => id !== TEACHER_AUTHOR_ID))
+      : null;
 
     return ok({
       works,
@@ -392,12 +418,19 @@ export async function GET() {
         .map((row) => ({
           // 피드백 문서 ID 도 `작품ID__작성자학번` 이라 그대로 내보내면 누가 썼는지 드러난다
           id: publicIdOf(row.id),
-          from: row.authorId === TEACHER_AUTHOR_ID ? "선생님" : "친구",
+          from:
+            row.authorId === TEACHER_AUTHOR_ID
+              ? "선생님"
+              : authorNames
+                ? displayName(authorNames.get(row.authorId))
+                : "친구",
           foundTech: row.foundTech,
           question: row.question,
           reactions: reactionsOf(row),
           authorReply: row.authorReply ?? "",
         })),
+      // 37차: 피드백 칸 위 한 줄 안내 ("내 이름이 함께 보여요")
+      feedbackNotice: session.activity?.feedbackNotice ?? "",
       worksheet: session.activity?.worksheet ?? [],
       /**
        * 친구에게 열어 둔 답 칸의 차례. 화면은 카드 요약을 이 차례로 그린다.

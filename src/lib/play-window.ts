@@ -36,3 +36,43 @@ export function popupFeatures(screenWidth: number, screenHeight: number): string
   const height = Math.max(320, Math.floor(screenHeight || 768));
   return `popup=yes,width=${width},height=${height},left=0,top=0`;
 }
+
+/*
+ * 게임 점수 신호 (37차, 38차 반대항 기록 경쟁 준비).
+ *
+ * 학생 게임은 끝날 때 한 줄로 점수를 부모 창에 보낸다:
+ *   window.parent.postMessage({ type: "game-score", score: 120 }, "*")
+ * 잠긴 칸(sandbox allow-scripts 만)은 출처가 "null" 이라 출처로는 못 거른다. 받는 쪽은
+ * **보낸 창(event.source)이 내가 띄운 iframe 인지**로 거르고, 점수는 숫자인지 다시 본다.
+ * /play 새 창은 받은 점수를 PLAY_SCORE 로 opener(수업 화면)에 넘긴다(포털 출처끼리).
+ */
+export const GAME_SCORE = "game-score";
+export const PLAY_SCORE = "portal-play-score";
+export const GAME_SCORE_PROMPT =
+  "게임 화면에 점수를 늘 보여 줘. 점수는 클수록 잘한 것인 0 이상의 정수 하나야. " +
+  "버틴 시간을 재는 게임은 버틴 초 x 10 처럼, 빨리 끝낼수록 좋은 게임은 남은 시간이나 1000 - 걸린 초 x 10 (0보다 작으면 0) 처럼 클수록 좋은 정수로 바꿔 줘. " +
+  '게임이 끝나면(게임 오버나 클리어) 바로 다음 한 줄로 최종 점수만 보내 줘: window.parent.postMessage({ type: "game-score", score: 최종점수 }, "*") ' +
+  "(score 는 정수, 이름이나 학번 같은 다른 정보는 보내지 마).";
+
+/**
+ * 점수 신호면 점수, 아니면 null. 규약(교사 승인 12/7): 클수록 잘한 것인 **0 이상 정수 하나**.
+ * 숫자형 정수만 통과한다(문자열·소수·음수·10억 초과는 버린다). 게임이 보낸 다른 칸은 읽지 않는다.
+ */
+export function asGameScore(data: unknown, type: string = GAME_SCORE): number | null {
+  if (typeof data !== "object" || data === null) return null;
+  const value = data as { type?: unknown; score?: unknown };
+  if (value.type !== type) return null;
+  const score = value.score;
+  if (typeof score !== "number" || !Number.isSafeInteger(score) || score < 0 || score > 1_000_000_000) return null;
+  return score;
+}
+
+/** 코드 지문 (FNV-1a 32비트 + 길이). 점수 전송을 확인한 코드가 지금 코드와 같은지만 본다. 보안 용도가 아니다 */
+export function htmlHash(html: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < html.length; i += 1) {
+    h ^= html.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return `${(h >>> 0).toString(16)}-${html.length}`;
+}

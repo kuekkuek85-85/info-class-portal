@@ -8,6 +8,7 @@ import { RelayTeacherPanel } from "@/components/relay-teacher-panel";
 import { StreamsBroadcastTeacherPanel } from "@/components/streams-broadcast-teacher-panel";
 import { RulesCompilePanel } from "@/components/rules-compile-panel";
 import { TeacherArtifactPanel } from "@/components/teacher-artifact-panel";
+import { TeacherGameVotePanel } from "@/components/teacher-game-vote-panel";
 import { TeacherQuizPanel } from "@/components/teacher-quiz-panel";
 import { TeacherReviewPanel } from "@/components/teacher-review-panel";
 import { StepReviewBoard } from "@/components/step-review-board";
@@ -1419,6 +1420,12 @@ function Dashboard() {
           {session.activity &&
             (session.activity.worksheet ?? []).some((q) => q.kind === "streams_broadcast") && (
               <StreamsBroadcastTeacherPanel sessionId={session.id} />
+            )}
+
+          {/* 우리 반 대표 게임 투표(37차) - 투표 칸이 있는 세션에서만. 득표·동점·확정·발표 화면 */}
+          {session.activity &&
+            (session.activity.worksheet ?? []).some((q) => q.kind === "game_vote") && (
+              <TeacherGameVotePanel sessionId={session.id} />
             )}
 
           {/*
