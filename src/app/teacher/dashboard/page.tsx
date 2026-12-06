@@ -1422,7 +1422,7 @@ function Dashboard() {
               <StreamsBroadcastTeacherPanel sessionId={session.id} />
             )}
 
-          {/* 우리 반 대표 게임 투표(37차) - 투표 칸이 있는 세션에서만. 득표·동점·확정·발표 화면 */}
+          {/* 우리 반 대표 후보 투표(37차) - 투표 칸이 있는 세션에서만. 득표·동점·후보 정하기·발표 화면 */}
           {session.activity &&
             (session.activity.worksheet ?? []).some((q) => q.kind === "game_vote") && (
               <TeacherGameVotePanel sessionId={session.id} />

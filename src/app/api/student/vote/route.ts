@@ -14,15 +14,15 @@ import { classGames, voteConfigOf } from "@/lib/game-vote-server";
 import { readStudentSession } from "@/lib/session";
 
 /**
- * 우리 반 대표 게임 투표 (37차, 학생).
+ * 우리 반 대표 후보 투표 (37차, 학생).
  *
  * 익명 원칙(교사 결정): 학생에게는 만든 사람도, 누가 누구에게 투표했는지도 내보내지 않는다.
  * 게임은 공개 번호(publicIdOf)와 이름(없으면 「게임 N」)으로만 나가고, 차례는 학생마다 섞는다.
- * 대표로 뽑힌 게임만 발표(결과)에서 만든 사람을 축하하며 공개한다.
+ * 대표 후보로 뽑힌 게임만 발표(결과)에서 만든 사람을 축하하며 공개한다.
  *
- * GET            - 기준·표 수·게임 목록·내 표·결과(교사가 확정했으면)
+ * GET            - 기준·표 수·게임 목록·내 표·결과(교사가 후보를 정했으면)
  * GET ?play=번호 - 그 게임 코드 한 편 (실행 단추가 누를 때만 받는다. 목록에 28편 코드를 싣지 않는다)
- * POST {picks}   - 표 저장(덮어쓰기). 교사가 결과를 확정하면 닫힌다.
+ * POST {picks}   - 표 저장(덮어쓰기). 교사가 후보를 정하면 닫힌다.
  */
 
 async function context() {
@@ -77,7 +77,7 @@ export async function GET(request: Request) {
             joint: row.joint ?? result.selected.filter((other) => other.rank === row.rank).length > 1,
             votes: row.votes,
             title: byArtifact.get(row.artifactId)?.title ?? row.title,
-            // 대표 게임만 만든 사람을 공개한다 (교사 결정: 축하하며 이름을 보여 준다)
+            // 대표 후보만 만든 사람을 공개한다 (교사 결정: 축하하며 이름을 보여 준다)
             author: names ? displayName(names.get(row.studentId)) : "",
             playable: byArtifact.has(row.artifactId),
           }))

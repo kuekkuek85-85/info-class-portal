@@ -8,11 +8,11 @@ import { launchPlayWindow } from "@/lib/play-launch";
 import { usePolled } from "@/lib/use-polled";
 
 /**
- * 우리 반 대표 게임 투표·발표 (37차, 학생 화면).
+ * 우리 반 대표 후보 투표·발표 (37차, 학생 화면).
  *
  * mode="vote"   - 반 친구 게임을 익명(이름 또는 「게임 N」)으로, 학생마다 섞인 차례로 보여 준다.
  *                 「해 보기」는 /play 새 창(막히면 이 칸 안의 같은 잠긴 칸), 표는 「투표하기」로 저장.
- * mode="result" - 교사가 확정한 대표 게임. 대표 게임만 만든 사람을 축하하며 공개한다.
+ * mode="result" - 교사가 정한 대표 후보. 후보 게임만 만든 사람을 축하하며 공개한다.
  * 상태는 서버(gameVotes)에 있고 answers 에 남기지 않는다.
  */
 
@@ -64,7 +64,7 @@ function usePlayer() {
 }
 
 export function GameVotePanel({ mode }: { mode: "vote" | "result" }) {
-  // 발표 단계는 교사가 확정할 때까지 기다리므로 가끔 다시 묻는다. 투표 단계는 열 때 한 번
+  // 발표 단계는 교사가 후보를 정할 때까지 기다리므로 가끔 다시 묻는다. 투표 단계는 열 때 한 번
   const { data, error, reload } = usePolled<VoteData>("/api/student/vote", mode === "result" ? 10_000 : undefined);
   const [picks, setPicks] = useState<string[] | null>(null);
   const [saving, setSaving] = useState(false);
@@ -77,7 +77,7 @@ export function GameVotePanel({ mode }: { mode: "vote" | "result" }) {
     if (!data.result) {
       return (
         <div className="card flex flex-col gap-2">
-          <p className="t-body">선생님이 결과를 발표하면 여기에 우리 반 대표 게임이 떠요.</p>
+          <p className="t-body">선생님이 결과를 발표하면 여기에 우리 반 대표 후보가 떠요.</p>
           <button type="button" onClick={reload} className="pill pill-secondary t-body-sm self-start">
             새로고침
           </button>
@@ -86,10 +86,12 @@ export function GameVotePanel({ mode }: { mode: "vote" | "result" }) {
     }
     return (
       <div className="flex flex-col gap-3">
-        <p className="t-headline">🎉 우리 반 대표 게임 {data.result.length}개</p>
+        <p className="t-headline">🎉 우리 반 대표 후보 {data.result.length}개</p>
         <p className="t-body-sm">
-          반대항 게임대회에 나갈 게임이에요.
-          {data.result.some((row) => row.joint) && " 같은 표를 받은 게임은 공동 등수로 함께 뽑혔어요."} 만든 친구들에게 박수!
+          {data.result.some((row) => row.joint) && "같은 표를 받은 게임은 공동 등수로 함께 뽑혔어요. "}만든 친구들에게 박수!
+        </p>
+        <p className="t-body-sm text-muted">
+          뽑힌 게임은 반대항 게임대회의 대표 후보예요. 선생님이 대회용으로 올려 시험해 보고, 오류가 있으면 대회에 못 나갈 수도 있어요.
         </p>
         {player.notice && <p className="t-caption text-coral">{player.notice}</p>}
         <ol className="flex flex-col gap-2">

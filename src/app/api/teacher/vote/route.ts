@@ -15,11 +15,11 @@ import { htmlHash } from "@/lib/play-window";
 import { isTeacher, requireTeacher } from "@/lib/teacher-guard";
 
 /**
- * 우리 반 대표 게임 투표 (37차, 교사). 교사 화면에서는 만든 사람·투표한 사람이 다 보인다.
+ * 우리 반 대표 후보 투표 (37차, 교사). 교사 화면에서는 만든 사람·투표한 사람이 다 보인다.
  *
- * GET    ?sessionId - 게임별 득표·등수·동점 후보·투표자, 확정 결과
- * POST   {sessionId, selected: 작품ID[]} - 대표 확정(반별 저장, 38차 대회 때 다시 읽는다). 확정하면 투표가 닫힌다
- * DELETE ?sessionId - 확정 취소(투표 다시 열기)
+ * GET    ?sessionId - 게임별 득표·등수·동점 후보·투표자, 정한 후보
+ * POST   {sessionId, selected: 작품ID[]} - 후보 정하기(반별 저장, 38차 대회 때 다시 읽는다). 정하면 투표가 닫힌다
+ * DELETE ?sessionId - 후보 취소(투표 다시 열기)
  */
 
 async function load(sessionId: string | null) {
@@ -105,8 +105,8 @@ export async function POST(request: Request) {
     const { session, activityId, config, classKey, games, votes, counts } = ctx;
 
     /*
-     * 교사가 고르지 않는다(12/7 교사 확정): 등수가 topN 이내인 게임은 모두 대표다.
-     * 5등이 동점이면 동점 게임 모두 공동 5등으로 들어가 대표가 topN 개보다 많을 수 있다. 0표는 제외.
+     * 교사가 고르지 않는다(12/7 교사 결정): 등수가 topN 이내인 게임은 모두 후보다.
+     * 5등이 동점이면 동점 게임 모두 공동 5등으로 들어가 후보가 topN 개보다 많을 수 있다. 0표는 제외.
      */
     const byId = new Map(games.map((row) => [row.artifact.id, row]));
     const selected = rankGames(counts, config.topN)

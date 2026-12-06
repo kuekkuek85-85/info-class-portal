@@ -1,10 +1,10 @@
 /**
- * 37차시 계획 등록 - 「게임 완성과 우리 반 대표 게임 선발」 (2026-12-07 교사 결정).
+ * 37차시 계획 등록 - 「게임 완성과 우리 반 대표 후보 뽑기」 (2026-12-07 교사 결정).
  *
  *   node --env-file=.env.local scripts/seed-lesson37.ts            (계획 + 아무도 안 들어온 열린 수업)
  *   node --env-file=.env.local scripts/seed-lesson37.ts --force    (이미 들어온 수업도 내용만 덮어씀)
  *
- * 목적: 38차쯤부터 여는 반대항 게임대회에 나갈 우리 반 대표 게임 5개를 학생들이 뽑는다.
+ * 목적: 38차쯤부터 여는 반대항 게임대회에 나갈 우리 반 대표 후보 5개를 학생들이 뽑는다.
  * 36차 결과물을 그대로 이어 쓴다 - 활동 통이 같은 game-upgrade 라 artifact(game-upgrade__학번)의
  * gu36_* 답·바이브 코딩 기록·게임 코드가 그대로 열린다. 36차 게임을 못 낸 학생도 ① 에서 낸다.
  *
@@ -13,15 +13,15 @@
  *   → ① 게임 완성 (build): 36차 코드·대화 이어서 바이브 코딩으로 고치기. 끝까지 돌아가게 + 점수 표시·점수 신호
  *   → ② 감상·피드백 (gallery): 친구 게임 3편 무작위 배정. 만든 사람 익명(이름 또는 「게임 N」), 피드백 쓴 사람은 보임
  *   → ③ 투표 (grill): 반 게임 전체 익명·학생마다 섞인 차례. 1인 3표, 중복·내 게임 불가 (game_vote)
- *   → ④ 대표 게임 발표 (wrapmap): 교사가 확정한 5개, 대표 게임만 만든 사람 축하 공개 (game_vote_result)
+ *   → ④ 대표 후보 발표 (wrapmap): 교사가 투표를 마감해 정한 후보, 후보 게임만 만든 사람 축하 공개 (game_vote_result)
  *   → ⑤ 마무리 성찰
  *
  * ## 교사 결정 (12/7)
  *  · 인기투표가 되지 않게 감상·투표는 만든 사람 익명. 피드백은 욕설을 막으려고 쓴 사람이 보인다(feedbackShowAuthor).
- *  · 발표에서 대표 5개는 만든 사람 공개(토글 없음). 대표가 아닌 게임의 만든 사람·투표 내역은 계속 익명.
+ *  · 발표에서 대표 후보는 만든 사람 공개(토글 없음). 후보가 아닌 게임의 만든 사람·투표 내역은 계속 익명.
  *  · 38차 기록 경쟁 준비: 게임은 점수를 화면에 보이고, 끝나면 점수 신호(game-score)를 부모 창에 보낸다.
  *    37차에서는 저장하지 않고 「점수 전송 확인: N점」만 띄운다. 교사 투표 화면에 점수 전송 여부 표시.
- *  · 투표 규칙(gameVote)은 교사 미확정 - 이 계획 값만 바꿔 다시 시드하면 된다.
+ *  · 투표 규칙(gameVote)은 교사가 바꿀 수 있다 - 이 계획 값만 바꿔 다시 시드하면 된다.
  */
 
 import { cert, initializeApp } from "firebase-admin/app";
@@ -68,7 +68,7 @@ const WORKSHEET: WorksheetQuestion[] = [
     label: "① 게임 완성 - 끝까지 돌아가게",
     hint:
       "지난 시간 게임과 AI 대화가 그대로 있어요. 실행해 보고 이상한 곳을 한 가지씩 고쳐 달라고 해요.\n" +
-      "시작부터 끝(점수, 다시 하기)까지 돌아가고, 점수가 화면에 보이면 완성이에요.\n" +
+      "시작부터 끝(점수, 다시 하기)까지 돌아가고 점수가 보이면 완성! 대회에 나가려면 오류 없이 끝까지 돌아가야 해요.\n" +
       "지난 시간에 게임을 못 냈다면 「기획으로 프롬프트 채우기」로 지금 만들어요.",
     kind: "note",
   }),
@@ -136,16 +136,17 @@ const WORKSHEET: WorksheetQuestion[] = [
   Q({
     key: "_gu37_vote_note",
     phase: "grill",
-    label: "③ 우리 반 대표 게임 투표",
+    label: "③ 우리 반 대표 후보 투표",
     hint:
       "게임을 「해 보기」로 직접 해 보고 골라요. 만든 사람은 보이지 않아요.\n" +
-      "다 고르면 「투표하기」를 눌러요. 선생님이 마감하기 전까지 바꿀 수 있어요.",
+      "다 고르면 「투표하기」를 눌러요. 선생님이 마감하기 전까지 바꿀 수 있어요.\n" +
+      "뽑힌 게임은 대표 후보예요. 선생님이 대회용으로 시험해 보고, 오류가 있으면 대회에 못 나갈 수도 있어요.",
     kind: "note",
   }),
   Q({ key: "_gu37_vote", phase: "grill", label: "투표", kind: "game_vote" }),
 
-  /* ④ 대표 게임 발표 (wrapmap) */
-  Q({ key: "_gu37_result", phase: "wrapmap", label: "④ 우리 반 대표 게임 발표", kind: "game_vote_result" }),
+  /* ④ 대표 후보 발표 (wrapmap) */
+  Q({ key: "_gu37_result", phase: "wrapmap", label: "④ 우리 반 대표 후보 발표", kind: "game_vote_result" }),
 ];
 
 function empty(): PhaseContent {
@@ -154,7 +155,7 @@ function empty(): PhaseContent {
 
 const PLAN: Omit<LessonPlan, "id" | "createdAt" | "updatedAt"> = {
   lessonNo: LESSON_NO,
-  title: "게임 완성과 우리 반 대표 게임 선발",
+  title: "게임 완성과 우리 반 대표 후보 뽑기",
   moodCheckEnabled: true,
   hideDoneButton: true,
 
@@ -173,7 +174,7 @@ const PLAN: Omit<LessonPlan, "id" | "createdAt" | "updatedAt"> = {
 
   reflectionQuestions: [
     "친구 게임을 해 보고 피드백을 주고받으며 새로 알게 된 점은 무엇인가요?",
-    "대표 게임을 고를 때 무엇을 가장 중요하게 봤나요? 반대항 대회 전까지 내 게임에서 고치고 싶은 점은?",
+    "대표 후보를 고를 때 무엇을 가장 중요하게 봤나요? 반대항 대회 전까지 내 게임에서 고치고 싶은 점은?",
   ],
   reflectionPublic: false,
   reflectionAnswerKey: "gu37_reflect",
@@ -184,7 +185,7 @@ const PLAN: Omit<LessonPlan, "id" | "createdAt" | "updatedAt"> = {
     build: "① 게임 완성",
     gallery: "② 감상·피드백",
     grill: "③ 투표",
-    wrapmap: "④ 대표 게임 발표",
+    wrapmap: "④ 대표 후보 발표",
     reflection: "⑤ 마무리",
   },
   phaseOrder: ["waiting", "build", "gallery", "grill", "wrapmap", "reflection"],
@@ -225,7 +226,7 @@ const PLAN: Omit<LessonPlan, "id" | "createdAt" | "updatedAt"> = {
       },
     },
 
-    // ③ 투표 - 교사 미확정 값이라 여기만 바꿔 다시 시드한다
+    // ③ 투표 - 교사가 바꿀 수 있는 값이라 여기만 바꿔 다시 시드한다
     gameVote: {
       criterion: "재미있고, 다른 반과 겨루기 좋은 게임에 투표해요 (점수가 나오는 게임으로)",
       votesPerStudent: 3,
@@ -281,7 +282,7 @@ async function main(): Promise<void> {
     }
     console.log(`   열린 수업 ${applied}개에 반영`);
   }
-  console.log("단계: 대기 → 기분 → ① 게임 완성 → ② 감상·피드백 → ③ 투표 → ④ 대표 게임 발표 → ⑤ 마무리");
+  console.log("단계: 대기 → 기분 → ① 게임 완성 → ② 감상·피드백 → ③ 투표 → ④ 대표 후보 발표 → ⑤ 마무리");
   process.exit(0);
 }
 

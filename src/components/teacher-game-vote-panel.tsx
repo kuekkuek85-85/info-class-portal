@@ -8,13 +8,13 @@ import { launchPlayWindow } from "@/lib/play-launch";
 import { usePolled } from "@/lib/use-polled";
 
 /**
- * 우리 반 대표 게임 투표 - 교사 패널 (37차).
+ * 우리 반 대표 후보 투표 - 교사 패널 (37차).
  *
  * 교사 화면은 만든 사람·투표한 사람이 다 보인다(학생 화면은 익명).
- * 동점 규칙(12/7 교사 확정): 같은 표는 같은 등수(1,2,2,4,5,5). 등수 5 이내는 모두 대표라
- * 5등 동점이면 공동 5등으로 모두 들어가 대표가 5개보다 많을 수 있다. 교사가 고르지 않는다. 0표는 제외.
- * 「대표 확정」을 누르면 반별로 저장되고(38차 대회 때 다시 읽는다) 학생 투표가 닫힌다.
- * 「발표 화면」은 순위와 실행 단추를 크게 띄운다. 대표 게임은 만든 사람을 축하하며 공개한다.
+ * 동점 규칙(12/7 교사 결정): 같은 표는 같은 등수(1,2,2,4,5,5). 등수 5 이내는 모두 후보라
+ * 5등 동점이면 공동 5등으로 모두 들어가 후보가 5개보다 많을 수 있다. 교사가 고르지 않는다. 0표는 제외.
+ * 「투표 마감하고 후보 N개 정하기」를 누르면 반별로 저장되고(38차 대회 때 다시 읽는다) 학생 투표가 닫힌다.
+ * 「발표 화면」은 순위와 실행 단추를 크게 띄운다. 대표 후보는 만든 사람을 축하하며 공개한다.
  */
 
 type GameRow = {
@@ -26,7 +26,7 @@ type GameRow = {
   votes: number;
   rank: number;
   joint: boolean;
-  /** 등수 topN 이내이고 1표 이상 - 확정하면 대표가 된다 */
+  /** 등수 topN 이내이고 1표 이상 - 마감하면 후보가 된다 */
   selected: boolean;
   /** 지금 코드로 점수 전송을 확인했는가 */
   scoreOk: boolean;
@@ -91,7 +91,7 @@ export function TeacherGameVotePanel({ sessionId }: { sessionId: string }) {
       setMessage(result.message ?? "저장하지 못했어요.");
       return;
     }
-    setMessage(`대표 ${result.saved}개를 확정했어요. 학생 투표는 닫혔어요.`);
+    setMessage(`후보 ${result.saved}개를 정했어요. 학생 투표는 닫혔어요.`);
     reload();
   }
 
@@ -99,7 +99,7 @@ export function TeacherGameVotePanel({ sessionId }: { sessionId: string }) {
     setBusy(true);
     await fetch(`/api/teacher/vote?sessionId=${sessionId}`, { method: "DELETE" });
     setBusy(false);
-    setMessage("확정을 취소했어요. 학생들이 다시 투표할 수 있어요.");
+    setMessage("후보를 취소했어요. 학생들이 다시 투표할 수 있어요.");
     reload();
   }
 
@@ -117,8 +117,8 @@ export function TeacherGameVotePanel({ sessionId }: { sessionId: string }) {
     <section className="card flex flex-col gap-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="t-body font-bold">
-          대표 게임 투표 {data ? `· 투표 ${data.voterCount}명 · 게임 ${data.games.length}개` : ""}
-          {data?.result ? " · 확정됨" : ""}
+          대표 후보 투표 {data ? `· 투표 ${data.voterCount}명 · 게임 ${data.games.length}개` : ""}
+          {data?.result ? " · 후보 정함" : ""}
         </h2>
         <div className="flex gap-2">
           <button type="button" onClick={() => setOpen((v) => !v)} className="pill pill-secondary t-body-sm">
@@ -137,14 +137,14 @@ export function TeacherGameVotePanel({ sessionId }: { sessionId: string }) {
       {open && data && (
         <>
           <p className="t-caption">
-            기준: {data.config.criterion} · 1인 {data.config.votesPerStudent}표 · 대표 {data.config.topN}개 · 내 게임·중복 투표 불가
+            기준: {data.config.criterion} · 1인 {data.config.votesPerStudent}표 · 후보 {data.config.topN}개 · 내 게임·중복 투표 불가
             <br />
-            동점 규칙: 같은 표는 같은 등수(1, 2, 2, 4, 5, 5). {data.config.topN}등 안은 모두 대표라 {data.config.topN}등이
-            동점이면 공동 {data.config.topN}등으로 함께 뽑혀요. 0표는 대표가 되지 않아요.
+            동점 규칙: 같은 표는 같은 등수(1, 2, 2, 4, 5, 5). {data.config.topN}등 안은 모두 후보라 {data.config.topN}등이
+            동점이면 공동 {data.config.topN}등으로 함께 뽑혀요. 0표는 후보가 되지 않아요.
           </p>
           {!data.result && (
             <p className="t-body-sm font-semibold">
-              지금 표대로라면 대표 {selectedCount}개{jointLast ? ` (공동 ${data.config.topN}등 포함)` : ""}
+              지금 표대로라면 후보 {selectedCount}개{jointLast ? ` (공동 ${data.config.topN}등 포함)` : ""}
             </p>
           )}
           {notice && <p className="t-caption text-coral">{notice}</p>}
@@ -154,7 +154,7 @@ export function TeacherGameVotePanel({ sessionId }: { sessionId: string }) {
               <li key={g.artifactId} className="flex flex-col gap-2 rounded-lg border border-line px-3 py-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="t-body-sm min-w-0">
-                    {g.selected && <b>대표 · </b>}
+                    {g.selected && <b>후보 · </b>}
                     <b>
                       {rankLabel(g.rank, g.joint)} · {g.votes}표
                     </b>{" "}
@@ -176,7 +176,7 @@ export function TeacherGameVotePanel({ sessionId }: { sessionId: string }) {
           <div className="flex flex-wrap items-center gap-2">
             {data.result ? (
               <button type="button" onClick={() => void reopen()} disabled={busy} className="pill pill-secondary t-body-sm">
-                확정 취소 (투표 다시 열기)
+                후보 취소 (투표 다시 열기)
               </button>
             ) : (
               <button
@@ -185,7 +185,7 @@ export function TeacherGameVotePanel({ sessionId }: { sessionId: string }) {
                 disabled={busy || selectedCount === 0}
                 className="pill pill-primary t-body-sm disabled:opacity-50"
               >
-                투표 마감하고 대표 {selectedCount}개 확정
+                투표 마감하고 후보 {selectedCount}개 정하기
               </button>
             )}
             {data.result && (
@@ -202,7 +202,7 @@ export function TeacherGameVotePanel({ sessionId }: { sessionId: string }) {
         <div className="fixed inset-0 z-50 overflow-y-auto bg-canvas p-6" role="dialog" aria-modal="true">
           <div className="mx-auto flex max-w-4xl flex-col gap-4">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="t-headline">🎉 우리 반 대표 게임</h2>
+              <h2 className="t-headline">🎉 우리 반 대표 후보</h2>
               <button type="button" onClick={() => setStage(false)} className="pill pill-secondary t-body-sm">
                 닫기
               </button>
