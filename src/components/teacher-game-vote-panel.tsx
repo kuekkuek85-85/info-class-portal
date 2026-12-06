@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { InlinePlayFrame, POPUP_BLOCKED_NOTICE } from "@/components/html-player";
+import { rankLabel } from "@/lib/game-vote";
 import { launchPlayWindow } from "@/lib/play-launch";
 import { usePolled } from "@/lib/use-polled";
 
@@ -10,8 +11,8 @@ import { usePolled } from "@/lib/use-polled";
  * 우리 반 대표 게임 투표 - 교사 패널 (37차).
  *
  * 교사 화면은 만든 사람·투표한 사람이 다 보인다(학생 화면은 익명).
- * 동점 규칙: 득표순. 대표 마지막 자리에 동점이 걸리면 그 게임들을 「동점 후보」로 띄우고
- * 교사가 남은 자리만큼 고른다(재투표·가위바위보 등은 교실에서). 0표 게임은 대표가 되지 않는다.
+ * 동점 규칙(12/7 교사 확정): 같은 표는 같은 등수(1,2,2,4,5,5). 등수 5 이내는 모두 대표라
+ * 5등 동점이면 공동 5등으로 모두 들어가 대표가 5개보다 많을 수 있다. 교사가 고르지 않는다. 0표는 제외.
  * 「대표 확정」을 누르면 반별로 저장되고(38차 대회 때 다시 읽는다) 학생 투표가 닫힌다.
  * 「발표 화면」은 순위와 실행 단추를 크게 띄운다. 대표 게임은 만든 사람을 축하하며 공개한다.
  */
@@ -24,7 +25,9 @@ type GameRow = {
   number: number;
   votes: number;
   rank: number;
-  status: "selected" | "tied" | "out";
+  joint: boolean;
+  /** 등수 topN 이내이고 1표 이상 - 확정하면 대표가 된다 */
+  selected: boolean;
   /** 지금 코드로 점수 전송을 확인했는가 */
   scoreOk: boolean;
   voters: string[];
@@ -33,18 +36,16 @@ type GameRow = {
 type Data = {
   config: { criterion: string; votesPerStudent: number; topN: number; htmlKey: string };
   voterCount: number;
-  openSeats: number;
   games: GameRow[];
   result: {
     savedAt: number;
-    selected: { artifactId: string; studentId: string; title: string; votes: number; rank: number; author: string }[];
+    selected: { artifactId: string; studentId: string; title: string; votes: number; rank: number; joint?: boolean; author: string }[];
   } | null;
 };
 
 export function TeacherGameVotePanel({ sessionId }: { sessionId: string }) {
   const [open, setOpen] = useState(false);
   const { data, error, reload } = usePolled<Data>(open ? `/api/teacher/vote?sessionId=${sessionId}` : null, 15_000);
-  const [picked, setPicked] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [stage, setStage] = useState(false);
@@ -53,8 +54,8 @@ export function TeacherGameVotePanel({ sessionId }: { sessionId: string }) {
   const stopPlay = useRef<(() => void) | null>(null);
   useEffect(() => () => stopPlay.current?.(), []);
 
-  const defaults = data ? data.games.filter((g) => g.status === "selected").map((g) => g.artifactId) : [];
-  const chosen = picked ?? (data?.result ? data.result.selected.map((s) => s.artifactId) : defaults);
+  const selectedCount = data ? data.games.filter((g) => g.selected).length : 0;
+  const jointLast = data ? data.games.some((g) => g.selected && g.joint && g.rank === data.config.topN) : false;
 
   function play(artifactId: string, title: string) {
     if (!data) return;
@@ -82,7 +83,7 @@ export function TeacherGameVotePanel({ sessionId }: { sessionId: string }) {
     const response = await fetch("/api/teacher/vote", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ sessionId, selected: chosen }),
+      body: JSON.stringify({ sessionId }),
     });
     const result = await response.json();
     setBusy(false);
@@ -90,7 +91,6 @@ export function TeacherGameVotePanel({ sessionId }: { sessionId: string }) {
       setMessage(result.message ?? "저장하지 못했어요.");
       return;
     }
-    setPicked(null);
     setMessage(`대표 ${result.saved}개를 확정했어요. 학생 투표는 닫혔어요.`);
     reload();
   }
@@ -112,8 +112,6 @@ export function TeacherGameVotePanel({ sessionId }: { sessionId: string }) {
         <InlinePlayFrame html={inline.html} title={inline.title} />
       </div>
     ) : null;
-
-  const tiedCount = data?.games.filter((g) => g.status === "tied").length ?? 0;
 
   return (
     <section className="card flex flex-col gap-3">
@@ -141,11 +139,12 @@ export function TeacherGameVotePanel({ sessionId }: { sessionId: string }) {
           <p className="t-caption">
             기준: {data.config.criterion} · 1인 {data.config.votesPerStudent}표 · 대표 {data.config.topN}개 · 내 게임·중복 투표 불가
             <br />
-            동점 규칙: 득표순. 대표 마지막 자리가 동점이면 「동점 후보」 중 남은 자리만큼 선생님이 골라요. 0표는 대표가 되지 않아요.
+            동점 규칙: 같은 표는 같은 등수(1, 2, 2, 4, 5, 5). {data.config.topN}등 안은 모두 대표라 {data.config.topN}등이
+            동점이면 공동 {data.config.topN}등으로 함께 뽑혀요. 0표는 대표가 되지 않아요.
           </p>
-          {tiedCount > 0 && !data.result && (
-            <p className="t-body-sm font-semibold text-coral">
-              동점 후보 {tiedCount}개 중 {data.openSeats}개를 골라 주세요 (지금 {chosen.length} / {data.config.topN}개 골랐어요).
+          {!data.result && (
+            <p className="t-body-sm font-semibold">
+              지금 표대로라면 대표 {selectedCount}개{jointLast ? ` (공동 ${data.config.topN}등 포함)` : ""}
             </p>
           )}
           {notice && <p className="t-caption text-coral">{notice}</p>}
@@ -154,28 +153,16 @@ export function TeacherGameVotePanel({ sessionId }: { sessionId: string }) {
             {data.games.map((g) => (
               <li key={g.artifactId} className="flex flex-col gap-2 rounded-lg border border-line px-3 py-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label className="flex min-w-0 items-center gap-2">
-                    <input
-                      type="checkbox"
-                      checked={chosen.includes(g.artifactId)}
-                      disabled={Boolean(data.result)}
-                      onChange={() =>
-                        setPicked(
-                          chosen.includes(g.artifactId) ? chosen.filter((x) => x !== g.artifactId) : [...chosen, g.artifactId],
-                        )
-                      }
-                    />
-                    <span className="t-body-sm">
-                      <b>
-                        {g.rank}위 · {g.votes}표
-                      </b>{" "}
-                      {g.title} <span className="t-caption">({g.author})</span>
-                      {g.status === "tied" && <span className="t-caption font-semibold text-coral"> 동점 후보</span>}
-                      <span className={`t-caption font-semibold ${g.scoreOk ? "" : "text-coral"}`}>
-                        {g.scoreOk ? " · 점수 전송 됨" : " · 점수 전송 확인 안 됨"}
-                      </span>
+                  <span className="t-body-sm min-w-0">
+                    {g.selected && <b>대표 · </b>}
+                    <b>
+                      {rankLabel(g.rank, g.joint)} · {g.votes}표
+                    </b>{" "}
+                    {g.title} <span className="t-caption">({g.author})</span>
+                    <span className={`t-caption font-semibold ${g.scoreOk ? "" : "text-coral"}`}>
+                      {g.scoreOk ? " · 점수 전송 됨" : " · 점수 전송 확인 안 됨"}
                     </span>
-                  </label>
+                  </span>
                   <button type="button" onClick={() => play(g.artifactId, `${g.studentId} ${g.title}`)} className="pill pill-secondary t-body-sm">
                     ▶ 실행
                   </button>
@@ -195,10 +182,10 @@ export function TeacherGameVotePanel({ sessionId }: { sessionId: string }) {
               <button
                 type="button"
                 onClick={() => void confirm()}
-                disabled={busy || chosen.length === 0}
+                disabled={busy || selectedCount === 0}
                 className="pill pill-primary t-body-sm disabled:opacity-50"
               >
-                대표 {chosen.length}개 확정
+                투표 마감하고 대표 {selectedCount}개 확정
               </button>
             )}
             {data.result && (
@@ -220,7 +207,10 @@ export function TeacherGameVotePanel({ sessionId }: { sessionId: string }) {
                 닫기
               </button>
             </div>
-            <p className="t-body">반대항 게임대회에 나갈 게임이에요. 만든 친구들에게 박수!</p>
+            <p className="t-body">
+              반대항 게임대회에 나갈 게임이에요.
+              {data.result.selected.some((row) => row.joint) && " 같은 표를 받은 게임은 공동 등수로 함께 뽑혔어요."} 만든 친구들에게 박수!
+            </p>
             {notice && <p className="t-caption text-coral">{notice}</p>}
             <ol className="flex flex-col gap-3">
               {data.result.selected.map((row) => (
@@ -228,7 +218,8 @@ export function TeacherGameVotePanel({ sessionId }: { sessionId: string }) {
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <p className="t-headline">
-                        {row.rank === 1 ? "🏆" : "🏅"} {row.rank}위 · {row.title}
+                        {row.rank === 1 ? "🏆" : "🏅"}{" "}
+                        {rankLabel(row.rank, row.joint ?? data.result!.selected.filter((o) => o.rank === row.rank).length > 1)} · {row.title}
                       </p>
                       <p className="t-subhead">만든 사람: {row.author} · {row.votes}표</p>
                     </div>

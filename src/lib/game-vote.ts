@@ -5,8 +5,8 @@
  *  - 만든 사람과 투표 내역은 학생에게 익명. 게임 이름(없으면 「게임 N」)으로만 부른다.
  *  - 목록 차례는 학생마다 섞는다(인기 몰림·자리 추측 막기). 번호는 반 안에서 모두에게 같다.
  *  - 기본 1인 3표, 같은 게임 중복 불가, 내 게임 불가, 반 안에서만. 상위 5개.
- *  - 동점 규칙: 득표순으로 줄 세우고, 대표 마지막 자리에 동점이 걸리면 그 동점 게임들을
- *    「동점 후보」로 표시해 교사가 고른다(재투표·가위바위보 등 교실 판단). 자동으로 자르지 않는다.
+ *  - 동점 규칙(교사 확정): 같은 표는 같은 등수(1,2,2,4,5,5). 등수 5 이내는 모두 대표라
+ *    5등 동점이면 공동 5등으로 모두 들어간다(대표가 5개보다 많을 수 있다). 0표는 제외.
  */
 
 import type { GameVoteConfig } from "./types.ts";
@@ -77,41 +77,27 @@ export function tally(votes: { picks: string[] }[], gameIds: string[]): Map<stri
   return counts;
 }
 
-export type RankedGame = { id: string; votes: number; rank: number; status: "selected" | "tied" | "out" };
+export type RankedGame = { id: string; votes: number; rank: number; selected: boolean; joint: boolean };
 
 /**
- * 득표순 줄 세우기 (같은 표는 같은 등수: 1, 2, 2, 4 ...).
- *  - selected: 동점 걱정 없이 대표 안에 드는 게임
- *  - tied: 대표 마지막 자리를 두고 동점인 게임들 - 교사가 남은 자리(openSeats)만큼 고른다
- *  - out: 대표 밖
+ * 득표순 줄 세우기 (같은 표는 같은 등수: 1, 2, 2, 4, 5, 5 ...).
+ * 교사 확정(12/7): 등수가 topN 이내면 모두 대표다 - 5등이 동점이면 동점 게임 모두 공동 5등으로 들어가
+ * 대표가 topN 개보다 많을 수 있다. 교사가 고르는 단계는 없다.
  * 0표 게임은 대표가 되지 않는다(아무도 안 고른 게임을 자리 채우기로 넣지 않는다).
+ * joint: 같은 등수가 둘 이상인가 (「공동 N등」 표시용)
  */
-export function rankGames(
-  counts: Map<string, number>,
-  topN: number,
-): { ranked: RankedGame[]; openSeats: number } {
+export function rankGames(counts: Map<string, number>, topN: number): RankedGame[] {
   const rows = [...counts.entries()]
     .map(([id, votes]) => ({ id, votes }))
     .sort((a, b) => b.votes - a.votes || a.id.localeCompare(b.id));
-  const ranked: RankedGame[] = [];
-  let taken = 0;
-  let openSeats = 0;
-  let index = 0;
-  while (index < rows.length) {
-    const votes = rows[index].votes;
-    const group = rows.filter((row) => row.votes === votes);
-    const rank = index + 1;
-    let status: RankedGame["status"];
-    if (votes === 0 || taken >= topN) status = "out";
-    else if (taken + group.length <= topN) status = "selected";
-    else {
-      status = "tied";
-      openSeats = topN - taken;
-    }
-    for (const row of group) ranked.push({ id: row.id, votes, rank, status });
-    if (status === "selected") taken += group.length;
-    if (status === "tied") taken = topN;
-    index += group.length;
-  }
-  return { ranked, openSeats };
+  return rows.map((row) => {
+    const rank = rows.filter((other) => other.votes > row.votes).length + 1;
+    const joint = rows.filter((other) => other.votes === row.votes).length > 1;
+    return { id: row.id, votes: row.votes, rank, selected: row.votes > 0 && rank <= topN, joint };
+  });
+}
+
+/** 「1등」, 「공동 5등」 */
+export function rankLabel(rank: number, joint: boolean): string {
+  return `${joint ? "공동 " : ""}${rank}등`;
 }

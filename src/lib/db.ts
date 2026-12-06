@@ -2576,8 +2576,8 @@ export interface GameVoteResultDoc {
   activityId: string;
   classKey: string;
   sessionId: string;
-  /** 대표 게임, 등수 차례 */
-  selected: { artifactId: string; studentId: string; title: string; votes: number; rank: number }[];
+  /** 대표 게임, 등수 차례. 등수 topN 이내 전부(5등 동점이면 공동 5등 모두), 0표 제외. joint = 공동 등수 */
+  selected: { artifactId: string; studentId: string; title: string; votes: number; rank: number; joint?: boolean }[];
   /** 그때까지 투표한 학생 수 */
   voterCount: number;
   savedAt: number;

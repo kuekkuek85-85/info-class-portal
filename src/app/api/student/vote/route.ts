@@ -73,6 +73,8 @@ export async function GET(request: Request) {
         ? result.selected.map((row) => ({
             id: publicIdOf(row.artifactId),
             rank: row.rank,
+            // 「공동 5등」 표시용 (같은 등수가 둘 이상)
+            joint: row.joint ?? result.selected.filter((other) => other.rank === row.rank).length > 1,
             votes: row.votes,
             title: byArtifact.get(row.artifactId)?.title ?? row.title,
             // 대표 게임만 만든 사람을 공개한다 (교사 결정: 축하하며 이름을 보여 준다)

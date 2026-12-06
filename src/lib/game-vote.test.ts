@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { checkPicks, gameLabel, gameNumbers, orderFor, rankGames, tally } from "./game-vote.ts";
+import { checkPicks, gameLabel, gameNumbers, orderFor, rankGames, rankLabel, tally } from "./game-vote.ts";
 
 test("번호는 누구에게나 같고, 이름이 없으면 「게임 N」", () => {
   const numbers = gameNumbers(["c", "a", "b"]);
@@ -38,18 +38,18 @@ test("집계는 목록 밖 게임 표를 세지 않는다", () => {
   assert.deepEqual([...counts.entries()], [["a", 2], ["b", 1], ["c", 0]]);
 });
 
-test("대표 마지막 자리 동점은 동점 후보로, 0표는 대표가 아니다", () => {
+test("같은 표는 같은 등수, 5등 동점은 모두 공동 5등으로 대표, 0표는 제외", () => {
   const counts = new Map([
-    ["a", 9], ["b", 7], ["c", 7], ["d", 5], ["e", 4], ["f", 4], ["g", 4], ["h", 0],
+    ["a", 9], ["b", 7], ["c", 7], ["d", 5], ["e", 4], ["f", 4], ["g", 3], ["h", 0],
   ]);
-  const { ranked, openSeats } = rankGames(counts, 5);
-  const status = Object.fromEntries(ranked.map((r) => [r.id, r.status]));
-  assert.deepEqual(status, { a: "selected", b: "selected", c: "selected", d: "selected", e: "tied", f: "tied", g: "tied", h: "out" });
-  assert.equal(openSeats, 1);
-  assert.equal(ranked.find((r) => r.id === "c")?.rank, 2);
-  assert.equal(ranked.find((r) => r.id === "e")?.rank, 5);
+  const ranked = rankGames(counts, 5);
+  assert.deepEqual(ranked.map((r) => r.rank), [1, 2, 2, 4, 5, 5, 7, 8]);
+  assert.deepEqual(ranked.filter((r) => r.selected).map((r) => r.id), ["a", "b", "c", "d", "e", "f"]);
+  assert.equal(ranked.find((r) => r.id === "e")?.joint, true);
+  assert.equal(ranked.find((r) => r.id === "a")?.joint, false);
+  assert.equal(rankLabel(5, true), "공동 5등");
+  assert.equal(rankLabel(1, false), "1등");
 
-  const few = rankGames(new Map([["a", 2], ["b", 0]]), 5);
-  assert.deepEqual(few.ranked.map((r) => r.status), ["selected", "out"]);
-  assert.equal(few.openSeats, 0);
+  const few = rankGames(new Map([["a", 2], ["b", 0], ["c", 0]]), 5);
+  assert.deepEqual(few.map((r) => r.selected), [true, false, false]);
 });

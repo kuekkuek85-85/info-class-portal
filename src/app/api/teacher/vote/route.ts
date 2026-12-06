@@ -47,7 +47,7 @@ export async function GET(request: Request) {
     if (ctx.error) return ctx.error;
     const { activityId, config, classKey, games, votes, counts } = ctx;
 
-    const { ranked, openSeats } = rankGames(counts, config.topN);
+    const ranked = rankGames(counts, config.topN);
     const names = await studentNameMap([
       ...games.map((row) => row.artifact.studentId),
       ...votes.map((row) => row.studentId),
@@ -58,7 +58,6 @@ export async function GET(request: Request) {
     return ok({
       config,
       voterCount: votes.filter((row) => row.picks.length > 0).length,
-      openSeats,
       games: ranked.map((row) => {
         const game = byId.get(row.id);
         return {
@@ -69,7 +68,8 @@ export async function GET(request: Request) {
           number: game?.number ?? 0,
           votes: row.votes,
           rank: row.rank,
-          status: row.status,
+          joint: row.joint,
+          selected: row.selected,
           // 지금 코드로 점수 전송을 한 번이라도 확인했는가 (점수 자체는 저장하지 않는다)
           scoreOk: Boolean(
             game?.artifact.scoreCheck &&
@@ -98,30 +98,31 @@ export async function POST(request: Request) {
     const me = await requireTeacher();
     if (!isTeacher(me)) return me;
 
-    const body = await readJson<{ sessionId?: string; selected?: unknown }>(request);
-    if (!body || !Array.isArray(body.selected)) return fail("invalid_input");
+    const body = await readJson<{ sessionId?: string }>(request);
+    if (!body) return fail("invalid_input");
     const ctx = await load(body.sessionId ?? null);
     if (ctx.error) return ctx.error;
-    const { session, activityId, classKey, games, votes, counts } = ctx;
+    const { session, activityId, config, classKey, games, votes, counts } = ctx;
 
+    /*
+     * 교사가 고르지 않는다(12/7 교사 확정): 등수가 topN 이내인 게임은 모두 대표다.
+     * 5등이 동점이면 동점 게임 모두 공동 5등으로 들어가 대표가 topN 개보다 많을 수 있다. 0표는 제외.
+     */
     const byId = new Map(games.map((row) => [row.artifact.id, row]));
-    const picked = [...new Set(body.selected.filter((id): id is string => typeof id === "string" && byId.has(id)))];
-    if (picked.length === 0) return fail("invalid_input", "대표 게임을 하나 이상 골라 주세요.");
-
-    // 확정 순서 = 득표순. 등수는 같은 표면 같은 등수
-    const ordered = picked
-      .map((id) => ({ id, votes: counts.get(id) ?? 0 }))
-      .sort((a, b) => b.votes - a.votes || a.id.localeCompare(b.id));
-    const selected = ordered.map((row) => {
-      const game = byId.get(row.id)!;
-      return {
-        artifactId: row.id,
-        studentId: game.artifact.studentId,
-        title: game.title,
-        votes: row.votes,
-        rank: ordered.filter((other) => other.votes > row.votes).length + 1,
-      };
-    });
+    const selected = rankGames(counts, config.topN)
+      .filter((row) => row.selected && byId.has(row.id))
+      .map((row) => {
+        const game = byId.get(row.id)!;
+        return {
+          artifactId: row.id,
+          studentId: game.artifact.studentId,
+          title: game.title,
+          votes: row.votes,
+          rank: row.rank,
+          joint: row.joint,
+        };
+      });
+    if (selected.length === 0) return fail("invalid_input", "아직 표를 받은 게임이 없어요.");
     await setGameVoteResult({
       activityId,
       classKey,

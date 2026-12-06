@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { InlinePlayFrame, POPUP_BLOCKED_NOTICE } from "@/components/html-player";
+import { rankLabel } from "@/lib/game-vote";
 import { launchPlayWindow } from "@/lib/play-launch";
 import { usePolled } from "@/lib/use-polled";
 
@@ -22,7 +23,7 @@ type VoteData = {
   games: { id: string; title: string; mine: boolean }[];
   myPicks: string[];
   closed: boolean;
-  result: { id: string; rank: number; votes: number; title: string; author: string; playable: boolean }[] | null;
+  result: { id: string; rank: number; joint: boolean; votes: number; title: string; author: string; playable: boolean }[] | null;
 };
 
 function usePlayer() {
@@ -86,7 +87,10 @@ export function GameVotePanel({ mode }: { mode: "vote" | "result" }) {
     return (
       <div className="flex flex-col gap-3">
         <p className="t-headline">🎉 우리 반 대표 게임 {data.result.length}개</p>
-        <p className="t-body-sm">반대항 게임대회에 나갈 게임이에요. 만든 친구들에게 박수!</p>
+        <p className="t-body-sm">
+          반대항 게임대회에 나갈 게임이에요.
+          {data.result.some((row) => row.joint) && " 같은 표를 받은 게임은 공동 등수로 함께 뽑혔어요."} 만든 친구들에게 박수!
+        </p>
         {player.notice && <p className="t-caption text-coral">{player.notice}</p>}
         <ol className="flex flex-col gap-2">
           {data.result.map((row) => (
@@ -94,7 +98,7 @@ export function GameVotePanel({ mode }: { mode: "vote" | "result" }) {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="t-subhead">
-                    {row.rank === 1 ? "🏆" : "🏅"} {row.rank}위 · {row.title}
+                    {row.rank === 1 ? "🏆" : "🏅"} {rankLabel(row.rank, row.joint)} · {row.title}
                   </p>
                   <p className="t-body-sm font-semibold">만든 사람: {row.author} · {row.votes}표</p>
                 </div>
