@@ -254,14 +254,19 @@ function VoteRoster({
   perStudent: number;
 }) {
   if (roster.length === 0) return <p className="t-body-sm">아직 출석한 학생이 없어요.</p>;
-  const done = roster.filter((row) => row.picks >= perStudent).length;
+  // 1표만 내도 투표한 것으로 센다 (12/7 교사 요청). 낸 표는 몇 개든 집계에 들어간다
+  const voted = roster.filter((row) => row.picks > 0).length;
+  // 동점을 줄이려고 3표를 다 쓰도록 독려도 한다: 다 쓴 학생 수를 작게 함께, 1~2표는 은은한 노랑
+  const full = roster.filter((row) => row.picks >= perStudent).length;
   const notYet = roster.filter((row) => row.picks === 0);
-  const status = (picks: number) =>
-    picks >= perStudent ? `${perStudent}/${perStudent} 완료` : picks === 0 ? "아직" : `${picks}/${perStudent}`;
+  const status = (picks: number) => (picks === 0 ? "아직" : `${Math.min(picks, perStudent)}/${perStudent}`);
   return (
     <div className="flex flex-col gap-2 rounded-lg border-2 border-ink px-3 py-3">
       <p className="t-headline">
-        투표 완료 {done} / 출석 {roster.length}
+        투표한 학생 {voted} / 출석 {roster.length}
+      </p>
+      <p className="t-caption">
+        {perStudent}표 다 쓴 학생 {full}명 · 1~{perStudent - 1}표만 낸 학생 {voted - full}명(노랑, 다 쓰면 동점이 줄어요)
       </p>
       {notYet.length > 0 ? (
         <div className="rounded-lg bg-coral/15 px-3 py-2">
@@ -276,7 +281,11 @@ function VoteRoster({
           <li
             key={row.studentId}
             className={`rounded-full px-2.5 py-1 t-caption ${
-              row.picks >= perStudent ? "bg-ink text-canvas" : row.picks === 0 ? "border border-coral" : "border border-line"
+              row.picks >= perStudent
+                ? "bg-ink text-canvas"
+                : row.picks > 0
+                  ? "bg-amber-100 dark:bg-amber-900/40"
+                  : "border-2 border-coral font-semibold"
             }`}
           >
             {row.studentId} {row.name} · {status(row.picks)}

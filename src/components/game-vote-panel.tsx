@@ -155,7 +155,9 @@ export function GameVotePanel({ mode }: { mode: "vote" | "result" }) {
       <div className="card flex flex-col gap-1 border-2 border-ink">
         <p className="t-subhead">{data.criterion}</p>
         <p className="t-body-sm">
-          {data.votesPerStudent}표까지 낼 수 있어요. 같은 게임에 두 번, 내 게임에는 투표할 수 없어요.
+          1표만 골라도 돼요. {data.votesPerStudent}표를 다 쓰면 동점이 줄어요.
+          <br />
+          같은 게임에 두 번, 내 게임에는 투표할 수 없어요.
           <br />
           누가 만들었는지, 누가 투표했는지는 친구들에게 보이지 않아요.
         </p>
@@ -166,7 +168,7 @@ export function GameVotePanel({ mode }: { mode: "vote" | "result" }) {
       ) : (
         <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 rounded-lg bg-canvas py-2">
           <span className="t-body font-semibold">
-            {chosen.length} / {data.votesPerStudent}표 골랐어요
+            {chosen.length}표 골랐어요 (최대 {data.votesPerStudent}표)
           </span>
           <button
             type="button"
