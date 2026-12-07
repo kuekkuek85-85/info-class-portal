@@ -1600,6 +1600,11 @@ export interface ActivityContent {
    */
   galleryAssignedOnly?: boolean;
   /**
+   * 37차: galleryAssignedOnly 와 함께 켜면 꼭 보기 아래에 같은 반 나머지 게임(코드를 낸 것)도
+   * 함께 내려보낸다. 꼭 보기가 앞, 나머지는 학생마다 섞인 차례. 만든 사람은 그대로 익명이다.
+   */
+  galleryShowMore?: boolean;
+  /**
    * 갤러리 카드에 **작성자 실명을 붙인다** (기본값 없음 = 익명).
    *
    * 갤러리는 원래 익명이다 — gallery 라우트가 친구 카드의 author 를 "" 로 두고

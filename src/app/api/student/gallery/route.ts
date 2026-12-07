@@ -9,6 +9,7 @@ import {
   studentNameMap,
 } from "@/lib/db";
 import { checkCrisis } from "@/lib/emotion-lens";
+import { orderFor } from "@/lib/game-vote";
 import { classGames, voteConfigOf } from "@/lib/game-vote-server";
 import {
   activityIdFor,
@@ -311,6 +312,13 @@ export async function GET() {
      * 기본(false)은 지금까지처럼 반 전체를 내려보내고 배정 편에 표시만 한다.
      */
     const assignedOnly = session.activity?.galleryAssignedOnly === true;
+    /*
+     * 37차 교사 요청: 꼭 보기 아래에 같은 반 나머지 게임도 전부 보인다(만든 사람은 그대로 익명).
+     * 게임 코드를 낸 작품만 더하고, 꼭 보기를 앞에 두고 나머지는 학생마다 섞은 차례로 둔다.
+     */
+    const showMore = assignedOnly && session.activity?.galleryShowMore === true;
+    const isMore = (row: (typeof visible)[number]) =>
+      showMore && (!playKey || (row.answers?.[playKey] ?? "").trim() !== "");
 
     /*
      * 실명 갤러리(galleryShowNames: true)인 세션에서만 작성자 이름을 붙인다.
@@ -354,11 +362,11 @@ export async function GET() {
         ? { ...card, answers: { ...card.answers, [numberKey]: gameTitles.get(artifactId) ?? "" } }
         : card;
 
-    const works = inViewingOrder(
+    const ordered = inViewingOrder(
       visible
         .filter((row) => row.studentId !== me.studentId)
-        // 배정만 노출하는 차시면 여기서 배정 외를 통째로 뺀다 (응답에 아예 안 실린다)
-        .filter((row) => !assignedOnly || assignedIds.has(row.id))
+        // 배정만 노출하는 차시면 여기서 배정 외를 통째로 뺀다 (응답에 아예 안 실린다). 37차 showMore 는 게임 낸 작품을 더한다
+        .filter((row) => !assignedOnly || assignedIds.has(row.id) || isMore(row))
         // 좁힌 감상(allowKeys)에서 공유 칸을 안 낸 학생은 카드로 안 보인다(배정노출 차시는 예외)
         .filter((row) => assignedOnly || hasShared(row))
         .map((row) => ({
@@ -383,6 +391,12 @@ export async function GET() {
           myQuestion: byArtifact.get(row.id)?.myQuestion ?? "",
         })),
     );
+    const works = showMore
+      ? [
+          ...ordered.filter((card) => card.assigned),
+          ...orderFor(ordered.filter((card) => !card.assigned), me.studentId),
+        ]
+      : ordered;
 
     const received = mine ? feedbacks.filter((row) => row.artifactId === mine.id) : [];
     /*
@@ -446,6 +460,7 @@ export async function GET() {
        * 필터도 쓸모가 없으므로 항목을 비워 보낸다 (배정된 몇 편에 필터는 과하다).
        */
       assignedOnly,
+      showMore,
       /** 왼쪽 필터를 무엇으로 세울지. 차시마다 다르다 (facetsFor 참조) */
       facets: assignedOnly ? [] : facetsFor(session, visible),
     });

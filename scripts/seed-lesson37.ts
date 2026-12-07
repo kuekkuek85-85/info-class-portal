@@ -203,6 +203,10 @@ const PLAN: Omit<LessonPlan, "id" | "createdAt" | "updatedAt"> = {
     peerAssign: "random",
     peerCount: 3,
     galleryAssignedOnly: true,
+    // 꼭 보기 3편 아래에 같은 반 나머지 게임도 전부 (12/7 교사 요청, 만든 사람은 익명 그대로)
+    galleryShowMore: true,
+    // ② 는 감상만: 그림/활동지 탭 없이 친구 게임 실행 + 피드백만 (12/7 교사 요청)
+    galleryOnly: true,
     galleryNoun: "게임",
     galleryTabLabel: "친구 게임 해 보기",
     galleryShowStudentId: false,

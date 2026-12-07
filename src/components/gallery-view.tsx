@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 
 import { ArtifactCanvas } from "@/components/artifact-canvas";
 import { CardNews, type CardNewsData } from "@/components/card-news";
@@ -70,6 +70,8 @@ interface GalleryData {
    * 안 오면 false — 지금까지처럼 전체 + 필터 + 배정 표시.
    */
   assignedOnly?: boolean;
+  /** 37차: 배정 편 아래에 같은 반 나머지 게임도 함께 온다 (꼭 보기가 앞, 나머지는 학생마다 섞인 차례) */
+  showMore?: boolean;
 }
 
 /** 필터 한 묶음. 무엇으로 거를지는 차시가 정한다 (gallery 라우트의 facetsFor) */
@@ -232,7 +234,8 @@ export function GalleryView({ disabled, noun = "작품" }: { disabled?: boolean;
   // (pollMs 를 deps 에 넣지 않아) 연쇄 렌더를 만들지 않는다.
   const pollStarted = useRef(false);
   useEffect(() => {
-    if (data?.assignedOnly && !pollStarted.current) {
+    // 나머지 게임까지 오는 37차(showMore)는 응답이 커서 주기적으로 다시 읽지 않는다
+    if (data?.assignedOnly && !data.showMore && !pollStarted.current) {
       pollStarted.current = true;
       setPollMs(15_000);
     }
@@ -243,6 +246,7 @@ export function GalleryView({ disabled, noun = "작품" }: { disabled?: boolean;
 
   // 배정만 노출하는 차시. 서버가 이미 배정 편만 내려보내므로 필터를 걸 것도 없다
   const assignedOnly = data?.assignedOnly ?? false;
+  const showMore = assignedOnly && data?.showMore === true;
 
   const filtered = useMemo(() => {
     // 배정만 노출하는 차시는 서버가 준 그대로 — 자유 선택·필터가 없다
@@ -333,8 +337,16 @@ export function GalleryView({ disabled, noun = "작품" }: { disabled?: boolean;
                   </p>
                 ) : (
                   <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-3">
-                    {filtered.map((work) => (
-                      <li key={work.id}>
+                    {filtered.map((work, index) => (
+                      <Fragment key={work.id}>
+                      {/* 37차: 꼭 보기 다음부터는 나머지 친구 게임 전체 (서버가 꼭 보기를 앞에 둔다) */}
+                      {showMore && !work.assigned && (index === 0 || filtered[index - 1].assigned) && (
+                        <li className="col-span-full pt-2">
+                          <p className="t-card-title">다른 친구 {noun} 더 보기</p>
+                          <p className="t-body-sm text-muted">시간이 남으면 더 해 보고 피드백을 남겨요.</p>
+                        </li>
+                      )}
+                      <li>
                         <button
                           type="button"
                           onClick={() => setOpenId(work.id)}
@@ -438,6 +450,7 @@ export function GalleryView({ disabled, noun = "작품" }: { disabled?: boolean;
                           </div>
                         </button>
                       </li>
+                      </Fragment>
                     ))}
                   </ul>
                 )}
