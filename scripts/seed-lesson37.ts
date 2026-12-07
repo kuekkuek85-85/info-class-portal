@@ -11,10 +11,10 @@
  * ## 흐름 (45분, 되돌아가기 off)
  *   대기(마음 체크인 + 파이썬 타자 도우미 링크)
  *   → ① 게임 완성 (build): 36차 코드·대화 이어서 바이브 코딩으로 고치기. 끝까지 돌아가게 + 점수 표시·점수 신호
- *   → ② 감상·피드백 (gallery): 친구 게임 3편 무작위 배정. 만든 사람 익명(이름 또는 「게임 N」), 피드백 쓴 사람은 보임
- *   → ③ 투표 (grill): 반 게임 전체 익명·학생마다 섞인 차례. 1인 3표, 중복·내 게임 불가 (game_vote)
- *   → ④ 대표 후보 발표 (wrapmap): 교사가 투표를 마감해 정한 후보, 후보 게임만 만든 사람 축하 공개 (game_vote_result)
- *   → ⑤ 마무리 성찰
+ *   (감상·피드백 단계는 투표와 겹쳐 12/7 교사 결정으로 뺐다. galleryEnabled: false, 설정만 남김)
+ *   → ② 투표 (grill): 반 게임 전체 익명·학생마다 섞인 차례. 1인 3표, 중복·내 게임 불가 (game_vote)
+ *   → ③ 대표 후보 발표 (wrapmap): 교사가 투표를 마감해 정한 후보, 후보 게임만 만든 사람 축하 공개 (game_vote_result)
+ *   → ④ 마무리 성찰
  *
  * ## 교사 결정 (12/7)
  *  · 인기투표가 되지 않게 감상·투표는 만든 사람 익명. 피드백은 욕설을 막으려고 쓴 사람이 보인다(feedbackShowAuthor).
@@ -117,7 +117,7 @@ const WORKSHEET: WorksheetQuestion[] = [
   Q({
     key: "gu36_html",
     phase: "build",
-    label: "내 게임 (② 감상과 ③ 투표에 이 게임이 나가요)",
+    label: "내 게임 (② 투표에 이 게임이 나가요)",
     hint: "「AI가 만든 마지막 코드 가져오기」 → 「새 창에서 실행하기」로 끝까지 해 봐요.",
     kind: "html_play",
     htmlFromVibeKey: "gu36_vibe",
@@ -132,11 +132,11 @@ const WORKSHEET: WorksheetQuestion[] = [
     maxLength: 150,
   }),
 
-  /* ③ 투표 (grill) */
+  /* ② 투표 (grill) */
   Q({
     key: "_gu37_vote_note",
     phase: "grill",
-    label: "③ 우리 반 대표 후보 투표",
+    label: "② 우리 반 대표 후보 투표",
     hint:
       "게임을 「해 보기」로 직접 해 보고 골라요. 만든 사람은 보이지 않아요.\n" +
       "다 고르면 「투표하기」를 눌러요. 선생님이 마감하기 전까지 바꿀 수 있어요.\n" +
@@ -145,8 +145,8 @@ const WORKSHEET: WorksheetQuestion[] = [
   }),
   Q({ key: "_gu37_vote", phase: "grill", label: "투표", kind: "game_vote" }),
 
-  /* ④ 대표 후보 발표 (wrapmap) */
-  Q({ key: "_gu37_result", phase: "wrapmap", label: "④ 우리 반 대표 후보 발표", kind: "game_vote_result" }),
+  /* ③ 대표 후보 발표 (wrapmap) */
+  Q({ key: "_gu37_result", phase: "wrapmap", label: "③ 우리 반 대표 후보 발표", kind: "game_vote_result" }),
 ];
 
 function empty(): PhaseContent {
@@ -173,7 +173,7 @@ const PLAN: Omit<LessonPlan, "id" | "createdAt" | "updatedAt"> = {
   video: empty(),
 
   reflectionQuestions: [
-    "친구 게임을 해 보고 피드백을 주고받으며 새로 알게 된 점은 무엇인가요?",
+    "친구 게임을 해 보며 새로 알게 된 점은 무엇인가요?",
     "대표 후보를 고를 때 무엇을 가장 중요하게 봤나요? 반대항 대회 전까지 내 게임에서 고치고 싶은 점은?",
   ],
   reflectionPublic: false,
@@ -183,12 +183,11 @@ const PLAN: Omit<LessonPlan, "id" | "createdAt" | "updatedAt"> = {
   focusExempt: ["waiting", "build", "gallery", "grill", "wrapmap"],
   phaseLabels: {
     build: "① 게임 완성",
-    gallery: "② 감상·피드백",
-    grill: "③ 투표",
-    wrapmap: "④ 대표 후보 발표",
-    reflection: "⑤ 마무리",
+   grill: "② 투표",
+    wrapmap: "③ 대표 후보 발표",
+    reflection: "④ 마무리",
   },
-  phaseOrder: ["waiting", "build", "gallery", "grill", "wrapmap", "reflection"],
+  phaseOrder: ["waiting", "build", "grill", "wrapmap", "reflection"],
   freeNavigation: false,
 
   activity: {
@@ -198,14 +197,14 @@ const PLAN: Omit<LessonPlan, "id" | "createdAt" | "updatedAt"> = {
     worksheet: WORKSHEET,
     sourcesEnabled: false,
 
-    // ② 감상·피드백 - 36차에 만들어 두고 못 쓴 동료 검토 그대로 (무작위 3편, 배정만 노출). 만든 사람 익명
-    galleryEnabled: true,
+    // 감상·피드백 단계는 투표와 겹쳐 뺐다(12/7 교사 결정). 아래 갤러리 설정은 다시 켤 때를 위해 남긴다
+    galleryEnabled: false,
     peerAssign: "random",
     peerCount: 3,
     galleryAssignedOnly: true,
     // 꼭 보기 3편 아래에 같은 반 나머지 게임도 전부 (12/7 교사 요청, 만든 사람은 익명 그대로)
     galleryShowMore: true,
-    // ② 는 감상만: 그림/활동지 탭 없이 친구 게임 실행 + 피드백만 (12/7 교사 요청)
+    // 감상을 켜면 감상만: 그림/활동지 탭 없이 친구 게임 실행 + 피드백만 (12/7 교사 요청)
     galleryOnly: true,
     galleryNoun: "게임",
     galleryTabLabel: "친구 게임 해 보기",
@@ -230,7 +229,7 @@ const PLAN: Omit<LessonPlan, "id" | "createdAt" | "updatedAt"> = {
       },
     },
 
-    // ③ 투표 - 교사가 바꿀 수 있는 값이라 여기만 바꿔 다시 시드한다
+    // ② 투표 - 교사가 바꿀 수 있는 값이라 여기만 바꿔 다시 시드한다
     gameVote: {
       criterion: "재미있고, 다른 반과 겨루기 좋은 게임에 투표해요 (점수가 나오는 게임으로)",
       votesPerStudent: 3,
@@ -282,11 +281,16 @@ async function main(): Promise<void> {
         { merge: true },
       );
       await session.ref.update({ phaseLabels: PLAN.phaseLabels, activity: PLAN.activity });
+      // 감상 단계를 뺐다(12/7 교사 결정): 그 단계에 있던 수업은 투표로 옮긴다
+      if ((session.data() as { phase?: string }).phase === "gallery") {
+        await session.ref.update({ phase: "grill" });
+        console.log(`   ${session.id} - 감상 단계였던 수업을 투표 단계로 옮김`);
+      }
       applied += 1;
     }
     console.log(`   열린 수업 ${applied}개에 반영`);
   }
-  console.log("단계: 대기 → 기분 → ① 게임 완성 → ② 감상·피드백 → ③ 투표 → ④ 대표 후보 발표 → ⑤ 마무리");
+  console.log("단계: 대기 → 기분 → ① 게임 완성 → ② 투표 → ③ 대표 후보 발표 → ④ 마무리");
   process.exit(0);
 }
 
