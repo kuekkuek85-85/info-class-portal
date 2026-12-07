@@ -36,6 +36,8 @@ type GameRow = {
 type Data = {
   config: { criterion: string; votesPerStudent: number; topN: number; htmlKey: string };
   voterCount: number;
+  /** 출석한 학생마다 고른 표 수 (누구에게 냈는지는 오지 않는다) */
+  roster: { studentId: string; name: string; picks: number }[];
   games: GameRow[];
   result: {
     savedAt: number;
@@ -44,7 +46,8 @@ type Data = {
 };
 
 export function TeacherGameVotePanel({ sessionId }: { sessionId: string }) {
-  const [open, setOpen] = useState(false);
+  // 투표 독려를 한눈에 보려고 처음부터 펼쳐 둔다 (12/7 교사 요청)
+  const [open, setOpen] = useState(true);
   const { data, error, reload } = usePolled<Data>(open ? `/api/teacher/vote?sessionId=${sessionId}` : null, 15_000);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -136,6 +139,7 @@ export function TeacherGameVotePanel({ sessionId }: { sessionId: string }) {
 
       {open && data && (
         <>
+          <VoteRoster roster={data.roster ?? []} perStudent={data.config.votesPerStudent} />
           <p className="t-caption">
             기준: {data.config.criterion} · 1인 {data.config.votesPerStudent}표 · 후보 {data.config.topN}개 · 내 게임·중복 투표 불가
             <br />
@@ -235,5 +239,50 @@ export function TeacherGameVotePanel({ sessionId }: { sessionId: string }) {
         </div>
       )}
     </section>
+  );
+}
+
+/**
+ * 출석한 학생마다 투표 상태 (12/7 교사 요청: 아직 안 한 학생을 보고 독려).
+ * 누구에게 냈는지는 보이지 않는다 - 표 수만. 맨 위에 요약과 「아직 안 한 학생」을 크게.
+ */
+function VoteRoster({
+  roster,
+  perStudent,
+}: {
+  roster: { studentId: string; name: string; picks: number }[];
+  perStudent: number;
+}) {
+  if (roster.length === 0) return <p className="t-body-sm">아직 출석한 학생이 없어요.</p>;
+  const done = roster.filter((row) => row.picks >= perStudent).length;
+  const notYet = roster.filter((row) => row.picks === 0);
+  const status = (picks: number) =>
+    picks >= perStudent ? `${perStudent}/${perStudent} 완료` : picks === 0 ? "아직" : `${picks}/${perStudent}`;
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border-2 border-ink px-3 py-3">
+      <p className="t-headline">
+        투표 완료 {done} / 출석 {roster.length}
+      </p>
+      {notYet.length > 0 ? (
+        <div className="rounded-lg bg-coral/15 px-3 py-2">
+          <p className="t-body font-bold">아직 안 한 학생 {notYet.length}명</p>
+          <p className="t-body">{notYet.map((row) => `${row.studentId} ${row.name}`).join(" · ")}</p>
+        </div>
+      ) : (
+        <p className="t-body font-bold">출석한 학생이 모두 한 표 이상 냈어요.</p>
+      )}
+      <ul className="flex flex-wrap gap-1.5">
+        {roster.map((row) => (
+          <li
+            key={row.studentId}
+            className={`rounded-full px-2.5 py-1 t-caption ${
+              row.picks >= perStudent ? "bg-ink text-canvas" : row.picks === 0 ? "border border-coral" : "border border-line"
+            }`}
+          >
+            {row.studentId} {row.name} · {status(row.picks)}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

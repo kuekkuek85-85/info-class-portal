@@ -3,6 +3,7 @@ import {
   deleteGameVoteResult,
   getGameVoteResult,
   getSession,
+  listAttendance,
   listGameVotes,
   setGameVoteResult,
   studentNameMap,
@@ -45,19 +46,31 @@ export async function GET(request: Request) {
 
     const ctx = await load(new URL(request.url).searchParams.get("sessionId"));
     if (ctx.error) return ctx.error;
-    const { activityId, config, classKey, games, votes, counts } = ctx;
+    const { session, activityId, config, classKey, games, votes, counts } = ctx;
 
     const ranked = rankGames(counts, config.topN);
+    // 출석한 학생마다 투표 상태 (12/7 교사 요청: 누가 아직 안 했는지 보고 독려). 누구에게 냈는지는 싣지 않는다
+    const attendance = await listAttendance(session.id);
     const names = await studentNameMap([
       ...games.map((row) => row.artifact.studentId),
       ...votes.map((row) => row.studentId),
+      ...attendance.map((row) => row.studentId),
     ]);
+    const picksBy = new Map(votes.map((row) => [row.studentId, row.picks.length]));
+    const roster = [...new Set(attendance.map((row) => row.studentId))]
+      .sort((a, b) => a.localeCompare(b))
+      .map((studentId) => ({
+        studentId,
+        name: displayName(names.get(studentId)),
+        picks: picksBy.get(studentId) ?? 0,
+      }));
     const byId = new Map(games.map((row) => [row.artifact.id, row]));
     const result = await getGameVoteResult(activityId, classKey);
 
     return ok({
       config,
       voterCount: votes.filter((row) => row.picks.length > 0).length,
+      roster,
       games: ranked.map((row) => {
         const game = byId.get(row.id);
         return {
