@@ -1126,7 +1126,12 @@ export default function LessonPage() {
   const backPhases: LessonPhase[] = (
     curInSeq >= 0
       ? phaseSeq.slice(0, curInSeq + 1)
-      : LESSON_PHASES.slice(0, LESSON_PHASES.indexOf(phase) + 1)
+      : /*
+         * 지금 단계가 phaseOrder 에 없을 때(대표적으로 수업을 마친 done)도 차시 순서를 지킨다.
+         * 예전에는 전역 순서(LESSON_PHASES)로 물러나서, 38차처럼 감상을 build 앞에 둔 차시가
+         * 「② 고치기 → ① 시험 → ③ 마무리」로 뒤섞여 보였다(12/10 리허설).
+         */
+        phaseSeq.filter((item) => LESSON_PHASES.indexOf(item) <= LESSON_PHASES.indexOf(phase))
   ).filter((item) => {
     if (item === "waiting" || item === "done") return false;
     /*

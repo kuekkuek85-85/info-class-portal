@@ -1891,7 +1891,12 @@ function hasContent(content: SessionContent | undefined): boolean {
 }
 
 function neighbourPhase(session: SessionRow, step: 1 | -1): LessonPhase {
-  const usable = LESSON_PHASES.filter((item) => availablePhase(session, item));
+  // 「다음·이전」도 단계 버튼과 같은 차례(phaseOrder 먼저, 나머지는 LESSON_PHASES)를 따른다.
+  // 전역 순서만 쓰면 38차처럼 감상을 build 앞에 둔 차시에서 ① 을 건너뛰고 ② 로 갔다(12/10).
+  const order = session.phaseOrder?.length
+    ? [...session.phaseOrder, ...LESSON_PHASES.filter((p) => !session.phaseOrder!.includes(p))]
+    : LESSON_PHASES;
+  const usable = order.filter((item) => availablePhase(session, item));
   const at = usable.indexOf(session.phase);
 
   // 지금 단계가 목록에 없다 — 차시 내용이 바뀌어 그 단계가 사라진 경우다.
