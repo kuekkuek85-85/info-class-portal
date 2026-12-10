@@ -465,7 +465,12 @@ export async function GET(request: Request) {
           fixed: fixedIds.has(row.id),
           isMine: row.studentId === me.studentId,
           // 38차 다른 반 게임: 어느 반 후보인지 (만든 사람은 익명)
-          ...(cross ? { classLabel: `1-${crossClassOf.get(row.id) ?? ""}` } : {}),
+          // 우리 반 후보도 「1-3 후보」로 (12/11 교사: 반은 보이고 누구인지는 안 밝힌다)
+          ...(cross
+            ? { classLabel: `1-${crossClassOf.get(row.id) ?? ""}` }
+            : candidateIds
+              ? { classLabel: `1-${voteClassKey(session)}` }
+              : {}),
           // 38차: 이 게임이 지금까지 받은 피드백 수 (적은 게임부터 시험하도록 화면에 보인다)
           ...(candidateIds ? { reviews: reviewCount.get(row.id) ?? 0 } : {}),
         })),

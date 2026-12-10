@@ -49,7 +49,7 @@ export async function GET() {
         const ownerId = game?.artifact.studentId ?? "";
         return {
           id: row.id,
-          game: `${game?.title ?? "게임"} (1-${game?.classKey ?? "?"})`,
+          game: `1-${game?.classKey ?? "?"} · ${game?.title ?? "게임"}`,
           owner: `${ownerId} ${displayName(names.get(ownerId))}`,
           from: row.authorId === TEACHER_AUTHOR_ID ? "선생님" : `${row.authorId} ${displayName(names.get(row.authorId))}`,
           good: row.good ?? "",

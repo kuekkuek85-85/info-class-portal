@@ -104,6 +104,9 @@ export function TeacherCandidateTestPanel({ sessionId }: { sessionId: string }) 
 
   return (
     <section className="card flex flex-col gap-3">
+      {/* 맨 위는 피드백 리스트만: 1~3반 피드백 승인/거절 (세션과 상관없이, 12/11 교사 결정) */}
+      <CandidateFeed />
+
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="t-body font-bold">
           대표 후보 게임 시험·고치기 {data ? `· 후보 ${list.length}개 · 점수 전송 확인 ${scoreOk}개` : ""}
@@ -127,10 +130,6 @@ export function TeacherCandidateTestPanel({ sessionId }: { sessionId: string }) 
       </div>
       {!data && <p className="t-body-sm">{error || "불러오는 중…"}</p>}
       {notice && <p className="rounded bg-coral px-2 py-1 t-caption">{notice}</p>}
-
-      {/* 1~3반 모든 후보 게임 피드백 승인 피드 - 세션과 상관없이 맨 위에 (12/11 교사 결정) */}
-      <CandidateFeed />
-
 
       <details className="flex flex-col gap-2">
       <summary className="cursor-pointer t-body-sm font-semibold">
@@ -244,15 +243,13 @@ type FeedData = { pendingCount: number; approvedCount: number; rejectedCount: nu
 
 /**
  * 1~3반 대표 후보 게임 피드백 승인 피드 (12/11 교사 결정). 세션과 상관없이 모든 반 피드백이 오래된 것부터
- * 한 줄로 온다. 카드마다 게임(반)·만든 학생·쓴 학생·내용, 「승인」 「거절」(=숨김). 15초마다 새로 읽는다.
+ * 한 줄로 온다. 카드마다 반·게임명, 쓴 학생, 내용, 「승인」 「거절」(=숨김)만. 15초마다 새로 읽는다.
  */
 function CandidateFeed() {
   const { data, error, reload } = usePolled<FeedData>("/api/teacher/candidate-feed", 15_000);
-  const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<Set<string>>(new Set());
 
   async function send(body: Record<string, unknown>) {
-    setBusy(true);
     try {
       await fetch("/api/teacher/candidate-feed", {
         method: "POST",
@@ -260,7 +257,6 @@ function CandidateFeed() {
         body: JSON.stringify(body),
       });
     } finally {
-      setBusy(false);
       reload();
     }
   }
@@ -280,24 +276,7 @@ function CandidateFeed() {
           <span className={`rounded-full px-2 py-0.5 t-body-sm ${items.length ? "bg-coral" : "bg-mint"}`}>
             대기 {items.length}건
           </span>
-          {data && (
-            <span className="ml-2 t-caption font-normal">
-              승인 {data.approvedCount} · 거절 {data.rejectedCount}
-            </span>
-          )}
         </p>
-        <button
-          type="button"
-          onClick={() => {
-            const ids = items.map((item) => item.id);
-            setDone((prev) => new Set([...prev, ...ids]));
-            void send({ action: "approveAll", ids });
-          }}
-          disabled={busy || items.length === 0}
-          className="pill pill-secondary t-caption disabled:opacity-50"
-        >
-          보이는 것 모두 승인
-        </button>
       </div>
       {!data && <p className="t-caption">{error || "불러오는 중…"}</p>}
       {data && items.length === 0 && <p className="t-caption">기다리는 피드백이 없어요.</p>}
@@ -305,8 +284,7 @@ function CandidateFeed() {
         {items.map((item) => (
           <li key={item.id} className="flex flex-col gap-1 rounded-lg bg-canvas px-3 py-2">
             <p className="t-caption">
-              <b>{item.game}</b> · 만든 학생 {item.owner} · 쓴 학생 <b>{item.from}</b>
-              {item.practiceBest !== null && <> · 연습 {item.practiceBest.toLocaleString()}점</>}
+              <b>{item.game}</b> · 쓴 학생 <b>{item.from}</b>
             </p>
             {item.good && <p className="t-body-sm">좋았던 점 · {item.good}</p>}
             {item.found && <p className="t-body-sm">오류 · {item.found}</p>}
