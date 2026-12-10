@@ -30,7 +30,7 @@ import { cert, initializeApp } from "firebase-admin/app";
 import { FieldValue, getFirestore } from "firebase-admin/firestore";
 
 import { GAME_SCORE_PROMPT } from "../src/lib/play-window.ts";
-import type { LessonPlan, PhaseContent, WorksheetQuestion } from "../src/lib/types.ts";
+import type { LessonPhase, LessonPlan, PhaseContent, WorksheetQuestion } from "../src/lib/types.ts";
 import { DEFAULT_38, variantFor } from "./lesson38-variants.ts";
 
 function requiredEnv(name: string): string {
@@ -328,9 +328,16 @@ async function main(): Promise<void> {
        * 피드백 11(12/11 교사 "AI 검토 단계 삭제"): grill 문항이 있으면 교사 단추에 기본 이름 「AI 검토」로 뜬다.
        * grill 을 쓰는 세션(1-1 5교시 ③ 고친 게임 다시 해 보기)이 아니면 그 문항을 빼서 단추가 안 생기게 한다.
        */
-      const activity = variant.phaseOrder.includes("grill")
-        ? PLAN.activity
-        : { ...PLAN.activity, worksheet: WORKSHEET.filter((q) => q.phase !== "grill") };
+      /*
+       * 같은 까닭으로 1-1 4교시(① 만)는 build 문항이 「만들기」 단추로 떴다. 그래서 그 세션의 단계(phaseOrder)에
+       * 없는 단계 문항은 모두 뺀다. 다 빠지면 교사 「① 감상」 단추가 안 생기므로(문항 0개면 감상 단추를 숨김)
+       * 화면에 안 그려지는 감상 단계 안내 한 줄을 둔다(감상 전용 단계라 활동지가 안 뜬다).
+       */
+      const kept = WORKSHEET.filter((q) => variant.phaseOrder.includes(q.phase as LessonPhase));
+      const activity = {
+        ...PLAN.activity,
+        worksheet: kept.length > 0 ? kept : [Q({ key: "_gu38_gallery_only", phase: "gallery", label: "", kind: "note" })],
+      };
       await session.ref.update({ phaseLabels: variant.phaseLabels, activity });
       applied += 1;
     }
