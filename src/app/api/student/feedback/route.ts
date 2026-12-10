@@ -7,7 +7,9 @@ import {
   listFeedbacksFor,
   replyToFeedback,
   upsertFeedback,
+  voteClassKey,
 } from "@/lib/db";
+import { candidatesOfClasses, otherClassKeys } from "@/lib/cross-class-candidates";
 import { activityIdFor, findByPublicId, isVisible, publicIdOf } from "@/lib/gallery";
 import { readStudentSession } from "@/lib/session";
 import { BAD_WORD_MESSAGE, findBadWord } from "@/lib/bad-words";
@@ -93,7 +95,11 @@ export async function POST(request: Request) {
      * 그래서 같은 반의 볼 수 있는 작품만 모아 놓고 그 안에서 찾는다 —
      * 목록을 좁혀서 찾는 것 자체가 "볼 수 없는 작품에는 남길 수 없다"는 검사가 된다.
      */
-    const visible = (await listSessionArtifacts(session, activityId)).filter(isVisible);
+    // 38차: 다른 반 대표 후보 게임에도 남길 수 있다 (② 「다른 반 게임 도전」, 후보 게임 차시만)
+    const crossPool = session.activity?.galleryVoteCandidates
+      ? (await candidatesOfClasses(activityId, otherClassKeys(voteClassKey(session)))).map((row) => row.artifact)
+      : [];
+    const visible = [...(await listSessionArtifacts(session, activityId)), ...crossPool].filter(isVisible);
     const target = findByPublicId(visible, body.artifactId);
     if (!target) return fail("not_found", "그 작품은 지금 볼 수 없어요.");
 

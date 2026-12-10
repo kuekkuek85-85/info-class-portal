@@ -71,14 +71,21 @@ const WORKSHEET: WorksheetQuestion[] = [
     key: "_gu38_others_note",
     phase: "build",
     audience: OTHERS,
-    label: "🎮 나는 시험 플레이어! - ② 후보 게임 계속 하기 · 기록 도전",
+    label: "🎮 나는 시험 플레이어! - ② 다른 반 게임 도전",
     hint:
-      "내 게임은 고치지 않아도 돼요. 후보 게임을 계속 하며 피드백과 최고 기록을 남겨요.\n" +
-      "「고쳐짐」이 붙은 게임은 친구가 방금 고친 게임이에요. 다시 해 보고 알려 줘요.\n" +
-      "피드백을 남기면 내 최고 기록이 함께 남아요 (연습 기록).",
+      "다른 반 대표 후보 게임을 해 보고, 완성도를 높일 피드백과 최고 기록을 남겨요.\n" +
+      "「고쳐짐」이 붙은 게임은 만든 친구가 방금 고친 게임이에요. 먼저 해 봐요.\n" +
+      "내 게임은 고치지 않아도 돼요. 피드백을 남기면 최고 기록도 함께 남아요(연습 기록).",
     kind: "note",
   }),
-  Q({ key: "_gu38_others_play", phase: "build", audience: OTHERS, label: "", kind: "candidate_gallery" }),
+  Q({
+    key: "_gu38_others_play",
+    phase: "build",
+    audience: OTHERS,
+    label: "",
+    kind: "candidate_gallery",
+    galleryScope: "others",
+  }),
 
   /* ② 역할별 (build) - 대표 후보: 내 게임 고치기 */
   Q({
@@ -89,7 +96,7 @@ const WORKSHEET: WorksheetQuestion[] = [
     hint:
       "먼저 내 게임을 끝까지 해 보고 「점수 전송 확인: ○○점」이 뜨는지 확인해요. 39차 대회 참가 조건이에요.\n" +
       "안 뜨면 AI에게 '게임이 끝나면 점수를 보내 줘'라고 부탁해요. 피드백은 선생님 확인 뒤에 와요.\n" +
-      "피드백이 오면 하나씩 고쳐 달라고 하고, 「AI가 만든 마지막 코드 가져오기」로 내 게임 칸을 꼭 바꿔요.",
+      "피드백(다른 반 친구 것도 와요)이 오면 하나씩 고쳐 달라고 하고, 「AI가 만든 마지막 코드 가져오기」로 내 게임 칸을 꼭 바꿔요.",
     kind: "note",
   }),
   Q({ key: "_gu38_feedback", phase: "build", audience: CANDIDATE, label: "내 게임에 온 피드백", kind: "my_feedback" }),

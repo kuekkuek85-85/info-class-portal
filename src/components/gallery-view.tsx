@@ -47,6 +47,8 @@ interface Work extends CardNewsData {
   fixed?: boolean;
   /** 38차 내 게임(대표 후보). 맨 앞에 「내 게임」으로, 피드백 칸 없이 */
   isMine?: boolean;
+  /** 38차 다른 반 게임이면 그 반 ("1-2") */
+  classLabel?: string;
   /** 38차 후보 게임 시험: 지금까지 받은 피드백 수 (적은 게임부터 시험하도록 보여 준다) */
   reviews?: number;
   /**
@@ -234,7 +236,16 @@ interface FeedbackPrompts {
  * 4차시처럼 글만 쓰는 활동에서 "작품 감상 · 친구 작품" 이라고 하면 학생이 그림을 찾는다.
  * 같은 화면을 쓰되 이름만 바꾼다.
  */
-export function GalleryView({ disabled, noun = "작품" }: { disabled?: boolean; noun?: string }) {
+export function GalleryView({
+  disabled,
+  noun = "작품",
+  scope,
+}: {
+  disabled?: boolean;
+  noun?: string;
+  /** 38차 ② 「다른 반 게임 도전」: 다른 반 대표 후보 게임 */
+  scope?: "others";
+}) {
   const [tab, setTab] = useState<"peers" | "mine">("peers");
   const [openId, setOpenId] = useState("");
   /** 필터 묶음마다 고른 항목들. 키는 서버가 준 facet.key */
@@ -251,7 +262,10 @@ export function GalleryView({ disabled, noun = "작품" }: { disabled?: boolean;
    * assignedOnly 가 아닌 다른 감상 수업은 그대로 1회만 부른다(회귀 없음).
    */
   const [pollMs, setPollMs] = useState<number | undefined>(undefined);
-  const { data, reload } = usePolled<GalleryData>("/api/student/gallery", pollMs);
+  const { data, reload } = usePolled<GalleryData>(
+    scope === "others" ? "/api/student/gallery?scope=others" : "/api/student/gallery",
+    pollMs,
+  );
 
   // 첫 응답이 assignedOnly 면 그때 한 번만 주기를 켠다. ref 로 한 번만 반영해
   // (pollMs 를 deps 에 넣지 않아) 연쇄 렌더를 만들지 않는다.
@@ -335,7 +349,9 @@ export function GalleryView({ disabled, noun = "작품" }: { disabled?: boolean;
           {data.amCandidate === false && (
             <div className="rounded-lg border-2 border-ink bg-lilac p-3">
               <p className="t-body-lg font-bold">🎮 나는 시험 플레이어!</p>
-              <p className="t-body-sm">후보 게임을 해 보고 피드백과 기록을 남겨요.</p>
+              <p className="t-body-sm">
+                {scope === "others" ? "다른 반 후보 게임을 해 보고 피드백과 기록을 남겨요." : "후보 게임을 해 보고 피드백과 기록을 남겨요."}
+              </p>
             </div>
           )}
           {data.galleryIntro && (
@@ -485,6 +501,11 @@ export function GalleryView({ disabled, noun = "작품" }: { disabled?: boolean;
                               ))}
                               {(work.myFoundTech || work.myQuestion || work.myGood) && (
                                 <span className="text-xs text-muted">✎ 남김</span>
+                              )}
+                              {work.classLabel && (
+                                <span className="rounded-full bg-navy px-2 py-0.5 text-xs font-bold text-canvas">
+                                  {work.classLabel} 후보
+                                </span>
                               )}
                               {work.isMine && (
                                 <span className="rounded-full bg-lime px-2 py-0.5 text-xs font-bold">🏅 내 게임</span>

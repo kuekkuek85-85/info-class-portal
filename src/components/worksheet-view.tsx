@@ -1215,7 +1215,7 @@ export function WorksheetView({
             <MyFeedbackList />
           ) : question.kind === "candidate_gallery" ? (
             /* 38차 후보 게임 계속 하기·기록 도전 - 감상 화면을 활동지 안에 그대로 띄운다 */
-            <CandidateGallery disabled={disabled} />
+            <CandidateGallery disabled={disabled} scope={question.galleryScope} />
           ) : question.kind === "code_fill" ? (
             /* 28차 — 고정 코드 readonly + {{토큰}} 자리만 인라인 2줄 편집칸 → 완성 코드 복사 (code-fill) */
             <CodeFill

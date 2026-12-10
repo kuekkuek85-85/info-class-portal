@@ -101,11 +101,6 @@ export function TeacherCandidateTestPanel({ sessionId }: { sessionId: string }) 
 
   const list = data?.candidates ?? [];
   const scoreOk = list.filter((row) => row.scoreOk).length;
-  const pending = data?.approval
-    ? list
-        .flatMap((row) => row.feedbacks.filter((fb) => !fb.hidden && !fb.approved).map((fb) => ({ fb, title: row.title })))
-        .sort((a, b) => a.fb.at - b.fb.at)
-    : [];
 
   return (
     <section className="card flex flex-col gap-3">
@@ -133,58 +128,16 @@ export function TeacherCandidateTestPanel({ sessionId }: { sessionId: string }) 
       {!data && <p className="t-body-sm">{error || "불러오는 중…"}</p>}
       {notice && <p className="rounded bg-coral px-2 py-1 t-caption">{notice}</p>}
 
-      {/* 승인 대기 - 수업 중 빨리 처리하도록 맨 위에 */}
-      {data?.approval && (
-        <div className="flex flex-col gap-2 rounded-lg border-2 border-ink bg-cream p-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="t-body font-bold">
-              피드백 승인 대기{" "}
-              <span className={`rounded-full px-2 py-0.5 t-body-sm ${pending.length ? "bg-coral" : "bg-mint"}`}>
-                {pending.length}건
-              </span>
-            </p>
-            <button
-              type="button"
-              onClick={() => void act({ action: "approveAll" })}
-              disabled={busy || pending.length === 0}
-              className="pill pill-primary t-body-sm disabled:opacity-50"
-            >
-              모두 승인
-            </button>
-          </div>
-          {pending.length === 0 && <p className="t-caption">기다리는 피드백이 없어요.</p>}
-          <ul className="flex flex-col gap-1">
-            {pending.map(({ fb, title }) => (
-              <li key={fb.id} className="flex flex-wrap items-start justify-between gap-2 rounded bg-canvas px-2 py-1 t-body-sm">
-                <span className="min-w-0 flex-1">
-                  <span className="t-caption">[{title}]</span> <FeedbackText fb={fb} />
-                </span>
-                <span className="flex gap-1">
-                  <button
-                    type="button"
-                    onClick={() => void act({ action: "approve", feedbackId: fb.id })}
-                    disabled={busy}
-                    className="pill pill-primary t-caption"
-                  >
-                    승인
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void act({ action: "hide", feedbackId: fb.id })}
-                    disabled={busy}
-                    className="pill pill-secondary t-caption"
-                  >
-                    숨기기
-                  </button>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      {/* 1~3반 모든 후보 게임 피드백 승인 피드 - 세션과 상관없이 맨 위에 (12/11 교사 결정) */}
+      <CandidateFeed />
 
+
+      <details className="flex flex-col gap-2">
+      <summary className="cursor-pointer t-body-sm font-semibold">
+        이 반 후보 게임별 현황 (피드백 수 · 점수 전송 · 고친 횟수 · ▶ 실행) 펼치기
+      </summary>
       {data && list.length === 0 && <p className="t-body-sm">이 반은 아직 대표 후보가 정해지지 않았어요 (37차 투표 마감 필요).</p>}
-      <ul className="flex flex-col gap-2">
+      <ul className="mt-2 flex flex-col gap-2">
         {list.map((row) => {
           const shown = row.feedbacks.filter((fb) => !fb.hidden).length;
           const records = row.feedbacks.map((fb) => fb.practiceBest).filter((v): v is number => v !== null);
@@ -270,6 +223,105 @@ export function TeacherCandidateTestPanel({ sessionId }: { sessionId: string }) 
           );
         })}
       </ul>
+      </details>
     </section>
+  );
+}
+
+type FeedItem = {
+  id: string;
+  game: string;
+  owner: string;
+  from: string;
+  good: string;
+  found: string;
+  idea: string;
+  practiceBest: number | null;
+  at: number;
+};
+
+type FeedData = { pendingCount: number; approvedCount: number; rejectedCount: number; pending: FeedItem[] };
+
+/**
+ * 1~3반 대표 후보 게임 피드백 승인 피드 (12/11 교사 결정). 세션과 상관없이 모든 반 피드백이 오래된 것부터
+ * 한 줄로 온다. 카드마다 게임(반)·만든 학생·쓴 학생·내용, 「승인」 「거절」(=숨김). 15초마다 새로 읽는다.
+ */
+function CandidateFeed() {
+  const { data, error, reload } = usePolled<FeedData>("/api/teacher/candidate-feed", 15_000);
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState<Set<string>>(new Set());
+
+  async function send(body: Record<string, unknown>) {
+    setBusy(true);
+    try {
+      await fetch("/api/teacher/candidate-feed", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+    } finally {
+      setBusy(false);
+      reload();
+    }
+  }
+
+  // 누른 카드는 다음 갱신을 기다리지 않고 바로 뺀다
+  const items = (data?.pending ?? []).filter((item) => !done.has(item.id));
+  const decide = (id: string, action: "approve" | "reject") => {
+    setDone((prev) => new Set(prev).add(id));
+    void send({ feedbackId: id, action });
+  };
+
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border-2 border-ink bg-cream p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="t-body font-bold">
+          피드백 승인 (1~3반 전체){" "}
+          <span className={`rounded-full px-2 py-0.5 t-body-sm ${items.length ? "bg-coral" : "bg-mint"}`}>
+            대기 {items.length}건
+          </span>
+          {data && (
+            <span className="ml-2 t-caption font-normal">
+              승인 {data.approvedCount} · 거절 {data.rejectedCount}
+            </span>
+          )}
+        </p>
+        <button
+          type="button"
+          onClick={() => {
+            const ids = items.map((item) => item.id);
+            setDone((prev) => new Set([...prev, ...ids]));
+            void send({ action: "approveAll", ids });
+          }}
+          disabled={busy || items.length === 0}
+          className="pill pill-secondary t-caption disabled:opacity-50"
+        >
+          보이는 것 모두 승인
+        </button>
+      </div>
+      {!data && <p className="t-caption">{error || "불러오는 중…"}</p>}
+      {data && items.length === 0 && <p className="t-caption">기다리는 피드백이 없어요.</p>}
+      <ul className="flex flex-col gap-2">
+        {items.map((item) => (
+          <li key={item.id} className="flex flex-col gap-1 rounded-lg bg-canvas px-3 py-2">
+            <p className="t-caption">
+              <b>{item.game}</b> · 만든 학생 {item.owner} · 쓴 학생 <b>{item.from}</b>
+              {item.practiceBest !== null && <> · 연습 {item.practiceBest.toLocaleString()}점</>}
+            </p>
+            {item.good && <p className="t-body-sm">좋았던 점 · {item.good}</p>}
+            {item.found && <p className="t-body-sm">오류 · {item.found}</p>}
+            {item.idea && <p className="t-body-sm">개선 · {item.idea}</p>}
+            <div className="flex gap-2">
+              <button type="button" onClick={() => decide(item.id, "approve")} className="pill pill-primary t-body-sm">
+                승인
+              </button>
+              <button type="button" onClick={() => decide(item.id, "reject")} className="pill pill-secondary t-body-sm">
+                거절
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

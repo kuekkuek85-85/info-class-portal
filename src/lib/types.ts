@@ -554,6 +554,8 @@ export interface WorksheetQuestion {
    * 없으면 모두에게 (지금까지 그대로).
    */
   audience?: "candidate" | "others";
+  /** 38차 candidate_gallery 칸: "others" 면 다른 반 대표 후보 게임을 띄운다 (없으면 우리 반) */
+  galleryScope?: "others";
   /**
    * text  — 한 줄 입력
    * long  — 여러 줄 입력

@@ -24,6 +24,7 @@ import {
 } from "@/lib/gallery";
 import { readStudentSession } from "@/lib/session";
 import { fixedSince } from "@/lib/vibe-fixed";
+import { candidatesOfClasses, otherClassKeys } from "@/lib/cross-class-candidates";
 import {
   DEFAULT_FEEDBACK_PROMPTS,
   TEACHER_AUTHOR_ID,
@@ -187,7 +188,7 @@ function facetsFor(session: ClassSession, visible: Artifact[]) {
 /** 위기 신호로 가린 학생을 교사에게 이미 알렸는지. `수업:학번` */
 const flagged = new Set<string>();
 
-export async function GET() {
+export async function GET(request: Request) {
   return guard(async () => {
     const me = await readStudentSession();
     if (!me) return fail("session_expired");
@@ -219,8 +220,18 @@ export async function GET() {
     /** 친구에게 보여줄 답 칸. 힐링 감상이면 빈 배열(그림만). 안 정했으면 전부 (galleryAnswerKeys) */
     const allowKeys = onHealing ? [] : session.activity?.galleryAnswerKeys;
 
-    // 같은 반 것만 읽는다. 다른 반 담벼락은 보이지 않는다 (PRD 3.5)
-    const all = (await listSessionArtifacts(session, activityId)).filter(isVisible);
+    /*
+     * 같은 반 것만 읽는다. 다른 반 담벼락은 보이지 않는다 (PRD 3.5).
+     * 예외 하나 - 38차 ② 「다른 반 게임 도전」(scope=others): 후보 게임 차시에서만, 다른 반 대표 후보
+     * 게임만 연다(12/11 교사 결정). 만든 사람은 그대로 익명이고 반 이름과 게임 이름만 보인다.
+     */
+    const cross =
+      new URL(request.url).searchParams.get("scope") === "others" && session.activity?.galleryVoteCandidates === true;
+    const crossRows = cross ? await candidatesOfClasses(activityId, otherClassKeys(voteClassKey(session))) : [];
+    const crossClassOf = new Map(crossRows.map((row) => [row.artifact.id, row.classKey]));
+    const all = (
+      cross ? crossRows.map((row) => row.artifact) : await listSessionArtifacts(session, activityId)
+    ).filter(isVisible);
     const mine = await getArtifact(activityId, me.studentId);
 
     /*
@@ -310,7 +321,9 @@ export async function GET() {
      * 38차: 우리 반 대표 후보 게임만 시험한다. 모든 후보가 골고루 시험받도록, 피드백(글)이 적은
      * 게임부터 보여 주고 아직 내가 시험하지 않은 것 중 가장 적게 받은 게임을 꼭 보기로 둔다.
      */
-    const candidateIds = session.activity?.galleryVoteCandidates
+    const candidateIds = cross
+      ? new Set(crossRows.map((row) => row.artifact.id))
+      : session.activity?.galleryVoteCandidates
       ? new Set(
           ((await getGameVoteResult(activityId, voteClassKey(session)))?.selected ?? []).map((row) => row.artifactId),
         )
@@ -407,9 +420,11 @@ export async function GET() {
      */
     const numberKey = session.activity?.galleryNumberKey;
     const voteConfig = numberKey ? voteConfigOf(session) : null;
-    const gameTitles = voteConfig
-      ? new Map((await classGames(session, activityId, voteConfig)).map((game) => [game.artifact.id, game.title]))
-      : null;
+    const gameTitles = cross
+      ? new Map(crossRows.map((row) => [row.artifact.id, row.title]))
+      : voteConfig
+        ? new Map((await classGames(session, activityId, voteConfig)).map((game) => [game.artifact.id, game.title]))
+        : null;
     const withNumber = <T extends { answers: Record<string, string> }>(card: T, artifactId: string): T =>
       numberKey && gameTitles?.has(artifactId) && !(card.answers[numberKey] ?? "").trim()
         ? { ...card, answers: { ...card.answers, [numberKey]: gameTitles.get(artifactId) ?? "" } }
@@ -449,6 +464,8 @@ export async function GET() {
           myPracticeBest: byArtifact.get(row.id)?.myPracticeBest,
           fixed: fixedIds.has(row.id),
           isMine: row.studentId === me.studentId,
+          // 38차 다른 반 게임: 어느 반 후보인지 (만든 사람은 익명)
+          ...(cross ? { classLabel: `1-${crossClassOf.get(row.id) ?? ""}` } : {}),
           // 38차: 이 게임이 지금까지 받은 피드백 수 (적은 게임부터 시험하도록 화면에 보인다)
           ...(candidateIds ? { reviews: reviewCount.get(row.id) ?? 0 } : {}),
         })),

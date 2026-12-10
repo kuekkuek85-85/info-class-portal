@@ -32,6 +32,6 @@ export function useCandidateRole(enabled: boolean): CandidateRole | null {
   return role;
 }
 
-export function CandidateGallery({ disabled }: { disabled?: boolean }) {
-  return <GalleryView disabled={disabled} noun="게임" />;
+export function CandidateGallery({ disabled, scope }: { disabled?: boolean; scope?: "others" }) {
+  return <GalleryView disabled={disabled} noun="게임" scope={scope} />;
 }
