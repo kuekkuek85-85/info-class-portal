@@ -71,9 +71,9 @@ const WORKSHEET: WorksheetQuestion[] = [
     key: "_gu38_others_note",
     phase: "build",
     audience: OTHERS,
-    label: "🎮 나는 시험 플레이어! - ② 다른 반 게임 도전",
+    label: "🎮 나는 게임 테스터! - ② 다른반 대표 게임",
     hint:
-      "다른 반 대표 후보 게임을 해 보고, 완성도를 높일 피드백과 최고 기록을 남겨요.\n" +
+      "다른 반 대표 게임을 해 보고, 완성도를 높일 피드백과 최고 기록을 남겨요.\n" +
       "「고쳐짐」이 붙은 게임은 만든 친구가 방금 고친 게임이에요. 먼저 해 봐요.\n" +
       "내 게임은 고치지 않아도 돼요. 피드백을 남기면 최고 기록도 함께 남아요(연습 기록).",
     kind: "note",
@@ -92,7 +92,7 @@ const WORKSHEET: WorksheetQuestion[] = [
     key: "_gu38_fix_note",
     phase: "build",
     audience: CANDIDATE,
-    label: "🏅 내 게임이 우리 반 대표 후보예요 - ② 내 게임 고치기",
+    label: "🏅 내 게임이 우리 반 대표 게임이에요 - ② 내 게임 고치기",
     hint:
       "먼저 내 게임을 끝까지 해 보고 「점수 전송 확인: ○○점」이 뜨는지 확인해요. 39차 대회 참가 조건이에요.\n" +
       "안 뜨면 AI에게 '게임이 끝나면 점수를 보내 줘'라고 부탁해요. 피드백은 선생님 확인 뒤에 와요.\n" +
@@ -158,9 +158,9 @@ const WORKSHEET: WorksheetQuestion[] = [
     key: "_gu38_cand_more_note",
     phase: "build",
     audience: CANDIDATE,
-    label: "다 고쳤으면 다른 반 게임 도전!",
+    label: "다 고쳤으면 다른반 대표 게임 도전!",
     hint:
-      "내 게임을 고치고 점수 전송까지 확인했다면 다른 반 후보 게임을 해 봐요.\n" +
+      "내 게임을 고치고 점수 전송까지 확인했다면 다른 반 대표 게임을 해 봐요.\n" +
       "완성도를 높일 피드백과 최고 기록을 남겨요. 새 피드백이 오면 다시 위로 올라가 고쳐요.",
     kind: "note",
   }),
@@ -180,7 +180,7 @@ const WORKSHEET: WorksheetQuestion[] = [
     label: "고친 게임 다시 해 보기",
     hint:
       "「고쳐짐」이 붙은 게임이 맨 위에 있어요. 다시 해 보고 나아졌는지 알려 줘요.\n" +
-      "대표 후보도 다른 후보 게임을 해 봐요. 최고 기록에도 도전해요.",
+      "대표 게임을 만든 친구도 다른 대표 게임을 해 봐요. 최고 기록에도 도전해요.",
     kind: "note",
   }),
   Q({ key: "_gu38_retry_play", phase: "grill", label: "", kind: "candidate_gallery" }),
@@ -192,7 +192,7 @@ function empty(): PhaseContent {
 
 const PLAN: Omit<LessonPlan, "id" | "createdAt" | "updatedAt"> = {
   lessonNo: LESSON_NO,
-  title: "대표 후보 게임 시험하고 고치기",
+  title: "대표 게임 시험하고 고치기",
   moodCheckEnabled: true,
   hideDoneButton: true,
 
@@ -210,8 +210,8 @@ const PLAN: Omit<LessonPlan, "id" | "createdAt" | "updatedAt"> = {
   video: empty(),
 
   reflectionQuestions: [
-    "오늘 후보 게임에서 찾은 오류나 개선점 중 가장 도움이 될 것 같은 것은 무엇인가요?",
-    "대표 후보라면 내 게임에서 고친 점과 남은 점을, 아니라면 오늘 최고 기록과 가장 기억에 남는 게임을 적어요.",
+    "오늘 대표 게임에서 찾은 오류나 개선점 중 가장 도움이 될 것 같은 것은 무엇인가요?",
+    "내 게임이 대표 게임이라면 내 게임에서 고친 점과 남은 점을, 아니라면 오늘 최고 기록과 가장 기억에 남는 게임을 적어요.",
   ],
   reflectionPublic: false,
   reflectionAnswerKey: "gu38_reflect",
@@ -236,9 +236,11 @@ const PLAN: Omit<LessonPlan, "id" | "createdAt" | "updatedAt"> = {
     galleryVoteCandidates: true,
     galleryAssignedOnly: true,
     galleryShowMore: true,
+    // 피드백 7(12/11 교사): 꼭 보기 끄고 대표 게임 전체를 한 목록으로 (고쳐짐 → 반 순서·득표 순위)
+    galleryNoAssign: true,
     peerCount: 2,
     galleryNoun: "게임",
-    galleryTabLabel: "후보 게임 시험하기",
+    galleryTabLabel: "우리반 대표 게임",
     galleryShowStudentId: false,
     galleryNumberKey: "gu36_title",
     galleryAnswerKeys: ["gu36_title", "gu36_howto", "gu36_html"],
@@ -247,27 +249,18 @@ const PLAN: Omit<LessonPlan, "id" | "createdAt" | "updatedAt"> = {
       gu36_howto: "소개",
       gu36_html: "해 보기",
     },
-    // 규칙 안내 (교사 요청, 3줄)
-    galleryIntro:
-      "피드백은 게임을 만든 친구가 읽어요. 고칠 수 있게 구체적으로, 기분 상하지 않게 써요.\n" +
-      "「꼭 보기」부터 해 보고, 좋았던 점을 먼저 쓴 뒤 오류와 개선점을 남겨요.\n" +
-      "끝까지 해서 최고 기록에 도전해요. 점수가 안 오면 오류 칸에 적어요.",
-    // 악플 막기: 이름 공개 + 틀 있는 세 칸(좋았던 점 필수) + 금칙어 + 교사 숨기기·승인 (세션 feedbackApproval)
+    // 규칙 안내 한 줄 (피드백 8, 12/11 교사)
+    galleryIntro: "만든 친구가 읽어요. 고칠 수 있게 구체적으로 써요.",
+    // 악플 막기: 이름 공개 + 금칙어(노골적인 욕만) + 교사 승인 (세션 feedbackApproval)
+    // 피드백 8(12/11 교사 "텍스트 필드 한 개만"): 칸 나누기·좋았던 점 필수 없이 글상자 하나
     feedbackShowAuthor: true,
     feedbackNotice: "내 이름이 같이 보여요.",
     feedbackPrompts: {
-      good: {
-        label: "좋았던 점",
-        placeholder: "예) 캐릭터가 귀엽고 점프하는 느낌이 좋아요",
-      },
       found: {
-        label: "무엇을 했더니 → 어떻게 됐다 (오류)",
-        placeholder: "예) 벽에 부딪혔더니 → 「다시 하기」가 안 눌려요 / 끝까지 해도 점수가 안 와요",
+        label: "피드백",
+        placeholder: "오류나 더 좋아질 점을 적어 주세요",
       },
-      question: {
-        label: "이렇게 바꾸면 더 좋겠다 (개선)",
-        placeholder: "예) 처음에 조작 방법이 보이면 좋겠어요",
-      },
+      question: { label: "", placeholder: "" },
     },
 
     // 후보·게임 번호를 읽는 설정 (37차 투표와 같은 값. 38차에는 투표 칸이 없어 투표는 열리지 않는다)
@@ -326,7 +319,7 @@ async function main(): Promise<void> {
     }
     console.log(`   열린 수업 ${applied}개에 반영`);
   }
-  console.log("단계(기본): 대기 → 기분 → ① 후보 게임 시험하기 → ② 고치기·기록 도전(역할별) → ③ 마무리");
+  console.log("단계(기본): 대기 → 기분 → ① 우리반 대표 게임 → ② 다른반 대표 게임(역할별) → ③ 마무리");
   process.exit(0);
 }
 

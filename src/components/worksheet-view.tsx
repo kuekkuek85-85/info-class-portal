@@ -343,6 +343,8 @@ export function WorksheetView({
   const submitQuestion = questions.find((question) => question.kind === "submit");
 
   const [state, setState] = useState<"idle" | "saving" | "saved">("idle");
+  // 서버가 금칙어로 저장을 막은 칸 (게임 이름 칸). 그 칸 아래에 안내를 띄운다
+  const [blocked, setBlocked] = useState<{ key: string; message: string } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastSaved = useRef(JSON.stringify(value));
 
@@ -373,6 +375,7 @@ export function WorksheetView({
       const result = await response.json();
       if (result.ok) {
         lastSaved.current = serialized;
+        setBlocked(result.blocked ?? null);
         setState("saved");
       } else {
         setState("idle");
@@ -1499,6 +1502,9 @@ export function WorksheetView({
                 placeholder="여기에 적어 주세요"
                 {...pasteBlockProps(!!question.noPaste)}
               />
+              {blocked?.key === question.key && (
+                <p className="rounded-md bg-pink px-3 py-2 t-body-sm">{blocked.message} (아직 저장 안 됐어요)</p>
+              )}
               {question.noPaste && (
                 <span className="t-caption self-start text-muted">
                   직접 입력하는 활동이에요 — 붙여넣기는 꺼져 있어요.

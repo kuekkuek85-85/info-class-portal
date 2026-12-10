@@ -87,13 +87,15 @@ interface GalleryData {
   assignedOnly?: boolean;
   /** 37차: 배정 편 아래에 같은 반 나머지 게임도 함께 온다 (꼭 보기가 앞, 나머지는 학생마다 섞인 차례) */
   showMore?: boolean;
+  /** 38차: 꼭 보기 없이 대표 게임 전체 한 목록 (「더 보기」 제목 없음) */
+  noAssign?: boolean;
   /** 38차: 목록 위에 띄우는 짧은 안내 */
   galleryIntro?: string;
   /** 38차: 교사 승인 후 전달 모드 */
   feedbackApproval?: boolean;
   /** 38차: 게임 점수로 연습 기록을 센다 */
   practiceRecord?: boolean;
-  /** 38차 역할: true=내 게임이 대표 후보, false=시험 플레이어, null/없음=후보 차시 아님 */
+  /** 38차 역할: true=내 게임이 대표 게임, false=게임 테스터, null/없음=대표 게임 차시 아님 */
   amCandidate?: boolean | null;
 }
 
@@ -341,16 +343,16 @@ export function GalleryView({
           {/* 38차 역할 배지: 한눈에 내 역할을 알게 맨 위에 */}
           {data.amCandidate === true && (
             <div className="flex flex-col gap-2 rounded-lg border-2 border-ink bg-lime p-3">
-              <p className="t-body-lg font-bold">🏅 내 게임이 우리 반 대표 후보예요</p>
-              <p className="t-body-sm">다른 후보 게임을 시험하고, 내 게임에 온 피드백을 확인해요.</p>
+              <p className="t-body-lg font-bold">🏅 내 게임이 우리 반 대표 게임이에요</p>
+              <p className="t-body-sm">다른 대표 게임을 해 보고, 내 게임에 온 피드백을 확인해요.</p>
               <MyFeedbackList />
             </div>
           )}
           {data.amCandidate === false && (
             <div className="rounded-lg border-2 border-ink bg-lilac p-3">
-              <p className="t-body-lg font-bold">🎮 나는 시험 플레이어!</p>
+              <p className="t-body-lg font-bold">🎮 나는 게임 테스터!</p>
               <p className="t-body-sm">
-                {scope === "others" ? "다른 반 후보 게임을 해 보고 피드백과 기록을 남겨요." : "후보 게임을 해 보고 피드백과 기록을 남겨요."}
+                {scope === "others" ? "다른 반 대표 게임을 해 보고 피드백과 기록을 남겨요." : "대표 게임을 해 보고 피드백과 기록을 남겨요."}
               </p>
             </div>
           )}
@@ -396,7 +398,7 @@ export function GalleryView({
                     {filtered.map((work, index) => (
                       <Fragment key={work.id}>
                       {/* 37차: 꼭 보기 다음부터는 나머지 친구 게임 전체 (서버가 꼭 보기를 앞에 둔다) */}
-                      {showMore && !work.assigned && (index === 0 || filtered[index - 1].assigned) && (
+                      {showMore && !data.noAssign && !work.assigned && (index === 0 || filtered[index - 1].assigned) && (
                         <li className="col-span-full pt-2">
                           <p className="t-card-title">다른 친구 {noun} 더 보기</p>
                           <p className="t-body-sm text-muted">시간이 남으면 더 해 보고 피드백을 남겨요.</p>
@@ -504,7 +506,7 @@ export function GalleryView({
                               )}
                               {work.classLabel && (
                                 <span className="rounded-full bg-navy px-2 py-0.5 text-xs font-bold text-canvas">
-                                  {work.classLabel} 후보
+                                  {work.classLabel} 대표
                                 </span>
                               )}
                               {work.isMine && (
@@ -953,6 +955,8 @@ function FeedbackForm({
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const needGood = Boolean(prompts.good);
+  // 칸이 하나뿐인 차시(좋았던 점·둘째 칸 없음)는 넉넉한 글상자로
+  const single = !prompts.good && !prompts.question.label;
 
   async function save() {
     setMessage("");
@@ -1005,17 +1009,33 @@ function FeedbackForm({
           />
         </label>
       )}
-      <label className="flex flex-col gap-1">
-        <span className="t-body-sm font-bold">{prompts.found.label}</span>
-        <input
-          value={foundTech}
-          onChange={(event) => setFoundTech(event.target.value)}
-          maxLength={200}
-          disabled={disabled}
-          placeholder={prompts.found.placeholder}
-          className="field"
-        />
-      </label>
+      {single ? (
+        /* 38차 피드백 8(12/11 교사): 칸 나누기 없이 글상자 하나 */
+        <label className="flex flex-col gap-1">
+          {prompts.found.label && <span className="t-body-sm font-bold">{prompts.found.label}</span>}
+          <textarea
+            value={foundTech}
+            onChange={(event) => setFoundTech(event.target.value)}
+            rows={3}
+            maxLength={500}
+            disabled={disabled}
+            placeholder={prompts.found.placeholder}
+            className="field"
+          />
+        </label>
+      ) : (
+        <label className="flex flex-col gap-1">
+          <span className="t-body-sm font-bold">{prompts.found.label}</span>
+          <input
+            value={foundTech}
+            onChange={(event) => setFoundTech(event.target.value)}
+            maxLength={200}
+            disabled={disabled}
+            placeholder={prompts.found.placeholder}
+            className="field"
+          />
+        </label>
+      )}
 
       {/*
         둘째 칸은 차시가 이름표를 비우면 통째로 빠진다.
@@ -1117,7 +1137,7 @@ function ReceivedCard({
       )}
       {item.question && (
         <p className="t-body">
-          <span className="font-bold">{questionLabel} · </span>
+          <span className="font-bold">{questionLabel || "개선점"} · </span>
           {item.question}
         </p>
       )}

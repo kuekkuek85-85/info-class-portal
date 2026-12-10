@@ -1650,6 +1650,11 @@ export interface ActivityContent {
    */
   galleryNumberKey?: string;
   /**
+   * 38차 대표 게임(galleryVoteCandidates)에서 꼭 보기 배정을 끄고 전체를 한 목록으로 (12/11 교사).
+   * 차례는 「고쳐짐」 먼저, 그다음 반 순서·37차 득표 순위. 37차 등 다른 차시는 안 켠다.
+   */
+  galleryNoAssign?: boolean;
+  /**
    * 받은 피드백에 **쓴 사람(반·번호·이름)을 보인다** (37차 교사 결정: 욕설 막기).
    * 만든 사람은 그대로 익명이다. 기본(없음)은 지금까지처럼 "친구".
    */

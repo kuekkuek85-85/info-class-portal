@@ -23,8 +23,9 @@ export function MyFeedbackList() {
   if (!data) return <p className="t-body-sm">{error || "불러오는 중…"}</p>;
   const rows = data.received.filter((row) => row.foundTech?.trim() || row.question?.trim() || row.good?.trim());
   const goodLabel = data.feedbackPrompts?.good?.label ?? "좋았던 점";
-  const foundLabel = data.feedbackPrompts?.found.label ?? "오류";
-  const questionLabel = data.feedbackPrompts?.question.label ?? "개선점";
+  // 38차는 글상자 하나(이름표 「피드백」). 예전 칸 형식으로 남은 글도 이름표를 달아 보인다
+  const foundLabel = data.feedbackPrompts?.found.label || "오류";
+  const questionLabel = data.feedbackPrompts?.question.label || "개선점";
   return (
     <div className="flex flex-col gap-2">
       {data.feedbackApproval && <p className="t-caption">선생님이 확인한 피드백이 여기에 나와요.</p>}

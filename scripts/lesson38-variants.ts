@@ -1,7 +1,7 @@
 /**
  * 38차 반별 단계 구성 (12/11 교사 재결정). open-info-1211.ts 와 seed-lesson38.ts --force 가 같이 읽는다.
  *
- * 기본(1-3, 1-2 한 시간): 대기 → ① 우리 반 후보 게임 시험하기 → ② 고치기 / 다른 반 게임 도전 → ③ 마무리
+ * 기본(1-3, 1-2 한 시간): 대기 → ① 우리반 대표 게임 → ② 다른반 대표 게임(대표는 내 게임 고치기 먼저) → ③ 마무리
  * 1-1 4교시: 대기 → ① (마무리 없이 끝. 쉬는 시간에 교사가 승인)
  * 1-1 5교시: 대기 → ② → ③ 고친 게임 다시 해 보기(우리 반 「고쳐짐」) → ④ 마무리
  */
@@ -13,8 +13,8 @@ export interface Variant {
   phaseLabels: Partial<Record<LessonPhase, string>>;
 }
 
-const TEST = "① 우리 반 후보 게임 시험하기";
-const ROLES = "② 고치기 / 다른 반 게임 도전";
+const TEST = "① 우리반 대표 게임";
+const ROLES = "② 다른반 대표 게임";
 
 export const DEFAULT_38: Variant = {
   phaseOrder: ["waiting", "gallery", "build", "reflection"],

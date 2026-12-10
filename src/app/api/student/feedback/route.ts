@@ -26,7 +26,8 @@ import { isReaction } from "@/lib/types";
  * 작품당 한 명이 한 장. 문서 ID 가 `작품ID__작성자학번` 이라 여러 장이 쌓이지 않는다.
  */
 
-const MAX_LENGTH = 200;
+// 38차 피드백 8(12/11): 글상자 하나로 바꾸며 넉넉하게 (예전 200)
+const MAX_LENGTH = 500;
 
 export async function POST(request: Request) {
   return guard(async () => {
@@ -155,6 +156,17 @@ export async function POST(request: Request) {
        * 빈 배열은 "다 껐다" 는 뜻이라 그대로 통과시킨다.
        */
       patch.reactions = [...new Set(body.reactions.filter((r) => typeof r === "string" && isReaction(r)))];
+    }
+
+    // 38차(대표 게임): 글을 보낼 때는 빈칸이면 안 받는다 (글상자 하나, 12/11 교사)
+    if (
+      session.activity?.galleryVoteCandidates &&
+      (typeof body.foundTech === "string" || typeof body.question === "string") &&
+      !String(body.foundTech ?? "").trim() &&
+      !String(body.question ?? "").trim() &&
+      !String(body.good ?? "").trim()
+    ) {
+      return fail("invalid_input", "피드백을 적어 주세요.");
     }
 
     if (Object.keys(patch).length === 0) {

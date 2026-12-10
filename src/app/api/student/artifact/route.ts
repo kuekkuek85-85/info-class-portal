@@ -19,6 +19,7 @@ import {
   isValidWidthIndex,
   quantize,
 } from "@/lib/drawing";
+import { BAD_WORD_MESSAGE, findBadWord } from "@/lib/bad-words";
 import { activityIdForSlot } from "@/lib/gallery";
 import { readStudentSession } from "@/lib/session";
 import { isTrait, type Stroke, type TextItem } from "@/lib/types";
@@ -180,6 +181,11 @@ export async function POST(request: Request) {
     // ---------------------------------------------------------- 그림 외 항목
 
     const patch: Record<string, unknown> = {};
+    // 금칙어로 저장을 막은 칸 (게임 이름 칸만 검사한다 - 아래 answers 처리)
+    let blocked: { key: string; message: string } | null = null;
+    const sharedTitleKeys = new Set(
+      [activity.galleryNumberKey, activity.gameVote?.titleKey, "gu36_title"].filter((key): key is string => !!key),
+    );
 
     if (typeof body.place === "string") {
       /*
@@ -246,6 +252,15 @@ export async function POST(request: Request) {
         // 주소 칸(build_url·song_url 등, URL_ANSWER_KEYS)은 스킴이 빠지면 눌러도 안 열린다 —
         // 저장할 때 https:// 를 채운다
         const cleaned = URL_ANSWER_KEYS.has(key) ? normalizeUrl(String(value ?? "")) : String(value ?? "");
+        /*
+         * 친구들 목록에 그대로 뜨는 게임 이름 칸은 금칙어를 거른다(38차, 피드백 칸과 같은 필터).
+         * 걸리면 그 칸만 새 값을 안 쓰고(옛 값 유지) 나머지 칸은 저장한다 - 코드 고친 것까지
+         * 날아가면 안 되므로. 화면은 blocked 를 받아 그 칸 아래에 안내를 띄운다.
+         */
+        if (sharedTitleKeys.has(key) && findBadWord(cleaned)) {
+          blocked = { key, message: BAD_WORD_MESSAGE };
+          continue;
+        }
         answers[key] = cleaned.slice(0, question.maxLength || 500);
       }
       patch.answers = answers;
@@ -306,7 +321,7 @@ export async function POST(request: Request) {
       // 슬롯(두 번째 그림판)은 진도 기록을 건드리지 않는다 — 출석 문서의 strokeCount·
       // answeredKeys 는 기본 활동(뇌구조) 신호등이라, 그래프 저장이 그걸 덮으면 안 된다.
       if (!slot) await recordWorkProgress(me.sessionId, me.studentId, { answeredKeys });
-      return ok({ size: roughSize(artifact.strokes ?? []), warn: false, rejected: false, brainSaved });
+      return ok({ size: roughSize(artifact.strokes ?? []), warn: false, rejected: false, brainSaved, blocked });
     }
 
     const rev = Number(body.rev);
@@ -340,6 +355,7 @@ export async function POST(request: Request) {
       stale: result.stale,
       serverRev: result.serverRev,
       strokeCount: result.total,
+      blocked,
     });
   });
 }

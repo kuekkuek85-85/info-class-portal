@@ -17,14 +17,24 @@ export interface ClassCandidate {
   joint: boolean;
 }
 
-export async function candidatesOfClasses(activityId: string, classKeys: readonly string[]): Promise<ClassCandidate[]> {
+/**
+ * 게임명은 지금 작품의 게임 이름 칸(titleKey, 36차 계획서 게임명과 같은 칸) 값을 쓴다.
+ * 투표 결과의 title 은 37차 투표를 닫을 때 찍어 둔 옛 이름이라, 학생이 이름을 고쳐도
+ * 안 바뀐다. 칸이 비었을 때만 그 옛 이름으로 메운다.
+ */
+export async function candidatesOfClasses(
+  activityId: string,
+  classKeys: readonly string[],
+  titleKey = "gu36_title",
+): Promise<ClassCandidate[]> {
   const rows: ClassCandidate[] = [];
   for (const classKey of classKeys) {
     const result = await getGameVoteResult(activityId, classKey);
     for (const row of result?.selected ?? []) {
       const artifact = await getArtifact(activityId, row.studentId);
       if (!artifact || artifact.id !== row.artifactId) continue;
-      rows.push({ artifact, classKey, title: row.title, rank: row.rank, joint: Boolean(row.joint) });
+      const live = (artifact.answers?.[titleKey] ?? "").trim().slice(0, 60);
+      rows.push({ artifact, classKey, title: live || row.title, rank: row.rank, joint: Boolean(row.joint) });
     }
   }
   return rows;

@@ -47,7 +47,7 @@ function FeedbackText({ fb }: { fb: Feedback }) {
       <b>{fb.from}</b>
       {fb.practiceBest !== null && <> · 연습 {fb.practiceBest.toLocaleString()}점</>}
       {fb.good && <> · 좋았던 점: {fb.good}</>}
-      {fb.found && <> · 오류: {fb.found}</>}
+      {fb.found && (fb.good || fb.idea ? <> · 오류: {fb.found}</> : <> · {fb.found}</>)}
       {fb.idea && <> · 개선: {fb.idea}</>}
     </span>
   );
@@ -109,7 +109,7 @@ export function TeacherCandidateTestPanel({ sessionId }: { sessionId: string }) 
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="t-body font-bold">
-          대표 후보 게임 시험·고치기 {data ? `· 후보 ${list.length}개 · 점수 전송 확인 ${scoreOk}개` : ""}
+          대표 게임 시험·고치기 {data ? `· 대표 게임 ${list.length}개 · 점수 전송 확인 ${scoreOk}개` : ""}
         </h2>
         <div className="flex flex-wrap items-center gap-2">
           {data && (
@@ -133,9 +133,9 @@ export function TeacherCandidateTestPanel({ sessionId }: { sessionId: string }) 
 
       <details className="flex flex-col gap-2">
       <summary className="cursor-pointer t-body-sm font-semibold">
-        이 반 후보 게임별 현황 (피드백 수 · 점수 전송 · 고친 횟수 · ▶ 실행) 펼치기
+        이 반 대표 게임별 현황 (피드백 수 · 점수 전송 · 고친 횟수 · ▶ 실행) 펼치기
       </summary>
-      {data && list.length === 0 && <p className="t-body-sm">이 반은 아직 대표 후보가 정해지지 않았어요 (37차 투표 마감 필요).</p>}
+      {data && list.length === 0 && <p className="t-body-sm">이 반은 아직 대표 게임이 정해지지 않았어요 (37차 투표 마감 필요).</p>}
       <ul className="mt-2 flex flex-col gap-2">
         {list.map((row) => {
           const shown = row.feedbacks.filter((fb) => !fb.hidden).length;
@@ -286,9 +286,16 @@ function CandidateFeed() {
             <p className="t-caption">
               <b>{item.game}</b> · 쓴 학생 <b>{item.from}</b>
             </p>
-            {item.good && <p className="t-body-sm">좋았던 점 · {item.good}</p>}
-            {item.found && <p className="t-body-sm">오류 · {item.found}</p>}
-            {item.idea && <p className="t-body-sm">개선 · {item.idea}</p>}
+            {/* 12/11부터 글상자 하나(found). 예전 칸 형식이면 이름표를 달아 보인다 */}
+            {item.found && !item.good && !item.idea ? (
+              <p className="t-body-sm whitespace-pre-line">{item.found}</p>
+            ) : (
+              <>
+                {item.good && <p className="t-body-sm">좋았던 점 · {item.good}</p>}
+                {item.found && <p className="t-body-sm">오류 · {item.found}</p>}
+                {item.idea && <p className="t-body-sm">개선 · {item.idea}</p>}
+              </>
+            )}
             <div className="flex gap-2">
               <button type="button" onClick={() => decide(item.id, "approve")} className="pill pill-primary t-body-sm">
                 승인

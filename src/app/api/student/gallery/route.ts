@@ -321,13 +321,25 @@ export async function GET(request: Request) {
      * 38차: 우리 반 대표 후보 게임만 시험한다. 모든 후보가 골고루 시험받도록, 피드백(글)이 적은
      * 게임부터 보여 주고 아직 내가 시험하지 않은 것 중 가장 적게 받은 게임을 꼭 보기로 둔다.
      */
+    const ownSelected =
+      !cross && session.activity?.galleryVoteCandidates
+        ? (await getGameVoteResult(activityId, voteClassKey(session)))?.selected ?? []
+        : [];
     const candidateIds = cross
       ? new Set(crossRows.map((row) => row.artifact.id))
       : session.activity?.galleryVoteCandidates
-      ? new Set(
-          ((await getGameVoteResult(activityId, voteClassKey(session)))?.selected ?? []).map((row) => row.artifactId),
-        )
+      ? new Set(ownSelected.map((row) => row.artifactId))
       : null;
+    /*
+     * 38차 피드백 7(12/11 교사: "꼭 보기 off, 어차피 다 봐야 하니까"): galleryNoAssign 이면 꼭 보기 배정 없이
+     * 대표 게임 전체를 한 목록으로. 차례는 고정 - 반 순서, 그 안에서 37차 득표 순위.
+     */
+    const noAssign = Boolean(candidateIds) && session.activity?.galleryNoAssign === true;
+    const candidateRank = new Map<string, number>(
+      cross
+        ? crossRows.map((row) => [row.artifact.id, Number(row.classKey) * 1000 + row.rank] as [string, number])
+        : ownSelected.map((row) => [row.artifactId, row.rank] as [string, number]),
+    );
     const reviewCount = new Map<string, number>();
     for (const row of feedbacks) {
       if (!row.hiddenByTeacher && ((row.foundTech ?? "").trim() || (row.question ?? "").trim() || (row.good ?? "").trim())) {
@@ -352,7 +364,9 @@ export async function GET(request: Request) {
           Number(fixedIds.has(idOf(b))) - Number(fixedIds.has(idOf(a))) ||
           (reviewCount.get(idOf(a)) ?? 0) - (reviewCount.get(idOf(b)) ?? 0),
       );
-    const assigned = candidateIds
+    const assigned = noAssign
+      ? []
+      : candidateIds
       ? fewestFirst(
           visible.filter(
             (row) =>
@@ -479,7 +493,14 @@ export async function GET(request: Request) {
     const listed = showMore
       ? [
           ...ordered.filter((card) => card.assigned),
-          ...(candidateIds
+          ...(noAssign
+            ? [...rest].sort(
+                (a, b) =>
+                  Number(b.fixed) - Number(a.fixed) ||
+                  (candidateRank.get(a.id) ?? 9999) - (candidateRank.get(b.id) ?? 9999) ||
+                  a.id.localeCompare(b.id),
+              )
+            : candidateIds
             ? [...orderFor(rest, me.studentId)].sort(
                 (a, b) => Number(b.fixed) - Number(a.fixed) || (a.reviews ?? 0) - (b.reviews ?? 0),
               )
@@ -572,6 +593,8 @@ export async function GET(request: Request) {
        */
       assignedOnly,
       showMore,
+      // 38차: 꼭 보기 없이 대표 게임 전체 한 목록 (화면은 「더 보기」 제목을 안 띄운다)
+      noAssign,
       /** 왼쪽 필터를 무엇으로 세울지. 차시마다 다르다 (facetsFor 참조) */
       facets: assignedOnly ? [] : facetsFor(session, visible),
     });
