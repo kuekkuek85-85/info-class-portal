@@ -26,10 +26,13 @@ export function HtmlPlayer({
   html,
   title = "게임",
   onScore,
+  afterNote,
 }: {
   html: string;
   title?: string;
   onScore?: (score: number) => void;
+  /** 단추 아래 한 줄 (38차 "게임 후 이 탭으로 돌아와 피드백 쓰기") */
+  afterNote?: string;
 }) {
   const [run, setRun] = useState(0);
   const [notice, setNotice] = useState("");
@@ -50,7 +53,8 @@ export function HtmlPlayer({
 
   const openWindow = () => {
     stopListening.current?.();
-    const stop = launchPlayWindow({ html, title }, { onScore: gotScore });
+    // 38차 교사 요청: 학생 게임은 새 탭으로 연다 (점수는 /play 탭이 이 탭으로 넘겨준다)
+    const stop = launchPlayWindow({ html, title }, { onScore: gotScore, tab: true });
     if (!stop) {
       setNotice(POPUP_BLOCKED_NOTICE);
       setRun((n) => n + 1);
@@ -73,7 +77,7 @@ export function HtmlPlayer({
           disabled={empty}
           className="pill pill-primary t-body-sm disabled:opacity-50"
         >
-          ▶ 새 창에서 실행하기
+          ▶ 새 탭에서 게임하기
         </button>
         {/* 「이 화면에서 실행」은 숨긴다(12/4 교사 요청). 팝업이 막혀 이 화면에서 돌 때만 다시 실행·멈추기를 띄운다 */}
         {playing && (
@@ -88,7 +92,8 @@ export function HtmlPlayer({
         )}
         {empty && <span className="t-caption text-muted">코드가 아직 없어요.</span>}
       </div>
-      {notice && <p className="t-caption text-coral">{notice}</p>}
+      {afterNote && !empty && <p className="t-caption font-semibold">{afterNote}</p>}
+      {notice && <p className="rounded bg-coral px-2 py-1 t-caption">{notice}</p>}
       {score !== null && (
         <p className="t-body-sm font-semibold" role="status">
           점수 전송 확인: {score.toLocaleString()}점
@@ -104,7 +109,7 @@ export function HtmlPlayer({
   );
 }
 
-export const POPUP_BLOCKED_NOTICE = "새 창이 막혀서 이 화면에서 실행해요. 주소창의 팝업 차단을 풀면 새 창으로 열려요.";
+export const POPUP_BLOCKED_NOTICE = "새 탭(창)이 막혀서 이 화면에서 실행해요. 주소창의 팝업 차단을 풀면 새로 열려요.";
 
 /**
  * 팝업이 막혔을 때 쓰는 같은 잠긴 칸 (sandbox allow-scripts 만, srcdoc). 교사 대시보드도 쓴다.

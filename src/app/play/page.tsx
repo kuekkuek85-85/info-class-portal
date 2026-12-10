@@ -89,7 +89,7 @@ export default function PlayPage() {
           </button>
         )}
         <button type="button" onClick={() => window.close()} className="pill pill-secondary t-caption">
-          닫기
+          닫고 수업으로
         </button>
       </div>
       {game ? (
@@ -108,7 +108,7 @@ export default function PlayPage() {
         <div className="flex flex-1 items-center justify-center p-6 text-center">
           <p className="t-body text-inverse-ink">
             {waitedLong
-              ? "게임을 받지 못했어요. 이 창을 닫고 수업 화면에서 「새 창에서 실행」을 다시 눌러요."
+              ? "게임을 받지 못했어요. 이 탭을 닫고 수업 화면에서 게임하기 단추를 다시 눌러요."
               : "게임을 불러오는 중이에요…"}
           </p>
         </div>

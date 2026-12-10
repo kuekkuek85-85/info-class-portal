@@ -14,12 +14,25 @@ import { asGameScore, isPlayReady, PLAY_HTML, PLAY_PATH, PLAY_SCORE, PLAY_WINDOW
  *
  * 돌려주는 값: 창이 막혔으면 null, 열렸으면 귀를 닫는 함수.
  */
+/** 새 탭(같은 이름 하나)에 지금 연결된 게임의 귀 닫기 */
+let activeTabStop: (() => void) | null = null;
+
 export function launchPlayWindow(
   payload: { html: string; title: string } | Promise<{ html: string; title: string }>,
-  options?: { onScore?: (score: number) => void },
+  options?: { onScore?: (score: number) => void; tab?: boolean },
 ): (() => void) | null {
-  const popup = window.open(PLAY_PATH, PLAY_WINDOW_NAME, popupFeatures(window.screen.availWidth, window.screen.availHeight));
+  /*
+   * tab (38차 교사 요청 "친구 게임 할 때는 새 탭으로"): 창 크기 지정 없이 열면 새 탭이 된다.
+   * 이름을 하나로 고정해 누를 때마다 탭이 쌓이지 않고 같은 탭에서 새 게임이 열린다.
+   * noopener 를 주지 않아 /play 탭이 점수를 이 수업 탭(opener)으로 보낼 수 있다.
+   */
+  // 같은 탭을 다시 쓰므로, 앞서 연 게임의 귀는 먼저 닫는다 (안 그러면 READY 에 옛 게임도 답한다)
+  if (options?.tab) activeTabStop?.();
+  const popup = options?.tab
+    ? window.open(PLAY_PATH, `${PLAY_WINDOW_NAME}-tab`)
+    : window.open(PLAY_PATH, PLAY_WINDOW_NAME, popupFeatures(window.screen.availWidth, window.screen.availHeight));
   if (!popup) return null;
+  if (options?.tab) activeTabStop = stop;
   const origin = window.location.origin;
   const onMessage = (event: MessageEvent) => {
     if (event.origin !== origin || event.source !== popup) return;
@@ -41,6 +54,7 @@ export function launchPlayWindow(
   function stop() {
     window.removeEventListener("message", onMessage);
     window.clearInterval(watch);
+    if (activeTabStop === stop) activeTabStop = null;
   }
   popup.focus();
   return stop;

@@ -132,7 +132,7 @@ const WORKSHEET: WorksheetQuestion[] = [
     phase: "build",
     audience: CANDIDATE,
     label: "내 게임 (고친 뒤 다시 가져와 저장해요)",
-    hint: "「AI가 만든 마지막 코드 가져오기」 → 「새 창에서 실행하기」로 끝까지 해 봐요.",
+    hint: "「AI가 만든 마지막 코드 가져오기」 → 「새 탭에서 게임하기」로 끝까지 해 봐요. 끝나면 이 탭으로 돌아와요.",
     kind: "html_play",
     htmlFromVibeKey: "gu36_vibe",
     maxLength: 50000,

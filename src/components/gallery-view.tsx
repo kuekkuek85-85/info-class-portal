@@ -778,6 +778,9 @@ function DetailModal({
             worksheet={worksheet}
             hideQuestionLabels={hideLabels}
             onScore={practice ? gotScore : undefined}
+            playNote={
+              practice ? (work.isMine ? "게임 후 이 탭으로 돌아와요" : "게임 후 이 탭으로 돌아와 피드백 쓰기") : undefined
+            }
           />
 
           {practice && (

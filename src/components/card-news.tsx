@@ -44,6 +44,8 @@ interface CardNewsProps {
   title?: string;
   /** 38차 연습 기록: 게임이 점수 신호를 보내면 알려 준다 (감상 화면이 최고 기록을 센다) */
   onScore?: (score: number) => void;
+  /** 게임 실행 단추 아래 한 줄 (38차 "게임 후 이 탭으로 돌아와 피드백 쓰기") */
+  playNote?: string;
 }
 
 /** 줄 칸의 답을 읽는다. 못 읽으면 빈 목록 — 옛 형식이 남아 있어도 화면이 죽지 않는다 */
@@ -65,6 +67,7 @@ export function CardNews({
   hideQuestionLabels,
   title,
   onScore,
+  playNote,
 }: CardNewsProps) {
   const filled = worksheet.filter((question) =>
     question.kind === "traits" ? data.traits.length > 0 : (data.answers[question.key] ?? "").trim(),
@@ -135,7 +138,7 @@ export function CardNews({
                   </span>
                 ) : question.kind === "html_play" ? (
                   /* HTML 게임(36차)은 코드 대신 실행 칸으로. 누르기 전에는 돌지 않는다 */
-                  <HtmlPlayer html={data.answers[question.key] ?? ""} title={question.label || "게임"} onScore={onScore} />
+                  <HtmlPlayer html={data.answers[question.key] ?? ""} title={question.label || "게임"} onScore={onScore} afterNote={playNote} />
                 ) : question.kind === "image" ? (
                   /*
                     사진은 사진으로 그린다.
