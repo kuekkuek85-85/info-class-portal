@@ -221,10 +221,8 @@ const PLAN: Omit<LessonPlan, "id" | "createdAt" | "updatedAt"> = {
   assessment: empty(),
   video: empty(),
 
-  reflectionQuestions: [
-    "오늘 대표 게임에서 찾은 오류나 개선점 중 가장 도움이 될 것 같은 것은 무엇인가요?",
-    "내 게임이 대표 게임이라면 내 게임에서 고친 점과 남은 점을, 아니라면 오늘 최고 기록과 가장 기억에 남는 게임을 적어요.",
-  ],
+  // 피드백 11(12/11 교사): 마무리 성찰은 한 문항만
+  reflectionQuestions: ["오늘 해본 대표 게임들 중에서 기억에 남는 게임과 그 이유를 적어요"],
   reflectionPublic: false,
   reflectionAnswerKey: "gu38_reflect",
 
@@ -326,7 +324,14 @@ async function main(): Promise<void> {
         },
         { merge: true },
       );
-      await session.ref.update({ phaseLabels: variant.phaseLabels, activity: PLAN.activity });
+      /*
+       * 피드백 11(12/11 교사 "AI 검토 단계 삭제"): grill 문항이 있으면 교사 단추에 기본 이름 「AI 검토」로 뜬다.
+       * grill 을 쓰는 세션(1-1 5교시 ③ 고친 게임 다시 해 보기)이 아니면 그 문항을 빼서 단추가 안 생기게 한다.
+       */
+      const activity = variant.phaseOrder.includes("grill")
+        ? PLAN.activity
+        : { ...PLAN.activity, worksheet: WORKSHEET.filter((q) => q.phase !== "grill") };
+      await session.ref.update({ phaseLabels: variant.phaseLabels, activity });
       applied += 1;
     }
     console.log(`   열린 수업 ${applied}개에 반영`);
