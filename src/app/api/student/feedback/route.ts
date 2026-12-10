@@ -7,6 +7,7 @@ import {
   listFeedbacksFor,
   replyToFeedback,
   upsertFeedback,
+  markPlayed,
   voteClassKey,
 } from "@/lib/db";
 import { candidatesOfClasses, otherClassKeys } from "@/lib/cross-class-candidates";
@@ -55,6 +56,8 @@ export async function POST(request: Request) {
       good?: string;
       /** 38차 연습 최고 기록 (게임이 보낸 점수) */
       practiceBest?: number;
+      /** 38차 「해봄」: 게임을 열었다 */
+      played?: boolean;
       /** 지금 눌러 둔 이모지 전부. 화면이 통째로 보내고 서버는 그대로 덮어쓴다 */
       reactions?: string[];
       /** 내가 받은 피드백에 다는 한 줄 답 */
@@ -106,6 +109,13 @@ export async function POST(request: Request) {
 
     if (target.studentId === me.studentId) {
       return fail("invalid_input", "내 작품에는 남길 수 없어요.");
+    }
+
+    // 38차 피드백 13: 게임을 연 순간 「해봄」만 적는다 (글·승인은 그대로). 대표 게임 차시에서만
+    if (body.played === true) {
+      if (!session.activity?.galleryVoteCandidates) return fail("invalid_input");
+      await markPlayed({ artifactId: target.id, authorId: me.studentId, ownerId: target.studentId, classNo: session.classNo });
+      return ok();
     }
 
     /*

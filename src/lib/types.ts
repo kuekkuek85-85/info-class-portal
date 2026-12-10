@@ -2676,6 +2676,8 @@ export interface ArtifactFeedback {
    * 39차 대회 기록과 섞이지 않게 이름부터 「연습」이다. 순위판에 쓰지 않는다.
    */
   practiceBest?: number;
+  /** 38차 「해봄」: 이 친구 게임을 처음 연 시각 (markPlayed). 글이 없어도 문서가 생긴다 */
+  playedAt?: number;
   /** 교사가 숨김 - 작품 주인에게 안 보인다 (38차, 교사 대시보드에서 하나씩) */
   hiddenByTeacher?: boolean;
   /** 교사 승인 - 세션 feedbackApproval 이 켜져 있으면 승인된 것만 작품 주인에게 보인다. 글을 고치면 풀린다 */

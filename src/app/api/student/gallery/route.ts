@@ -285,6 +285,7 @@ export async function GET(request: Request) {
         myQuestion: string;
         myGood: string;
         myPracticeBest?: number;
+        myPlayed?: boolean;
       }
     >();
     for (const row of feedbacks) {
@@ -304,6 +305,10 @@ export async function GET(request: Request) {
         entry.myQuestion = row.question ?? "";
         entry.myGood = row.good ?? "";
         entry.myPracticeBest = row.practiceBest;
+        // 38차 「해봄」: 연 기록, 연습 기록, 글 중 하나라도 있으면 해 본 게임
+        entry.myPlayed = Boolean(
+          row.playedAt || typeof row.practiceBest === "number" || row.foundTech?.trim() || row.question?.trim() || row.good?.trim(),
+        );
       }
       byArtifact.set(row.artifactId, entry);
     }
@@ -478,6 +483,7 @@ export async function GET(request: Request) {
           myQuestion: byArtifact.get(row.id)?.myQuestion ?? "",
           myGood: byArtifact.get(row.id)?.myGood ?? "",
           myPracticeBest: byArtifact.get(row.id)?.myPracticeBest,
+          myPlayed: byArtifact.get(row.id)?.myPlayed ?? false,
           fixed: fixedIds.has(row.id),
           isMine: row.studentId === me.studentId,
           // 38차 다른 반 게임: 어느 반 후보인지 (만든 사람은 익명)

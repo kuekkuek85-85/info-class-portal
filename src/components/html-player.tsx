@@ -27,10 +27,13 @@ export function HtmlPlayer({
   title = "게임",
   onScore,
   afterNote,
+  onLaunch,
 }: {
   html: string;
   title?: string;
   onScore?: (score: number) => void;
+  /** 38차 「해봄」: ▶ 를 누른 순간 알려 준다 (새 탭이든 막혀서 이 칸이든) */
+  onLaunch?: () => void;
   /** 단추 아래 한 줄 (38차 "게임 후 이 탭으로 돌아와 피드백 쓰기") */
   afterNote?: string;
 }) {
@@ -52,6 +55,7 @@ export function HtmlPlayer({
   useEffect(() => () => stopListening.current?.(), []);
 
   const openWindow = () => {
+    onLaunch?.();
     stopListening.current?.();
     // 38차 교사 요청: 학생 게임은 새 탭으로 연다 (점수는 /play 탭이 이 탭으로 넘겨준다)
     const stop = launchPlayWindow({ html, title }, { onScore: gotScore, tab: true });

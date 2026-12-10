@@ -43,6 +43,8 @@ interface Work extends CardNewsData {
   myGood?: string;
   /** 38차 내 피드백에 붙은 연습 최고 기록 */
   myPracticeBest?: number;
+  /** 38차 「해봄」: 내가 이 게임을 열었거나 기록·피드백을 남겼다 */
+  myPlayed?: boolean;
   /** 38차 후보가 오늘 고쳐서 다시 낸 게임 (목록 위로, 「고쳐짐」 표시) */
   fixed?: boolean;
   /** 38차 내 게임(대표 후보). 맨 앞에 「내 게임」으로, 피드백 칸 없이 */
@@ -403,6 +405,14 @@ export function GalleryView({
                     고른 조건에 맞는 {noun}이 없어요. 필터를 조금 풀어 보세요.
                   </p>
                 ) : (
+                  <>
+                  {/* 38차 피드백 13: 어디까지 해 봤는지 한 줄로 (순서는 그대로, 표시만) */}
+                  {data.noAssign && (
+                    <p className="mb-3 t-body font-bold">
+                      해본 게임 {filtered.filter((w) => w.myPlayed && !w.isMine).length} / 전체{" "}
+                      {filtered.filter((w) => !w.isMine).length}
+                    </p>
+                  )}
                   <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-3">
                     {filtered.map((work, index) => (
                       <Fragment key={work.id}>
@@ -417,7 +427,9 @@ export function GalleryView({
                         <button
                           type="button"
                           onClick={() => setOpenId(work.id)}
-                          className="flex w-full flex-col gap-2 rounded-lg border-2 border-line bg-canvas p-2 text-left transition active:scale-[0.99]"
+                          className={`flex w-full flex-col gap-2 rounded-lg border-2 p-2 text-left transition active:scale-[0.99] ${
+                            data.noAssign && work.myPlayed && !work.isMine ? "border-mint bg-surface opacity-75" : "border-line bg-canvas"
+                          }`}
                         >
                           {/*
                             축소해 그린다 — 원본(1600×1200) 크기로 스물다섯 장을 띄우면
@@ -510,8 +522,11 @@ export function GalleryView({
                                   {emoji} {n}
                                 </span>
                               ))}
+                              {data.noAssign && work.myPlayed && !work.isMine && (
+                                <span className="rounded-full bg-mint px-2 py-0.5 text-xs font-bold">✓ 해봄</span>
+                              )}
                               {(work.myFoundTech || work.myQuestion || work.myGood) && (
-                                <span className="text-xs text-muted">✎ 남김</span>
+                                <span className="text-xs text-muted">{data.noAssign ? "✎ 피드백 남김" : "✎ 남김"}</span>
                               )}
                               {work.classLabel && (
                                 <span className="rounded-full bg-navy px-2 py-0.5 text-xs font-bold text-canvas">
@@ -536,6 +551,7 @@ export function GalleryView({
                       </Fragment>
                     ))}
                   </ul>
+                  </>
                 )}
               </div>
             </div>
@@ -782,6 +798,15 @@ function DetailModal({
     const values = [saved, work.myPracticeBest].filter((v): v is number => typeof v === "number" && Number.isFinite(v));
     return values.length ? Math.max(...values) : null;
   });
+  /** 38차 피드백 13 「해봄」: ▶ 를 누른 순간 서버에 적고 목록을 다시 읽는다 (새로고침·다른 기기에서도 남는다) */
+  async function markPlayed() {
+    const response = await fetch("/api/student/feedback", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ artifactId: work.id, played: true }),
+    }).catch(() => null);
+    if (response?.ok) onSaved();
+  }
   function gotScore(score: number) {
     setBest((prev) => {
       const next = prev === null ? score : Math.max(prev, score);
@@ -810,6 +835,7 @@ function DetailModal({
             worksheet={worksheet}
             hideQuestionLabels={hideLabels}
             onScore={practice ? gotScore : undefined}
+            onLaunch={practice && !work.isMine && !work.myPlayed ? markPlayed : undefined}
             playNote={
               practice ? (work.isMine ? "게임 후 이 탭으로 돌아와요" : "게임 후 이 탭으로 돌아와 피드백 쓰기") : undefined
             }

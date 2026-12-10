@@ -1289,6 +1289,26 @@ export async function upsertFeedback(
   await ref.set(patch, { merge: true });
 }
 
+/**
+ * 「해봄」 표시 (38차 피드백 13): 친구 게임을 연 순간 그 작품의 내 피드백 문서에 playedAt 을 적는다.
+ * 글·승인·updatedAt 은 건드리지 않는다(교사 피드 차례가 안 흔들리게). 처음 연 시각만 남긴다.
+ */
+export async function markPlayed(
+  input: Pick<ArtifactFeedback, "artifactId" | "authorId" | "ownerId" | "classNo">,
+): Promise<void> {
+  const id = feedbackId(input.artifactId, input.authorId);
+  const ref = db().collection(COLLECTIONS.artifactFeedbacks).doc(id);
+  const existing = await ref.get();
+  if (existing.exists && existing.data()?.playedAt) return;
+  const now = Date.now();
+  await ref.set(
+    existing.exists
+      ? { playedAt: now }
+      : { ...input, createdAt: now, updatedAt: now, playedAt: now },
+    { merge: true },
+  );
+}
+
 /** 교사 숨기기·승인 (38차). 문서가 없으면 아무것도 안 한다 */
 export async function moderateFeedback(
   id: string,
