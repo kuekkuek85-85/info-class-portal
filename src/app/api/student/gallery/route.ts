@@ -554,7 +554,8 @@ export async function GET(request: Request) {
       // 38차 연습 기록 (후보 게임 시험 차시만)
       practiceRecord: Boolean(candidateIds),
       // 38차 역할 배지: 내 게임이 대표 후보인가 (후보 차시가 아니면 null)
-      amCandidate: candidateIds ? amCandidate : null,
+      // 다른 반 목록(scope=others)에서는 내 게임이 없으니 역할을 알 수 없다 - 배지 없이 (역할은 활동지 칸 제목이 알려 준다)
+      amCandidate: candidateIds && !cross ? amCandidate : null,
       worksheet: session.activity?.worksheet ?? [],
       /**
        * 친구에게 열어 둔 답 칸의 차례. 화면은 카드 요약을 이 차례로 그린다.

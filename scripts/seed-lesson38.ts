@@ -153,6 +153,25 @@ const WORKSHEET: WorksheetQuestion[] = [
     kind: "text",
     maxLength: 150,
   }),
+  // 후보 학생도 다 고치면 바로 다른 반 게임 도전 (12/11 교사: 잠금 없이 늘 열어 두고 고치기를 먼저)
+  Q({
+    key: "_gu38_cand_more_note",
+    phase: "build",
+    audience: CANDIDATE,
+    label: "다 고쳤으면 다른 반 게임 도전!",
+    hint:
+      "내 게임을 고치고 점수 전송까지 확인했다면 다른 반 후보 게임을 해 봐요.\n" +
+      "완성도를 높일 피드백과 최고 기록을 남겨요. 새 피드백이 오면 다시 위로 올라가 고쳐요.",
+    kind: "note",
+  }),
+  Q({
+    key: "_gu38_cand_more_play",
+    phase: "build",
+    audience: CANDIDATE,
+    label: "",
+    kind: "candidate_gallery",
+    galleryScope: "others",
+  }),
 
   /* 고친 게임 다시 해 보기 (grill) - 1-1 5교시만 쓰는 단계(lesson38-variants.ts). 모두 */
   Q({
