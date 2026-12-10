@@ -6,6 +6,7 @@ import { ArtifactCanvas } from "@/components/artifact-canvas";
 import { CardNews, type CardNewsData } from "@/components/card-news";
 import { usePolled } from "@/lib/use-polled";
 import { BAD_WORD_MESSAGE, findBadWord } from "@/lib/bad-words";
+import { MyFeedbackList } from "@/components/my-feedback-list";
 import { REACTIONS, type WorksheetQuestion } from "@/lib/types";
 import { normalizeUrl, URL_ANSWER_KEYS } from "@/lib/url";
 import { looksLikeHtml } from "@/lib/html-sandbox";
@@ -44,6 +45,8 @@ interface Work extends CardNewsData {
   myPracticeBest?: number;
   /** 38차 후보가 오늘 고쳐서 다시 낸 게임 (목록 위로, 「고쳐짐」 표시) */
   fixed?: boolean;
+  /** 38차 내 게임(대표 후보). 맨 앞에 「내 게임」으로, 피드백 칸 없이 */
+  isMine?: boolean;
   /** 38차 후보 게임 시험: 지금까지 받은 피드백 수 (적은 게임부터 시험하도록 보여 준다) */
   reviews?: number;
   /**
@@ -88,6 +91,8 @@ interface GalleryData {
   feedbackApproval?: boolean;
   /** 38차: 게임 점수로 연습 기록을 센다 */
   practiceRecord?: boolean;
+  /** 38차 역할: true=내 게임이 대표 후보, false=시험 플레이어, null/없음=후보 차시 아님 */
+  amCandidate?: boolean | null;
 }
 
 /** 필터 한 묶음. 무엇으로 거를지는 차시가 정한다 (gallery 라우트의 facetsFor) */
@@ -319,6 +324,20 @@ export function GalleryView({ disabled, noun = "작품" }: { disabled?: boolean;
 
       {tab === "peers" && (
         <>
+          {/* 38차 역할 배지: 한눈에 내 역할을 알게 맨 위에 */}
+          {data.amCandidate === true && (
+            <div className="flex flex-col gap-2 rounded-lg border-2 border-ink bg-lime p-3">
+              <p className="t-body-lg font-bold">🏅 내 게임이 우리 반 대표 후보예요</p>
+              <p className="t-body-sm">다른 후보 게임을 시험하고, 내 게임에 온 피드백을 확인해요.</p>
+              <MyFeedbackList />
+            </div>
+          )}
+          {data.amCandidate === false && (
+            <div className="rounded-lg border-2 border-ink bg-lilac p-3">
+              <p className="t-body-lg font-bold">🎮 나는 시험 플레이어!</p>
+              <p className="t-body-sm">후보 게임을 해 보고 피드백과 기록을 남겨요.</p>
+            </div>
+          )}
           {data.galleryIntro && (
             <p className="card border-2 border-ink t-body-sm whitespace-pre-line">{data.galleryIntro}</p>
           )}
@@ -466,6 +485,9 @@ export function GalleryView({ disabled, noun = "작품" }: { disabled?: boolean;
                               ))}
                               {(work.myFoundTech || work.myQuestion || work.myGood) && (
                                 <span className="text-xs text-muted">✎ 남김</span>
+                              )}
+                              {work.isMine && (
+                                <span className="rounded-full bg-lime px-2 py-0.5 text-xs font-bold">🏅 내 게임</span>
                               )}
                               {work.fixed && (
                                 <span className="rounded-full bg-ink px-2 py-0.5 text-xs font-semibold text-canvas">
@@ -766,6 +788,13 @@ function DetailModal({
             </p>
           )}
 
+          {/* 38차 내 게임: 피드백 칸 없이 (내 게임에 쓰는 일을 막는다) */}
+          {work.isMine ? (
+            <p className="rounded-lg bg-lime px-3 py-2 t-body-sm font-semibold">
+              🏅 내 게임이에요. 친구들이 남긴 피드백은 목록 위 「내 게임에 온 피드백」에서 봐요.
+            </p>
+          ) : (
+          <>
           <ReactionBar
             artifactId={work.id}
             counts={work.counts}
@@ -787,6 +816,8 @@ function DetailModal({
             onSaved={onSaved}
             disabled={disabled}
           />
+          </>
+          )}
         </div>
       </div>
     </div>

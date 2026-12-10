@@ -417,11 +417,12 @@ export async function GET() {
 
     const ordered = inViewingOrder(
       visible
-        .filter((row) => row.studentId !== me.studentId)
+        // 38차: 내 게임이 대표 후보면 목록에 「내 게임」으로 같이 보인다 (피드백 칸 없이)
+        .filter((row) => row.studentId !== me.studentId || Boolean(candidateIds?.has(row.id)))
         // 38차: 대표 후보 게임만
         .filter((row) => !candidateIds || candidateIds.has(row.id))
         // 배정만 노출하는 차시면 여기서 배정 외를 통째로 뺀다 (응답에 아예 안 실린다). 37차 showMore 는 게임 낸 작품을 더한다
-        .filter((row) => !assignedOnly || assignedIds.has(row.id) || isMore(row))
+        .filter((row) => !assignedOnly || assignedIds.has(row.id) || isMore(row) || row.studentId === me.studentId)
         // 좁힌 감상(allowKeys)에서 공유 칸을 안 낸 학생은 카드로 안 보인다(배정노출 차시는 예외)
         .filter((row) => assignedOnly || hasShared(row))
         .map((row) => ({
@@ -447,12 +448,13 @@ export async function GET() {
           myGood: byArtifact.get(row.id)?.myGood ?? "",
           myPracticeBest: byArtifact.get(row.id)?.myPracticeBest,
           fixed: fixedIds.has(row.id),
+          isMine: row.studentId === me.studentId,
           // 38차: 이 게임이 지금까지 받은 피드백 수 (적은 게임부터 시험하도록 화면에 보인다)
           ...(candidateIds ? { reviews: reviewCount.get(row.id) ?? 0 } : {}),
         })),
     );
-    const rest = ordered.filter((card) => !card.assigned);
-    const works = showMore
+    const rest = ordered.filter((card) => !card.assigned && !card.isMine);
+    const listed = showMore
       ? [
           ...ordered.filter((card) => card.assigned),
           ...(candidateIds
@@ -462,6 +464,9 @@ export async function GET() {
             : orderFor(rest, me.studentId)),
         ]
       : ordered;
+    // 38차: 내 게임(대표 후보)은 맨 앞에 「내 게임」으로
+    const works = [...ordered.filter((card) => card.isMine), ...listed.filter((card) => !card.isMine)];
+    const amCandidate = works.some((card) => card.isMine);
 
     /*
      * 38차 악플 막기: 교사가 숨긴 피드백은 작품 주인에게 안 간다. 승인 모드(session.feedbackApproval)면
@@ -526,6 +531,8 @@ export async function GET() {
       feedbackApproval: approval,
       // 38차 연습 기록 (후보 게임 시험 차시만)
       practiceRecord: Boolean(candidateIds),
+      // 38차 역할 배지: 내 게임이 대표 후보인가 (후보 차시가 아니면 null)
+      amCandidate: candidateIds ? amCandidate : null,
       worksheet: session.activity?.worksheet ?? [],
       /**
        * 친구에게 열어 둔 답 칸의 차례. 화면은 카드 요약을 이 차례로 그린다.

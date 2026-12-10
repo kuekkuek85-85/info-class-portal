@@ -71,9 +71,9 @@ const WORKSHEET: WorksheetQuestion[] = [
     key: "_gu38_others_note",
     phase: "build",
     audience: OTHERS,
-    label: "② 후보 게임 계속 하기 · 기록 도전",
+    label: "🎮 나는 시험 플레이어! - ② 후보 게임 계속 하기 · 기록 도전",
     hint:
-      "내 게임은 고치지 않아도 돼요. 후보 게임을 계속 하며 최고 기록에 도전해요.\n" +
+      "내 게임은 고치지 않아도 돼요. 후보 게임을 계속 하며 피드백과 최고 기록을 남겨요.\n" +
       "「고쳐짐」이 붙은 게임은 친구가 방금 고친 게임이에요. 다시 해 보고 알려 줘요.\n" +
       "피드백을 남기면 내 최고 기록이 함께 남아요 (연습 기록).",
     kind: "note",
@@ -85,7 +85,7 @@ const WORKSHEET: WorksheetQuestion[] = [
     key: "_gu38_fix_note",
     phase: "build",
     audience: CANDIDATE,
-    label: "② 내 게임 고치기 (대표 후보)",
+    label: "🏅 내 게임이 우리 반 대표 후보예요 - ② 내 게임 고치기",
     hint:
       "먼저 내 게임을 끝까지 해 보고 「점수 전송 확인: ○○점」이 뜨는지 확인해요. 39차 대회 참가 조건이에요.\n" +
       "안 뜨면 AI에게 '게임이 끝나면 점수를 보내 줘'라고 부탁해요. 피드백은 선생님 확인 뒤에 와요.\n" +
