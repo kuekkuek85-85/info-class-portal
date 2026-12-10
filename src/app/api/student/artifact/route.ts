@@ -184,7 +184,10 @@ export async function POST(request: Request) {
     // 금칙어로 저장을 막은 칸 (게임 이름 칸만 검사한다 - 아래 answers 처리)
     let blocked: { key: string; message: string } | null = null;
     const sharedTitleKeys = new Set(
-      [activity.galleryNumberKey, activity.gameVote?.titleKey, "gu36_title"].filter((key): key is string => !!key),
+      // 이름 칸 + 친구 카드에 뜨는 글 칸(소개 등, galleryAnswerKeys). 코드 칸(html_play)은 아래에서 뺀다
+      [activity.galleryNumberKey, activity.gameVote?.titleKey, "gu36_title", "gu36_howto", ...(activity.galleryVoteCandidates ? activity.galleryAnswerKeys ?? [] : [])].filter(
+        (key): key is string => !!key,
+      ),
     );
 
     if (typeof body.place === "string") {
@@ -257,7 +260,7 @@ export async function POST(request: Request) {
          * 걸리면 그 칸만 새 값을 안 쓰고(옛 값 유지) 나머지 칸은 저장한다 - 코드 고친 것까지
          * 날아가면 안 되므로. 화면은 blocked 를 받아 그 칸 아래에 안내를 띄운다.
          */
-        if (sharedTitleKeys.has(key) && findBadWord(cleaned)) {
+        if (sharedTitleKeys.has(key) && (question.kind === "text" || question.kind === "long") && findBadWord(cleaned)) {
           blocked = { key, message: BAD_WORD_MESSAGE };
           continue;
         }

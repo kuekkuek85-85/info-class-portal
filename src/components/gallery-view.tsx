@@ -312,6 +312,8 @@ export function GalleryView({
 
   return (
     <section className="flex flex-col gap-5">
+      {/* 38차(noAssign) 피드백 9: 「내 게임」 탭 없이 친구 게임만. 내 게임은 ② 활동지(후보만)에서 고친다 */}
+      {!data.noAssign && (
       <div className="flex gap-2">
         <button
           type="button"
@@ -337,17 +339,24 @@ export function GalleryView({
           {data.received.length > 0 && <span>💬 {data.received.length}</span>}
         </button>
       </div>
+      )}
 
-      {tab === "peers" && (
+      {(tab === "peers" || data.noAssign) && (
         <>
           {/* 38차 역할 배지: 한눈에 내 역할을 알게 맨 위에 */}
-          {data.amCandidate === true && (
-            <div className="flex flex-col gap-2 rounded-lg border-2 border-ink bg-lime p-3">
-              <p className="t-body-lg font-bold">🏅 내 게임이 우리 반 대표 게임이에요</p>
-              <p className="t-body-sm">다른 대표 게임을 해 보고, 내 게임에 온 피드백을 확인해요.</p>
-              <MyFeedbackList />
-            </div>
-          )}
+          {data.amCandidate === true &&
+            (data.noAssign ? (
+              /* 피드백 9: ①·③에서는 한 줄만. 받은 피드백은 ② 내 게임 고치기에서 본다 */
+              <p className="rounded-lg border-2 border-ink bg-lime px-3 py-2 t-body font-bold">
+                🏅 내 게임이 우리 반 대표 게임이에요. 지금은 친구 게임을 해 봐요.
+              </p>
+            ) : (
+              <div className="flex flex-col gap-2 rounded-lg border-2 border-ink bg-lime p-3">
+                <p className="t-body-lg font-bold">🏅 내 게임이 우리 반 대표 게임이에요</p>
+                <p className="t-body-sm">다른 대표 게임을 해 보고, 내 게임에 온 피드백을 확인해요.</p>
+                <MyFeedbackList />
+              </div>
+            ))}
           {data.amCandidate === false && (
             <div className="rounded-lg border-2 border-ink bg-lilac p-3">
               <p className="t-body-lg font-bold">🎮 나는 게임 테스터!</p>
@@ -491,7 +500,7 @@ export function GalleryView({
                               </p>
                             )}
                             <p className="flex flex-wrap items-center gap-2">
-                              {work.assigned && (
+                              {work.assigned && !data.noAssign && (
                                 <span className="rounded-full bg-ink px-2 py-0.5 text-xs font-semibold text-canvas">
                                   꼭 보기
                                 </span>

@@ -71,7 +71,7 @@ const WORKSHEET: WorksheetQuestion[] = [
     key: "_gu38_others_note",
     phase: "build",
     audience: OTHERS,
-    label: "🎮 나는 게임 테스터! - ② 다른반 대표 게임",
+    label: "🎮 나는 게임 테스터! - ② 다른반 대표 게임하기",
     hint:
       "다른 반 대표 게임을 해 보고, 완성도를 높일 피드백과 최고 기록을 남겨요.\n" +
       "「고쳐짐」이 붙은 게임은 만든 친구가 방금 고친 게임이에요. 먼저 해 봐요.\n" +
@@ -110,6 +110,27 @@ const WORKSHEET: WorksheetQuestion[] = [
     maxLength: 40,
   }),
   Q({
+    key: "gu36_howto",
+    phase: "build",
+    audience: CANDIDATE,
+    label: "게임 소개 한 줄 - 어떻게 하나요? (친구에게 보여요)",
+    hint: "예) 방향키로 피하고 스페이스로 점프! 오래 버틸수록 점수가 올라요",
+    kind: "text",
+    maxLength: 150,
+  }),
+  // 피드백 9 보충(12/11 교사 "이름, 소개, 코드 등 다 수정"): 36차 기획 칸도 같은 저장 칸으로 고칠 수 있게
+  Q({
+    key: "gu36_idea",
+    phase: "build",
+    audience: CANDIDATE,
+    label: "업그레이드 아이디어 (고칠 때만)",
+    hint: "36차에 쓴 기획이에요. 바꾸면 바이브 코딩 프롬프트에 같이 들어가요.",
+    kind: "long",
+    maxLength: 500,
+  }),
+  Q({ key: "gu36_screen", phase: "build", audience: CANDIDATE, label: "화면 기획 (고칠 때만)", kind: "long", maxLength: 800 }),
+  Q({ key: "gu36_func", phase: "build", audience: CANDIDATE, label: "기능 기획 - 조작 방법도 (고칠 때만)", kind: "long", maxLength: 800 }),
+  Q({
     key: "gu36_vibe",
     phase: "build",
     audience: CANDIDATE,
@@ -144,21 +165,12 @@ const WORKSHEET: WorksheetQuestion[] = [
     htmlFromVibeKey: "gu36_vibe",
     maxLength: 50000,
   }),
-  Q({
-    key: "gu36_howto",
-    phase: "build",
-    audience: CANDIDATE,
-    label: "게임 소개 한 줄 - 어떻게 하나요? (친구에게 보여요)",
-    hint: "예) 방향키로 피하고 스페이스로 점프! 오래 버틸수록 점수가 올라요",
-    kind: "text",
-    maxLength: 150,
-  }),
   // 후보 학생도 다 고치면 바로 다른 반 게임 도전 (12/11 교사: 잠금 없이 늘 열어 두고 고치기를 먼저)
   Q({
     key: "_gu38_cand_more_note",
     phase: "build",
     audience: CANDIDATE,
-    label: "다 고쳤으면 다른반 대표 게임 도전!",
+    label: "다 고쳤으면 아래에서 다른반 대표 게임하기!",
     hint:
       "내 게임을 고치고 점수 전송까지 확인했다면 다른 반 대표 게임을 해 봐요.\n" +
       "완성도를 높일 피드백과 최고 기록을 남겨요. 새 피드백이 오면 다시 위로 올라가 고쳐요.",
@@ -240,7 +252,7 @@ const PLAN: Omit<LessonPlan, "id" | "createdAt" | "updatedAt"> = {
     galleryNoAssign: true,
     peerCount: 2,
     galleryNoun: "게임",
-    galleryTabLabel: "우리반 대표 게임",
+    galleryTabLabel: "우리반 대표 게임하기",
     galleryShowStudentId: false,
     galleryNumberKey: "gu36_title",
     galleryAnswerKeys: ["gu36_title", "gu36_howto", "gu36_html"],
@@ -319,7 +331,7 @@ async function main(): Promise<void> {
     }
     console.log(`   열린 수업 ${applied}개에 반영`);
   }
-  console.log("단계(기본): 대기 → 기분 → ① 우리반 대표 게임 → ② 다른반 대표 게임(역할별) → ③ 마무리");
+  console.log("단계(기본): 대기 → 기분 → ① 우리반 대표 게임하기 → ② 다른반 대표 게임하기(역할별) → ③ 마무리");
   process.exit(0);
 }
 

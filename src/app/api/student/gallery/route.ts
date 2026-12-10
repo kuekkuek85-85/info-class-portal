@@ -334,7 +334,8 @@ export async function GET(request: Request) {
      * 38차 피드백 7(12/11 교사: "꼭 보기 off, 어차피 다 봐야 하니까"): galleryNoAssign 이면 꼭 보기 배정 없이
      * 대표 게임 전체를 한 목록으로. 차례는 고정 - 반 순서, 그 안에서 37차 득표 순위.
      */
-    const noAssign = Boolean(candidateIds) && session.activity?.galleryNoAssign === true;
+    // 피드백 10: 다른 반 목록(cross, 38차에만 있음)은 설정과 상관없이 늘 꼭 보기 없이
+    const noAssign = Boolean(candidateIds) && (cross || session.activity?.galleryNoAssign === true);
     const candidateRank = new Map<string, number>(
       cross
         ? crossRows.map((row) => [row.artifact.id, Number(row.classKey) * 1000 + row.rank] as [string, number])
@@ -447,7 +448,8 @@ export async function GET(request: Request) {
     const ordered = inViewingOrder(
       visible
         // 38차: 내 게임이 대표 후보면 목록에 「내 게임」으로 같이 보인다 (피드백 칸 없이)
-        .filter((row) => row.studentId !== me.studentId || Boolean(candidateIds?.has(row.id)))
+        // 피드백 9(12/11 교사): 38차 목록은 친구 게임에 집중하도록 내 게임 카드를 뺀다(noAssign 차시)
+        .filter((row) => row.studentId !== me.studentId || (!noAssign && Boolean(candidateIds?.has(row.id))))
         // 38차: 대표 후보 게임만
         .filter((row) => !candidateIds || candidateIds.has(row.id))
         // 배정만 노출하는 차시면 여기서 배정 외를 통째로 뺀다 (응답에 아예 안 실린다). 37차 showMore 는 게임 낸 작품을 더한다
@@ -509,7 +511,8 @@ export async function GET(request: Request) {
       : ordered;
     // 38차: 내 게임(대표 후보)은 맨 앞에 「내 게임」으로
     const works = [...ordered.filter((card) => card.isMine), ...listed.filter((card) => !card.isMine)];
-    const amCandidate = works.some((card) => card.isMine);
+    // 내 카드를 목록에서 빼는 차시(noAssign)도 있어 목록이 아니라 투표 결과로 본다
+    const amCandidate = Boolean(mine && candidateIds?.has(mine.id));
 
     /*
      * 38차 악플 막기: 교사가 숨긴 피드백은 작품 주인에게 안 간다. 승인 모드(session.feedbackApproval)면

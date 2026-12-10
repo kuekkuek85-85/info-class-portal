@@ -1484,6 +1484,9 @@ export function WorksheetView({
                 placeholder="여기에 적어 주세요"
                 {...pasteBlockProps(!!question.noPaste)}
               />
+              {blocked?.key === question.key && (
+                <p className="rounded-md bg-pink px-3 py-2 t-body-sm">{blocked.message} (아직 저장 안 됐어요)</p>
+              )}
               {question.noPaste && (
                 <span className="t-caption self-start text-muted">
                   직접 입력하는 활동이에요 — 붙여넣기는 꺼져 있어요.
