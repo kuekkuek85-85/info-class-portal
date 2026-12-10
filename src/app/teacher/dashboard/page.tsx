@@ -8,6 +8,7 @@ import { RelayTeacherPanel } from "@/components/relay-teacher-panel";
 import { StreamsBroadcastTeacherPanel } from "@/components/streams-broadcast-teacher-panel";
 import { RulesCompilePanel } from "@/components/rules-compile-panel";
 import { TeacherArtifactPanel } from "@/components/teacher-artifact-panel";
+import { TeacherCandidateTestPanel } from "@/components/teacher-candidate-test-panel";
 import { TeacherGameVotePanel } from "@/components/teacher-game-vote-panel";
 import { TeacherQuizPanel } from "@/components/teacher-quiz-panel";
 import { TeacherReviewPanel } from "@/components/teacher-review-panel";
@@ -94,6 +95,8 @@ interface SessionRow {
   activity?: {
     activityId: string;
     places?: string[];
+    /** 38차 대표 후보 게임 시험·고치기 패널을 띄운다 */
+    galleryVoteCandidates?: boolean;
     /*
       검토 패널이 문서 유형(기사/논설문)을 판별하고 논설문 섹션 순서를 그리는 데
       쓰는 필드까지 함께 받는다 (teacher-review-panel 의 ReviewWorksheetItem).
@@ -1427,6 +1430,9 @@ function Dashboard() {
             (session.activity.worksheet ?? []).some((q) => q.kind === "game_vote") && (
               <TeacherGameVotePanel sessionId={session.id} />
             )}
+
+          {/* 대표 후보 게임 시험·고치기(38차) - 피드백 수·점수 전송·오늘 고친 횟수·▶ 실행 */}
+          {session.activity?.galleryVoteCandidates && <TeacherCandidateTestPanel sessionId={session.id} />}
 
           {/*
             직업 집계는 여기 두지 않는다.

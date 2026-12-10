@@ -2,11 +2,13 @@ import { fail, guard, ok } from "@/lib/api";
 import {
   flagCareAlert,
   getArtifact,
+  getGameVoteResult,
   getSession,
   listSessionArtifacts,
   listFeedbacksFor,
   listStudents,
   studentNameMap,
+  voteClassKey,
 } from "@/lib/db";
 import { checkCrisis } from "@/lib/emotion-lens";
 import { orderFor } from "@/lib/game-vote";
@@ -21,6 +23,7 @@ import {
   toCard,
 } from "@/lib/gallery";
 import { readStudentSession } from "@/lib/session";
+import { fixedSince } from "@/lib/vibe-fixed";
 import {
   DEFAULT_FEEDBACK_PROMPTS,
   TEACHER_AUTHOR_ID,
@@ -269,6 +272,8 @@ export async function GET() {
         myReactions: string[];
         myFoundTech: string;
         myQuestion: string;
+        myGood: string;
+        myPracticeBest?: number;
       }
     >();
     for (const row of feedbacks) {
@@ -277,6 +282,7 @@ export async function GET() {
         myReactions: [],
         myFoundTech: "",
         myQuestion: "",
+        myGood: "",
       };
       // 한 사람이 여러 개를 누를 수 있다 — 누른 것마다 하나씩 센다
       const picked = reactionsOf(row);
@@ -285,6 +291,8 @@ export async function GET() {
         entry.myReactions = picked;
         entry.myFoundTech = row.foundTech ?? "";
         entry.myQuestion = row.question ?? "";
+        entry.myGood = row.good ?? "";
+        entry.myPracticeBest = row.practiceBest;
       }
       byArtifact.set(row.artifactId, entry);
     }
@@ -298,11 +306,56 @@ export async function GET() {
     // 37차 게임 감상: 게임 코드를 낸 작품끼리만 배정한다 (빈 카드가 배정되지 않게)
     const playKey = session.activity?.galleryNumberKey ? voteConfigOf(session)?.htmlKey : undefined;
     const assignPool = playKey ? visible.filter((row) => (row.answers?.[playKey] ?? "").trim()) : visible;
-    const assigned = assignPeers(assignPool, me.studentId, {
-      mode: session.activity?.peerAssign,
-      seed: session.id,
-      count: session.activity?.peerCount,
-    });
+    /*
+     * 38차: 우리 반 대표 후보 게임만 시험한다. 모든 후보가 골고루 시험받도록, 피드백(글)이 적은
+     * 게임부터 보여 주고 아직 내가 시험하지 않은 것 중 가장 적게 받은 게임을 꼭 보기로 둔다.
+     */
+    const candidateIds = session.activity?.galleryVoteCandidates
+      ? new Set(
+          ((await getGameVoteResult(activityId, voteClassKey(session)))?.selected ?? []).map((row) => row.artifactId),
+        )
+      : null;
+    const reviewCount = new Map<string, number>();
+    for (const row of feedbacks) {
+      if (!row.hiddenByTeacher && ((row.foundTech ?? "").trim() || (row.question ?? "").trim() || (row.good ?? "").trim())) {
+        reviewCount.set(row.artifactId, (reviewCount.get(row.artifactId) ?? 0) + 1);
+      }
+    }
+    /*
+     * 38차: 후보가 오늘(수업 날 한국 시각 0시부터) 바이브 코딩으로 고친 게임은 「고쳐짐」으로 목록 위에 올려
+     * 다시 시험받게 한다. 고친 기록은 game-upgrade 활동지의 바이브 코딩 기록(gu36_vibe)에서 읽는다.
+     */
+    const since = new Date(`${session.date}T00:00:00+09:00`).getTime();
+    const fixedIds = new Set(
+      candidateIds
+        ? visible
+            .filter((row) => candidateIds.has(row.id) && fixedSince(row.answers?.gu36_vibe, since))
+            .map((row) => row.id)
+        : [],
+    );
+    const fewestFirst =<T extends { id: string }>(rows: T[], idOf: (row: T) => string): T[] =>
+      [...orderFor(rows, me.studentId)].sort(
+        (a, b) =>
+          Number(fixedIds.has(idOf(b))) - Number(fixedIds.has(idOf(a))) ||
+          (reviewCount.get(idOf(a)) ?? 0) - (reviewCount.get(idOf(b)) ?? 0),
+      );
+    const assigned = candidateIds
+      ? fewestFirst(
+          visible.filter(
+            (row) =>
+              candidateIds.has(row.id) &&
+              row.studentId !== me.studentId &&
+              !byArtifact.get(row.id)?.myFoundTech &&
+              !byArtifact.get(row.id)?.myQuestion &&
+              !byArtifact.get(row.id)?.myGood,
+          ),
+          (row) => row.id,
+        ).slice(0, session.activity?.peerCount ?? 2)
+      : assignPeers(assignPool, me.studentId, {
+          mode: session.activity?.peerAssign,
+          seed: session.id,
+          count: session.activity?.peerCount,
+        });
     const assignedIds = new Set(assigned.map((row) => row.id));
 
     /*
@@ -365,6 +418,8 @@ export async function GET() {
     const ordered = inViewingOrder(
       visible
         .filter((row) => row.studentId !== me.studentId)
+        // 38차: 대표 후보 게임만
+        .filter((row) => !candidateIds || candidateIds.has(row.id))
         // 배정만 노출하는 차시면 여기서 배정 외를 통째로 뺀다 (응답에 아예 안 실린다). 37차 showMore 는 게임 낸 작품을 더한다
         .filter((row) => !assignedOnly || assignedIds.has(row.id) || isMore(row))
         // 좁힌 감상(allowKeys)에서 공유 칸을 안 낸 학생은 카드로 안 보인다(배정노출 차시는 예외)
@@ -389,16 +444,35 @@ export async function GET() {
           myReactions: byArtifact.get(row.id)?.myReactions ?? [],
           myFoundTech: byArtifact.get(row.id)?.myFoundTech ?? "",
           myQuestion: byArtifact.get(row.id)?.myQuestion ?? "",
+          myGood: byArtifact.get(row.id)?.myGood ?? "",
+          myPracticeBest: byArtifact.get(row.id)?.myPracticeBest,
+          fixed: fixedIds.has(row.id),
+          // 38차: 이 게임이 지금까지 받은 피드백 수 (적은 게임부터 시험하도록 화면에 보인다)
+          ...(candidateIds ? { reviews: reviewCount.get(row.id) ?? 0 } : {}),
         })),
     );
+    const rest = ordered.filter((card) => !card.assigned);
     const works = showMore
       ? [
           ...ordered.filter((card) => card.assigned),
-          ...orderFor(ordered.filter((card) => !card.assigned), me.studentId),
+          ...(candidateIds
+            ? [...orderFor(rest, me.studentId)].sort(
+                (a, b) => Number(b.fixed) - Number(a.fixed) || (a.reviews ?? 0) - (b.reviews ?? 0),
+              )
+            : orderFor(rest, me.studentId)),
         ]
       : ordered;
 
-    const received = mine ? feedbacks.filter((row) => row.artifactId === mine.id) : [];
+    /*
+     * 38차 악플 막기: 교사가 숨긴 피드백은 작품 주인에게 안 간다. 승인 모드(session.feedbackApproval)면
+     * 교사가 승인한 것만 간다. 숨기기·승인 값이 없는 예전 피드백은 승인 모드가 아니면 그대로 보인다.
+     */
+    const approval = session.feedbackApproval === true;
+    const received = mine
+      ? feedbacks.filter(
+          (row) => row.artifactId === mine.id && !row.hiddenByTeacher && (!approval || row.approvedByTeacher === true),
+        )
+      : [];
     /*
      * 37차 교사 결정: 피드백은 쓴 사람이 보인다(욕설 막기). 만든 사람은 그대로 익명이다.
      * 플래그를 켠 차시만 이름을 읽는다 - 다른 차시는 지금까지처럼 "친구".
@@ -428,7 +502,7 @@ export async function GET() {
        * 알 수 없는 빈 카드가 쌓인다.
        */
       received: received
-        .filter((row) => row.foundTech?.trim() || row.question?.trim() || reactionsOf(row).length)
+        .filter((row) => row.foundTech?.trim() || row.question?.trim() || row.good?.trim() || reactionsOf(row).length)
         .map((row) => ({
           // 피드백 문서 ID 도 `작품ID__작성자학번` 이라 그대로 내보내면 누가 썼는지 드러난다
           id: publicIdOf(row.id),
@@ -440,11 +514,18 @@ export async function GET() {
                 : "친구",
           foundTech: row.foundTech,
           question: row.question,
+          good: row.good ?? "",
           reactions: reactionsOf(row),
           authorReply: row.authorReply ?? "",
         })),
       // 37차: 피드백 칸 위 한 줄 안내 ("내 이름이 함께 보여요")
       feedbackNotice: session.activity?.feedbackNotice ?? "",
+      // 38차: 감상 목록 위 안내
+      galleryIntro: session.activity?.galleryIntro ?? "",
+      // 38차 승인 모드: 쓴 학생에게 "선생님 확인 후 전달돼요", 받는 학생에게 "선생님이 확인한 피드백이 여기에 나와요"
+      feedbackApproval: approval,
+      // 38차 연습 기록 (후보 게임 시험 차시만)
+      practiceRecord: Boolean(candidateIds),
       worksheet: session.activity?.worksheet ?? [],
       /**
        * 친구에게 열어 둔 답 칸의 차례. 화면은 카드 요약을 이 차례로 그린다.

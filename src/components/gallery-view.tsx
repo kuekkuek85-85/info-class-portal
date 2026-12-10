@@ -5,6 +5,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { ArtifactCanvas } from "@/components/artifact-canvas";
 import { CardNews, type CardNewsData } from "@/components/card-news";
 import { usePolled } from "@/lib/use-polled";
+import { BAD_WORD_MESSAGE, findBadWord } from "@/lib/bad-words";
 import { REACTIONS, type WorksheetQuestion } from "@/lib/types";
 import { normalizeUrl, URL_ANSWER_KEYS } from "@/lib/url";
 import { looksLikeHtml } from "@/lib/html-sandbox";
@@ -37,6 +38,14 @@ interface Work extends CardNewsData {
   myReactions: string[];
   myFoundTech: string;
   myQuestion: string;
+  /** 38차 내가 쓴 「좋았던 점」 */
+  myGood?: string;
+  /** 38차 내 피드백에 붙은 연습 최고 기록 */
+  myPracticeBest?: number;
+  /** 38차 후보가 오늘 고쳐서 다시 낸 게임 (목록 위로, 「고쳐짐」 표시) */
+  fixed?: boolean;
+  /** 38차 후보 게임 시험: 지금까지 받은 피드백 수 (적은 게임부터 시험하도록 보여 준다) */
+  reviews?: number;
   /**
    * 작성자 표시 이름. 실명 갤러리(galleryShowNames) 세션에서만 서버가 채우고,
    * 익명 세션에서는 빈 문자열이라 카드에 이름이 안 뜬다 (server: gallery 라우트).
@@ -52,6 +61,7 @@ interface GalleryData {
     from: string;
     foundTech: string;
     question: string;
+    good?: string;
     reactions: string[];
     authorReply: string;
   }[];
@@ -72,6 +82,12 @@ interface GalleryData {
   assignedOnly?: boolean;
   /** 37차: 배정 편 아래에 같은 반 나머지 게임도 함께 온다 (꼭 보기가 앞, 나머지는 학생마다 섞인 차례) */
   showMore?: boolean;
+  /** 38차: 목록 위에 띄우는 짧은 안내 */
+  galleryIntro?: string;
+  /** 38차: 교사 승인 후 전달 모드 */
+  feedbackApproval?: boolean;
+  /** 38차: 게임 점수로 연습 기록을 센다 */
+  practiceRecord?: boolean;
 }
 
 /** 필터 한 묶음. 무엇으로 거를지는 차시가 정한다 (gallery 라우트의 facetsFor) */
@@ -201,6 +217,8 @@ function summaryOf(
 
 /** 친구 것에 남기는 두 칸의 질문. 차시마다 다르다 (types.ts 의 ActivityContent 참조) */
 interface FeedbackPrompts {
+  /** 38차 「좋았던 점」 - 있으면 맨 앞, 반드시 채워야 남길 수 있다 */
+  good?: { label: string; placeholder: string };
   found: { label: string; placeholder: string };
   question: { label: string; placeholder: string };
 }
@@ -301,6 +319,9 @@ export function GalleryView({ disabled, noun = "작품" }: { disabled?: boolean;
 
       {tab === "peers" && (
         <>
+          {data.galleryIntro && (
+            <p className="card border-2 border-ink t-body-sm whitespace-pre-line">{data.galleryIntro}</p>
+          )}
           {works.length === 0 && (
             <p className="block bg-lilac py-12 text-center t-body-lg">
               아직 올라온 {noun}이 없어요. 조금 뒤에 다시 보면 친구들 것이 올라와 있을 거예요.
@@ -443,8 +464,16 @@ export function GalleryView({ disabled, noun = "작품" }: { disabled?: boolean;
                                   {emoji} {n}
                                 </span>
                               ))}
-                              {(work.myFoundTech || work.myQuestion) && (
+                              {(work.myFoundTech || work.myQuestion || work.myGood) && (
                                 <span className="text-xs text-muted">✎ 남김</span>
+                              )}
+                              {work.fixed && (
+                                <span className="rounded-full bg-ink px-2 py-0.5 text-xs font-semibold text-canvas">
+                                  고쳐짐 - 다시 해 봐요
+                                </span>
+                              )}
+                              {typeof work.reviews === "number" && (
+                                <span className="text-xs font-semibold">받은 피드백 {work.reviews}개</span>
                               )}
                             </p>
                           </div>
@@ -480,6 +509,7 @@ export function GalleryView({ disabled, noun = "작품" }: { disabled?: boolean;
           )}
 
           <h3 className="t-eyebrow">친구들이 남긴 말</h3>
+          {data.feedbackApproval && <p className="t-caption">선생님이 확인한 피드백이 여기에 나와요.</p>}
           {data.received.length === 0 && (
             <p className="t-body">아직 없어요. 조금만 기다려 보세요.</p>
           )}
@@ -489,6 +519,7 @@ export function GalleryView({ disabled, noun = "작품" }: { disabled?: boolean;
               item={item}
               foundLabel={data.feedbackPrompts.found.label}
               questionLabel={data.feedbackPrompts.question.label}
+              goodLabel={data.feedbackPrompts.good?.label ?? "좋았던 점"}
               onSaved={reload}
               disabled={disabled}
             />
@@ -502,7 +533,9 @@ export function GalleryView({ disabled, noun = "작품" }: { disabled?: boolean;
           worksheet={data.worksheet}
           noun={noun}
           prompts={data.feedbackPrompts}
-          notice={data.feedbackNotice ?? ""}
+          notice={[data.feedbackNotice ?? "", data.feedbackApproval ? "선생님 확인 후 전달돼요." : ""].filter(Boolean).join(" ")}
+          approval={data.feedbackApproval === true}
+          practice={data.practiceRecord === true}
           hideLabels={(data.sharedKeys ?? []).length > 0}
           onClose={() => setOpenId("")}
           onSaved={reload}
@@ -664,6 +697,8 @@ function DetailModal({
   noun,
   prompts,
   notice,
+  approval,
+  practice,
   hideLabels,
   onClose,
   onSaved,
@@ -674,12 +709,32 @@ function DetailModal({
   noun: string;
   prompts: FeedbackPrompts;
   notice: string;
+  approval?: boolean;
   /** 친구 것을 볼 때 질문 이름표를 뗄지 (차시가 공유 칸을 골라 둔 경우) */
   hideLabels: boolean;
   onClose: () => void;
   onSaved: () => void;
   disabled?: boolean;
+  /** 38차 연습 기록을 세는가 */
+  practice?: boolean;
 }) {
+  /*
+   * 38차 연습 기록: 이 게임에서 낸 최고 점수. 창을 닫았다 열어도 남게 탭 저장소에 둔다
+   * (서버에는 피드백을 낼 때 그 피드백에만 붙는다). 이미 낸 피드백의 기록이 더 높으면 그 값부터.
+   */
+  const storeKey = `practiceBest__${work.id}`;
+  const [best, setBest] = useState<number | null>(() => {
+    const saved = typeof window === "undefined" ? null : Number(window.sessionStorage.getItem(storeKey) ?? NaN);
+    const values = [saved, work.myPracticeBest].filter((v): v is number => typeof v === "number" && Number.isFinite(v));
+    return values.length ? Math.max(...values) : null;
+  });
+  function gotScore(score: number) {
+    setBest((prev) => {
+      const next = prev === null ? score : Math.max(prev, score);
+      window.sessionStorage.setItem(storeKey, String(next));
+      return next;
+    });
+  }
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-6"
@@ -696,7 +751,20 @@ function DetailModal({
 
         <div className="flex flex-col gap-4">
           {/* 친구 것은 이름표 없이 답만 — 골라 연 칸의 이름표는 쓰라고 시키는 문장이다 */}
-          <CardNews data={work} worksheet={worksheet} hideQuestionLabels={hideLabels} />
+          <CardNews
+            data={work}
+            worksheet={worksheet}
+            hideQuestionLabels={hideLabels}
+            onScore={practice ? gotScore : undefined}
+          />
+
+          {practice && (
+            <p className={`rounded-lg px-3 py-2 t-body-sm font-semibold ${best === null ? "bg-coral" : "bg-mint"}`}>
+              {best === null
+                ? "이 게임은 아직 점수가 안 와요. 끝까지 해도 「점수 전송 확인」이 안 뜨면 오류 칸에 적어 주세요."
+                : `이 게임 내 최고 기록: ${best.toLocaleString()}점 (연습 기록, 피드백과 함께 남아요)`}
+            </p>
+          )}
 
           <ReactionBar
             artifactId={work.id}
@@ -712,6 +780,9 @@ function DetailModal({
             artifactId={work.id}
             foundTech={work.myFoundTech}
             question={work.myQuestion}
+            good={work.myGood ?? ""}
+            approval={approval}
+            practiceBest={practice ? best : null}
             prompts={prompts}
             onSaved={onSaved}
             disabled={disabled}
@@ -803,6 +874,9 @@ function FeedbackForm({
   artifactId,
   foundTech: initialFoundTech,
   question: initialQuestion,
+  good: initialGood = "",
+  approval,
+  practiceBest = null,
   prompts,
   onSaved,
   disabled,
@@ -810,22 +884,43 @@ function FeedbackForm({
   artifactId: string;
   foundTech: string;
   question: string;
+  good?: string;
+  approval?: boolean;
+  /** 38차 연습 최고 기록 - 피드백과 함께 보낸다 */
+  practiceBest?: number | null;
   prompts: FeedbackPrompts;
   onSaved: () => void;
   disabled?: boolean;
 }) {
   const [foundTech, setFoundTech] = useState(initialFoundTech);
   const [question, setQuestion] = useState(initialQuestion);
+  const [good, setGood] = useState(initialGood);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
+  const needGood = Boolean(prompts.good);
 
   async function save() {
-    setSaving(true);
     setMessage("");
+    // 서버도 똑같이 막는다. 여기서 먼저 알려 주면 기다리지 않는다
+    if (needGood && !good.trim()) {
+      setMessage("좋았던 점을 먼저 써 주세요.");
+      return;
+    }
+    if ([foundTech, question, good].some((text) => findBadWord(text))) {
+      setMessage(BAD_WORD_MESSAGE);
+      return;
+    }
+    setSaving(true);
     const response = await fetch("/api/student/feedback", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ artifactId, foundTech, question }),
+      body: JSON.stringify({
+        artifactId,
+        foundTech,
+        question,
+        ...(needGood ? { good } : {}),
+        ...(practiceBest !== null ? { practiceBest } : {}),
+      }),
     });
     const result = await response.json();
     setSaving(false);
@@ -834,14 +929,27 @@ function FeedbackForm({
       setMessage(result.message ?? "저장하지 못했어요.");
       return;
     }
-    setMessage("남겼어요!");
+    setMessage(approval ? "남겼어요! 선생님 확인 후 전달돼요." : "남겼어요!");
     onSaved();
   }
 
-  const already = Boolean(initialFoundTech || initialQuestion);
+  const already = Boolean(initialFoundTech || initialQuestion || initialGood);
 
   return (
     <div className="flex flex-col gap-3 rounded-lg bg-surface p-4">
+      {prompts.good && (
+        <label className="flex flex-col gap-1">
+          <span className="t-body-sm font-bold">{prompts.good.label} (꼭 써요)</span>
+          <input
+            value={good}
+            onChange={(event) => setGood(event.target.value)}
+            maxLength={200}
+            disabled={disabled}
+            placeholder={prompts.good.placeholder}
+            className="field"
+          />
+        </label>
+      )}
       <label className="flex flex-col gap-1">
         <span className="t-body-sm font-bold">{prompts.found.label}</span>
         <input
@@ -879,7 +987,7 @@ function FeedbackForm({
         <button
           type="button"
           onClick={save}
-          disabled={saving || disabled || (!foundTech.trim() && !question.trim())}
+          disabled={saving || disabled || (needGood ? !good.trim() : !foundTech.trim() && !question.trim())}
           className="pill pill-primary"
         >
           {already ? "고쳐서 남기기" : "남기기"}
@@ -894,6 +1002,7 @@ function ReceivedCard({
   item,
   foundLabel,
   questionLabel,
+  goodLabel,
   onSaved,
   disabled,
 }: {
@@ -902,11 +1011,13 @@ function ReceivedCard({
     from: string;
     foundTech: string;
     question: string;
+    good?: string;
     reactions: string[];
     authorReply: string;
   };
   foundLabel: string;
   questionLabel: string;
+  goodLabel: string;
   onSaved: () => void;
   disabled?: boolean;
 }) {
@@ -914,6 +1025,10 @@ function ReceivedCard({
   const [saving, setSaving] = useState(false);
 
   async function send() {
+    if (findBadWord(reply)) {
+      window.alert(BAD_WORD_MESSAGE);
+      return;
+    }
     setSaving(true);
     await fetch("/api/student/feedback", {
       method: "POST",
@@ -933,6 +1048,12 @@ function ReceivedCard({
         이름표를 박아 두지 않는다. 차시마다 두 칸이 무엇을 묻는지가 다르다 —
         감정을 나누는 활동에서 "찾은 기술 · 힘내!" 가 뜨면 무슨 말인지 알 수가 없다.
       */}
+      {item.good && (
+        <p className="t-body">
+          <span className="font-bold">{goodLabel} · </span>
+          {item.good}
+        </p>
+      )}
       {item.foundTech && (
         <p className="t-body">
           <span className="font-bold">{foundLabel} · </span>

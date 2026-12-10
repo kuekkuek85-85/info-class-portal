@@ -10,6 +10,7 @@ import {
 } from "@/lib/db";
 import { activityIdFor, findByPublicId, isVisible, publicIdOf } from "@/lib/gallery";
 import { readStudentSession } from "@/lib/session";
+import { BAD_WORD_MESSAGE, findBadWord } from "@/lib/bad-words";
 import { isReaction } from "@/lib/types";
 
 /**
@@ -47,6 +48,10 @@ export async function POST(request: Request) {
       artifactId?: string;
       foundTech?: string;
       question?: string;
+      /** 38차 「좋았던 점」 */
+      good?: string;
+      /** 38차 연습 최고 기록 (게임이 보낸 점수) */
+      practiceBest?: number;
       /** 지금 눌러 둔 이모지 전부. 화면이 통째로 보내고 서버는 그대로 덮어쓴다 */
       reactions?: string[];
       /** 내가 받은 피드백에 다는 한 줄 답 */
@@ -54,6 +59,11 @@ export async function POST(request: Request) {
       reply?: string;
     }>(request);
     if (!body) return fail("invalid_input");
+
+    // 욕설·비하 거르기 (38차 교사 요청, 모든 차시 공통): 걸리면 저장하지 않는다
+    for (const text of [body.foundTech, body.question, body.good, body.reply]) {
+      if (typeof text === "string" && findBadWord(text)) return fail("invalid_input", BAD_WORD_MESSAGE);
+    }
 
     // ---------------------------------------- 내가 받은 피드백에 답하기
     if (body.replyTo) {
@@ -100,8 +110,32 @@ export async function POST(request: Request) {
     const patch: {
       foundTech?: string;
       question?: string;
+      good?: string;
+      practiceBest?: number;
       reactions?: string[];
     } = {};
+
+    // 38차 연습 기록: 후보 게임 시험 차시에서만, 피드백 문서에 붙인다 (39차 대회 기록과 따로)
+    if (
+      session.activity?.galleryVoteCandidates &&
+      typeof body.practiceBest === "number" &&
+      Number.isFinite(body.practiceBest) &&
+      body.practiceBest >= 0
+    ) {
+      patch.practiceBest = Math.min(Math.round(body.practiceBest), 1_000_000_000);
+    }
+
+    /*
+     * 38차: 「좋았던 점」 칸이 있는 차시는 그 칸을 채워야 오류·개선점을 남길 수 있다.
+     * 좋은 점을 먼저 찾게 해서 비난만 남는 글을 막는다 (교사 요청). 이모지만 누르는 것은 그대로 된다.
+     */
+    if (session.activity?.feedbackPrompts?.good) {
+      const writing = typeof body.foundTech === "string" || typeof body.question === "string" || typeof body.good === "string";
+      if (writing && !String(body.good ?? "").trim()) {
+        return fail("invalid_input", "좋았던 점을 먼저 써 주세요.");
+      }
+      if (typeof body.good === "string") patch.good = body.good.trim().slice(0, MAX_LENGTH);
+    }
 
     if (typeof body.foundTech === "string") {
       patch.foundTech = body.foundTech.trim().slice(0, MAX_LENGTH);

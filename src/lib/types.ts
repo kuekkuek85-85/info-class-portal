@@ -550,6 +550,11 @@ export interface WorksheetQuestion {
   label: string;
   hint: string;
   /**
+   * 38차 역할별 단계: 이 문항을 누구에게 보이나. candidate=우리 반 대표 후보만, others=후보가 아닌 학생만.
+   * 없으면 모두에게 (지금까지 그대로).
+   */
+  audience?: "candidate" | "others";
+  /**
    * text  — 한 줄 입력
    * long  — 여러 줄 입력
    * traits — 특성 5개 중 다중 선택. 이 답만 answers 가 아니라 artifacts.traits 에 저장된다
@@ -778,6 +783,13 @@ export interface WorksheetQuestion {
     | "game_vote"
     /** game_vote_result - 교사가 확정한 대표 게임 발표(순위·실행, 대표 게임만 만든 사람 공개) (37차) */
     | "game_vote_result"
+    /**
+     * my_feedback - 내 작품에 친구들이 남긴 피드백 모아 보기 (38차 ② 내 게임 고치기). 갤러리 API 의
+     * received 를 그대로 읽어 보여 준다. 답을 저장하지 않는다 (my-feedback-list).
+     */
+    | "my_feedback"
+    /** 38차 후보 게임 계속 하기·기록 도전: 후보 게임 시험 화면(감상)을 활동지 칸 안에 띄운다 (candidate-role) */
+    | "candidate_gallery"
     /**
      * code_choose — 코드 빈칸 '선택'으로 채우기 (31차 미션② 리스트 리팩토링). code_fill 과 달리 자유 타자가
      * 없다. 왼쪽에 참조 코드(codeRefTemplate, 읽기전용 '변수 하나하나' 완성본)를, 오른쪽에 리팩토링 코드
@@ -1605,6 +1617,14 @@ export interface ActivityContent {
    */
   galleryShowMore?: boolean;
   /**
+   * 38차: 감상 목록을 **우리 반 대표 후보 게임**(gameVoteResults 의 selected)으로만 좁힌다.
+   * 피드백이 적은 게임부터 보여 주고, 아직 내가 시험하지 않은 것 중 가장 적게 받은 게임(peerCount 편)을
+   * 꼭 보기로 둔다. 카드마다 받은 피드백 수(reviews)를 싣는다.
+   */
+  galleryVoteCandidates?: boolean;
+  /** 감상 목록 위에 띄우는 짧은 안내 (38차, 3줄 이내). 갤러리 API 가 그대로 싣는다. 없으면 안 띄움 */
+  galleryIntro?: string;
+  /**
    * 갤러리 카드에 **작성자 실명을 붙인다** (기본값 없음 = 익명).
    *
    * 갤러리는 원래 익명이다 — gallery 라우트가 친구 카드의 author 를 "" 로 두고
@@ -1741,6 +1761,11 @@ export interface ActivityContent {
    * 둘째 칸은 작성자에게 던지는 질문이다. 칭찬이나 평가가 오가면 서열이 생긴다.
    */
   feedbackPrompts?: {
+    /**
+     * 38차 「좋았던 점」 칸. 있으면 맨 앞에 뜨고 반드시 채워야 남길 수 있다(악플 막기 -
+     * 좋은 점을 먼저 찾고 나서 오류·개선점을 쓴다). 없으면 지금까지처럼 두 칸.
+     */
+    good?: { label: string; placeholder: string };
     found: { label: string; placeholder: string };
     question: { label: string; placeholder: string };
   };
@@ -2163,6 +2188,11 @@ export interface ClassSession {
    * 들여다보면 수업을 끌고 갈 수가 없다.
    */
   freeNavigation?: boolean;
+  /**
+   * 피드백 교사 승인 후 공개 (38차). 켜면 교사가 승인한 피드백만 작품 주인에게 보인다.
+   * 38차 열기 스크립트가 켠 채로 열고, 교사 대시보드 대표 후보 패널에서 켜고 끈다.
+   */
+  feedbackApproval?: boolean;
   /**
    * 혼자 하는 보충 세션(수행평가2 보충, 12/4)에서 처음 열리는 단계. freeNavigation 이 켜져 있을 때만 쓴다.
    *
@@ -2628,6 +2658,17 @@ export interface ArtifactFeedback {
   foundTech: string;
   /** "궁금한 점 하나" */
   question: string;
+  /** 38차 「좋았던 점」 (feedbackPrompts.good 이 있는 차시만) */
+  good?: string;
+  /**
+   * 38차 연습 기록: 피드백을 낼 때 그 학생이 이 게임에서 낸 최고 점수(게임이 보낸 점수 신호).
+   * 39차 대회 기록과 섞이지 않게 이름부터 「연습」이다. 순위판에 쓰지 않는다.
+   */
+  practiceBest?: number;
+  /** 교사가 숨김 - 작품 주인에게 안 보인다 (38차, 교사 대시보드에서 하나씩) */
+  hiddenByTeacher?: boolean;
+  /** 교사 승인 - 세션 feedbackApproval 이 켜져 있으면 승인된 것만 작품 주인에게 보인다. 글을 고치면 풀린다 */
+  approvedByTeacher?: boolean;
   /** 작품 주인의 한 줄 응답 */
   authorReply: string;
   /**

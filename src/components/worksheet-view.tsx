@@ -20,6 +20,8 @@ import { VibeCodePanel } from "@/components/vibe-code-panel";
 import { HtmlPlayField } from "@/components/html-play-field";
 import { GameBoard } from "@/components/game-board";
 import { GameVotePanel } from "@/components/game-vote-panel";
+import { CandidateGallery, useCandidateRole } from "@/components/candidate-role";
+import { MyFeedbackList } from "@/components/my-feedback-list";
 import { buildPromptFrom } from "@/lib/html-sandbox";
 import { EmotionQuiz } from "@/components/emotion-quiz";
 import { ImageField } from "@/components/image-field";
@@ -303,7 +305,7 @@ function named(text: string, studentName: string, studentId = ""): string {
 }
 
 export function WorksheetView({
-  questions,
+  questions: allQuestions,
   place,
   year,
   canDraw,
@@ -326,6 +328,12 @@ export function WorksheetView({
   submitError,
   disabled,
 }: WorksheetViewProps) {
+  /*
+   * 38차 역할별 단계: audience 가 붙은 문항은 대표 후보인지에 따라 골라 보인다
+   * (후보=내 게임 고치기, 나머지=후보 게임 계속 하기·기록 도전). 역할을 읽기 전에는 둘 다 감춘다.
+   */
+  const role = useCandidateRole(allQuestions.some((question) => question.audience));
+  const questions = allQuestions.filter((question) => !question.audience || question.audience === role);
   /**
    * 이 활동지의 제출 칸.
    *
@@ -1202,6 +1210,12 @@ export function WorksheetView({
           ) : question.kind === "game_vote" || question.kind === "game_vote_result" ? (
             /* 37차 우리 반 대표 게임 투표·발표 - 익명 목록·표는 서버(gameVotes), answers 에 안 남는다 (game-vote-panel) */
             <GameVotePanel mode={question.kind === "game_vote" ? "vote" : "result"} />
+          ) : question.kind === "my_feedback" ? (
+            /* 38차 내 게임에 온 피드백 모아 보기 - 갤러리 API received, answers 에 안 남는다 (my-feedback-list) */
+            <MyFeedbackList />
+          ) : question.kind === "candidate_gallery" ? (
+            /* 38차 후보 게임 계속 하기·기록 도전 - 감상 화면을 활동지 안에 그대로 띄운다 */
+            <CandidateGallery disabled={disabled} />
           ) : question.kind === "code_fill" ? (
             /* 28차 — 고정 코드 readonly + {{토큰}} 자리만 인라인 2줄 편집칸 → 완성 코드 복사 (code-fill) */
             <CodeFill

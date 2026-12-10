@@ -1257,7 +1257,7 @@ export function feedbackId(artifact: string, authorId: string): string {
  */
 export async function upsertFeedback(
   input: Pick<ArtifactFeedback, "artifactId" | "authorId" | "ownerId" | "classNo"> &
-    Partial<Pick<ArtifactFeedback, "foundTech" | "question" | "reactions">>,
+    Partial<Pick<ArtifactFeedback, "foundTech" | "question" | "reactions" | "good" | "practiceBest">>,
 ): Promise<void> {
   const id = feedbackId(input.artifactId, input.authorId);
   const ref = db().collection(COLLECTIONS.artifactFeedbacks).doc(id);
@@ -1274,6 +1274,12 @@ export async function upsertFeedback(
   };
   if (input.foundTech !== undefined) patch.foundTech = input.foundTech;
   if (input.question !== undefined) patch.question = input.question;
+  if (input.good !== undefined) patch.good = input.good;
+  if (input.practiceBest !== undefined) patch.practiceBest = input.practiceBest;
+  // 글을 고치면 교사 승인을 다시 받는다 (38차 승인 모드 - 승인 뒤 바꿔 쓰는 것을 막는다)
+  if (input.foundTech !== undefined || input.question !== undefined || input.good !== undefined) {
+    patch.approvedByTeacher = false;
+  }
   if (input.reactions !== undefined) {
     patch.reactions = input.reactions;
     // 하나만 누를 수 있던 시절의 값이 남아 있으면 지운다 (두 곳을 같이 읽지 않도록)
@@ -1281,6 +1287,17 @@ export async function upsertFeedback(
   }
 
   await ref.set(patch, { merge: true });
+}
+
+/** 교사 숨기기·승인 (38차). 문서가 없으면 아무것도 안 한다 */
+export async function moderateFeedback(
+  id: string,
+  patch: Partial<Pick<ArtifactFeedback, "hiddenByTeacher" | "approvedByTeacher">>,
+): Promise<boolean> {
+  const ref = db().collection(COLLECTIONS.artifactFeedbacks).doc(id);
+  if (!(await ref.get()).exists) return false;
+  await ref.set(patch, { merge: true });
+  return true;
 }
 
 /** 작품 주인이 남기는 한 줄 응답 */

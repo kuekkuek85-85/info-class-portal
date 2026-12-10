@@ -60,7 +60,7 @@ export async function GET() {
     // 친구 — 내 작품에 달린 동료 피드백만. 교사 작성분·빈 문서는 뺀다. 신원은 안 싣는다
     const feedbacks = await listFeedbacksFor([mine.id]);
     const peers = feedbacks
-      .filter((row) => row.artifactId === mine.id && row.authorId !== TEACHER_AUTHOR_ID)
+      .filter((row) => row.artifactId === mine.id && row.authorId !== TEACHER_AUTHOR_ID && !row.hiddenByTeacher)
       .filter((row) => row.foundTech?.trim() || row.question?.trim() || reactionsOf(row).length > 0)
       .map((row) => ({
         found: row.foundTech ?? "",
