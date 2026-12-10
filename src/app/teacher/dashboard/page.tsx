@@ -64,6 +64,8 @@ interface SessionRow {
   /** 이 차시에서만 쓰는 단계 이름 (4차시 진도 안내 → AI 직업 관상 체험) */
   phaseLabels?: Partial<Record<LessonPhase, string>>;
   phaseOrder?: LessonPhase[];
+  /** phaseOrder 단계(+마침)만 단추로 (38차) */
+  strictPhaseOrder?: boolean;
   reflectionQuestions: string[];
   moodCheckEnabled: boolean;
   date: string;
@@ -1771,6 +1773,13 @@ function Dashboard() {
  * 그래서 내용이 없는 단계는 아예 버튼을 만들지 않는다.
  */
 function availablePhase(session: SessionRow, phase: LessonPhase): boolean {
+  /*
+   * strictPhaseOrder(38차, 12/11 교사): 이 차시가 적은 단계와 「마침」만 단추로 띄운다.
+   * 안 적은 단계는 기본 이름(작품 감상·성찰·만들기·AI 검토)으로 뒤에 붙어 헷갈리게 했다.
+   */
+  if (session.strictPhaseOrder && session.phaseOrder?.length && phase !== "done" && !session.phaseOrder.includes(phase)) {
+    return false;
+  }
   // 이 단계에 뜨는 퀴즈 문항 수(문항별 group). group 이 없으면 "quiz" 단계 소속.
   const quizIn = (item: LessonPhase) =>
     (session.quiz?.questions ?? []).filter((q) => (q.group ?? "quiz") === item).length;

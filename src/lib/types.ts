@@ -1956,6 +1956,8 @@ export interface LessonPlan {
    * 마음 톡톡 5회기가 착시 영상(video)을 토끼/오리(assessment) 앞에 두려고 쓴다.
    */
   phaseOrder?: LessonPhase[];
+  /** 교사 단계 단추를 phaseOrder 단계(+마침)만 띄운다. 기본 이름 단추가 남지 않게 (38차, 12/11) */
+  strictPhaseOrder?: boolean;
   /** 라이브 발표 진행을 띄우는 단계 (hai7 은 grill). 세션 스냅샷으로도 실린다 */
   presentationPhase?: LessonPhase;
   /**
@@ -2241,6 +2243,8 @@ export interface ClassSession {
    * 마음 톡톡 5회기가 착시 영상(video)을 토끼/오리(assessment) 앞에 두려고 쓴다.
    */
   phaseOrder?: LessonPhase[];
+  /** 교사 단계 단추를 phaseOrder 단계(+마침)만 띄운다. 기본 이름 단추가 남지 않게 (38차, 12/11) */
+  strictPhaseOrder?: boolean;
 
   /**
    * 이 차시에서만 이탈을 세지 않을 단계. 기본 제외(대기·영상·마침)에 더한다.

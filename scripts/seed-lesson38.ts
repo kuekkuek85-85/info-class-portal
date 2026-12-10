@@ -223,6 +223,7 @@ const PLAN: Omit<LessonPlan, "id" | "createdAt" | "updatedAt"> = {
 
   // 피드백 11(12/11 교사): 마무리 성찰은 한 문항만
   reflectionQuestions: ["오늘 해본 대표 게임들 중에서 기억에 남는 게임과 그 이유를 적어요"],
+  strictPhaseOrder: true,
   reflectionPublic: false,
   reflectionAnswerKey: "gu38_reflect",
 
@@ -317,10 +318,12 @@ async function main(): Promise<void> {
           title: PLAN.title,
           hideDoneButton: PLAN.hideDoneButton,
           game: PLAN.game,
-          reflectionQuestions: PLAN.reflectionQuestions,
+          reflectionQuestions: variant.noReflection ? [] : PLAN.reflectionQuestions,
           reflectionAnswerKey: PLAN.reflectionAnswerKey,
           focusExempt: PLAN.focusExempt,
           phaseOrder: variant.phaseOrder,
+          // 피드백 12: 교사 단추는 phaseOrder 단계(+마침)만. 기본 이름 단추(작품 감상·성찰·만들기 등)가 안 남게
+          strictPhaseOrder: true,
         },
         { merge: true },
       );
