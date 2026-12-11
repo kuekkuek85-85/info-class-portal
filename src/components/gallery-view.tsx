@@ -813,6 +813,18 @@ function DetailModal({
       window.sessionStorage.setItem(storeKey, String(next));
       return next;
     });
+    // 38차 피드백 16: 최고 기록이 오르면 피드백 없이도 서버에 저장 (서버가 더 클 때만 남긴다). 내 게임은 안 보낸다
+    if (!work.isMine && (best === null || score > best)) {
+      void fetch("/api/student/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ artifactId: work.id, practiceBest: score, practiceOnly: true }),
+      })
+        .then((response) => {
+          if (response.ok && !work.myPlayed) onSaved();
+        })
+        .catch(() => undefined);
+    }
   }
   return (
     <div
@@ -845,7 +857,7 @@ function DetailModal({
             <p className={`rounded-lg px-3 py-2 t-body-sm font-semibold ${best === null ? "bg-coral" : "bg-mint"}`}>
               {best === null
                 ? "이 게임은 아직 점수가 안 와요. 끝까지 해도 「점수 전송 확인」이 안 뜨면 오류 칸에 적어 주세요."
-                : `이 게임 내 최고 기록: ${best.toLocaleString()}점 (연습 기록, 피드백과 함께 남아요)`}
+                : `이 게임 내 최고 기록: ${best.toLocaleString()}점 (연습 기록, 자동 저장돼요)`}
             </p>
           )}
 

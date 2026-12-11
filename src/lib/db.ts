@@ -1275,7 +1275,11 @@ export async function upsertFeedback(
   if (input.foundTech !== undefined) patch.foundTech = input.foundTech;
   if (input.question !== undefined) patch.question = input.question;
   if (input.good !== undefined) patch.good = input.good;
-  if (input.practiceBest !== undefined) patch.practiceBest = input.practiceBest;
+  // 연습 기록은 자동 저장된 값과 둘 중 큰 값만 남긴다 (피드백 16)
+  if (input.practiceBest !== undefined) {
+    const prev = existing.data()?.practiceBest;
+    patch.practiceBest = typeof prev === "number" ? Math.max(prev, input.practiceBest) : input.practiceBest;
+  }
   // 글을 고치면 교사 승인을 다시 받는다 (38차 승인 모드 - 승인 뒤 바꿔 쓰는 것을 막는다)
   if (input.foundTech !== undefined || input.question !== undefined || input.good !== undefined) {
     patch.approvedByTeacher = false;
@@ -1307,6 +1311,34 @@ export async function markPlayed(
       : { ...input, createdAt: now, updatedAt: now, playedAt: now },
     { merge: true },
   );
+}
+
+/**
+ * 연습 최고 기록 자동 저장 (38차 피드백 16): 점수 신호가 오면 그 작품의 내 피드백 문서에 practiceBest 를
+ * 더 클 때만 적는다. 글·승인·updatedAt 은 그대로 (교사 피드는 글 있는 것만 보고, 차례도 안 흔들린다).
+ * 점수가 왔다는 건 게임을 연 것이라 playedAt 도 없으면 채운다.
+ */
+export async function recordPracticeBest(
+  input: Pick<ArtifactFeedback, "artifactId" | "authorId" | "ownerId" | "classNo">,
+  score: number,
+): Promise<number> {
+  const id = feedbackId(input.artifactId, input.authorId);
+  const ref = db().collection(COLLECTIONS.artifactFeedbacks).doc(id);
+  return db().runTransaction(async (tx) => {
+    const existing = await tx.get(ref);
+    const data = existing.data();
+    const prev = typeof data?.practiceBest === "number" ? data.practiceBest : -1;
+    if (existing.exists && prev >= score) return prev;
+    const now = Date.now();
+    tx.set(
+      ref,
+      existing.exists
+        ? { practiceBest: score, ...(data?.playedAt ? {} : { playedAt: now }) }
+        : { ...input, createdAt: now, updatedAt: now, playedAt: now, practiceBest: score },
+      { merge: true },
+    );
+    return score;
+  });
 }
 
 /** 교사 숨기기·승인 (38차). 문서가 없으면 아무것도 안 한다 */

@@ -8,6 +8,7 @@ import {
   replyToFeedback,
   upsertFeedback,
   markPlayed,
+  recordPracticeBest,
   voteClassKey,
 } from "@/lib/db";
 import { candidatesOfClasses, otherClassKeys } from "@/lib/cross-class-candidates";
@@ -58,6 +59,8 @@ export async function POST(request: Request) {
       practiceBest?: number;
       /** 38차 「해봄」: 게임을 열었다 */
       played?: boolean;
+      /** 38차 점수만 저장 (practiceBest 와 함께) */
+      practiceOnly?: boolean;
       /** 지금 눌러 둔 이모지 전부. 화면이 통째로 보내고 서버는 그대로 덮어쓴다 */
       reactions?: string[];
       /** 내가 받은 피드백에 다는 한 줄 답 */
@@ -109,6 +112,19 @@ export async function POST(request: Request) {
 
     if (target.studentId === me.studentId) {
       return fail("invalid_input", "내 작품에는 남길 수 없어요.");
+    }
+
+    // 38차 피드백 16: 점수 신호만 따로 저장 (피드백을 안 써도). 음이 아닌 정수, 상한, 더 클 때만
+    if (body.practiceOnly === true) {
+      if (!session.activity?.galleryVoteCandidates) return fail("invalid_input");
+      const raw = body.practiceBest;
+      if (typeof raw !== "number" || !Number.isFinite(raw) || raw < 0) return fail("invalid_input");
+      const score = Math.min(Math.round(raw), 1_000_000_000);
+      const best = await recordPracticeBest(
+        { artifactId: target.id, authorId: me.studentId, ownerId: target.studentId, classNo: session.classNo },
+        score,
+      );
+      return ok({ practiceBest: best });
     }
 
     // 38차 피드백 13: 게임을 연 순간 「해봄」만 적는다 (글·승인은 그대로). 대표 게임 차시에서만
