@@ -317,7 +317,8 @@ async function main(): Promise<void> {
         {
           title: PLAN.title,
           hideDoneButton: PLAN.hideDoneButton,
-          game: PLAN.game,
+          // 1-1 4교시만 설문 링크를 얹는다. 다른 세션은 빈 목록으로 덮어 남은 값이 없게
+          game: { ...PLAN.game, topLinks: variant.topLinks ?? [] },
           reflectionQuestions: variant.noReflection ? [] : PLAN.reflectionQuestions,
           reflectionAnswerKey: PLAN.reflectionAnswerKey,
           focusExempt: PLAN.focusExempt,

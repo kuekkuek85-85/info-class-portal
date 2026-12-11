@@ -251,6 +251,11 @@ export interface PhaseContent {
   openInNewTab?: boolean;
   /** 대기 화면 "link:" 카드의 단추 글자 (없으면 「파이썬 타자 도우미 열기」) - 1-3 자유학기제 만족도 조사(2026-11-27) */
   linkLabel?: string;
+  /**
+   * 대기 "link:" 카드 위에 눈에 띄게 띄우는 링크 카드들 (새 탭). 1-1 38차 설문조사(2026-12-11).
+   * 마음 체크인을 마친 뒤의 대기 화면에만 보인다(대기 카드와 같은 자리).
+   */
+  topLinks?: { heading: string; body?: string; label: string; url: string }[];
 }
 
 export function emptyPhaseContent(): PhaseContent {

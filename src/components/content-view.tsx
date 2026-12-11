@@ -21,6 +21,8 @@ export interface Content {
   openInNewTab?: boolean;
   /** 대기 화면 "link:" 카드 단추 글자 */
   linkLabel?: string;
+  /** 대기 "link:" 카드 위 링크 카드들 (설문조사 등) */
+  topLinks?: { heading: string; body?: string; label: string; url: string }[];
 }
 
 export function ContentView({ content, fallback }: { content: Content; fallback: string }) {

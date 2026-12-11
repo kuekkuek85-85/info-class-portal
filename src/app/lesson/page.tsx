@@ -1463,6 +1463,21 @@ export default function LessonPage() {
               새 탭으로 열면 수업 탭은 그대로 남아, 선생님이 시작하면 저절로 넘어간다(focusExempt waiting).
             */
             <section className="flex flex-col gap-4">
+              {/* 대기 카드 위에 먼저 할 링크 (1-1 38차 설문조사 등, game.topLinks). 새 탭으로 연다 */}
+              {(session.game.topLinks ?? []).map((link) => (
+                <div key={link.url} className="block border-2 border-ink bg-coral">
+                  <h2 className="t-headline">{link.heading}</h2>
+                  {link.body && <p className="t-body mt-2 whitespace-pre-wrap">{link.body}</p>}
+                  <a
+                    href={link.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="pill pill-primary pill-block mt-4 text-center text-lg"
+                  >
+                    ▶ {link.label} (새 탭)
+                  </a>
+                </div>
+              ))}
               <div className="block bg-lime">
                 <h2 className="t-headline">{session.game.heading || "기다리는 동안"}</h2>
                 {session.game.body && (

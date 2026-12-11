@@ -40,6 +40,7 @@ function present(content: PhaseContent | undefined) {
     tabs: content?.tabs ?? [],
     openInNewTab: newTab,
     linkLabel: content?.linkLabel ?? "",
+    topLinks: content?.topLinks ?? [],
   };
 }
 

@@ -14,6 +14,8 @@ export interface Variant {
   phaseLabels: Partial<Record<LessonPhase, string>>;
   /** 마무리 성찰 문항을 싣지 않는다 (1-1 4교시) */
   noReflection?: boolean;
+  /** 대기 화면 맨 위 링크 카드 (game.topLinks, 1-1 4교시 설문조사) */
+  topLinks?: { heading: string; body?: string; label: string; url: string }[];
 }
 
 const TEST = "① 우리반 대표 게임하기";
@@ -31,6 +33,15 @@ export const VARIANTS_38: Record<string, Variant> = {
     phaseOrder: ["waiting", "gallery"],
     phaseLabels: { gallery: TEST },
     noReflection: true,
+    // 피드백 14(12/11): 마음 체크인 뒤 대기 화면 맨 위에 설문조사 링크
+    topLinks: [
+      {
+        heading: "설문조사 먼저 해요",
+        body: "아래 단추로 새 탭에서 설문을 하고 이 탭으로 돌아와요.\n수업이 시작되면 이 화면은 저절로 넘어가요.",
+        label: "설문조사 하러 가기",
+        url: "https://platform.metrix.co.kr/link5_2",
+      },
+    ],
   },
   // 피드백 12: 5교시는 ② (1-3·1-2 와 같은 역할별) → ③ 마무리. 고친 게임 다시 해 보기는 뺌
   "5__1": {
