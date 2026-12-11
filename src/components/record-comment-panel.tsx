@@ -69,6 +69,10 @@ export function RecordCommentPanel() {
   /** 생성·저장 중인 행 */
   const [busyKeys, setBusyKeys] = useState<Set<string>>(new Set());
   const [bulkBusy, setBulkBusy] = useState(false);
+  /** 여러 명 생성(전체·선택) 중인 인원 - 진행 안내에 쓴다 */
+  const [bulkCount, setBulkCount] = useState(0);
+  /** 「선택한 학생만 다시 생성」 체크 (rowKey) */
+  const [selected, setSelected] = useState<Set<string>>(new Set());
 
   const subjects = useMemo(() => {
     const seen = new Map<string, string>();
@@ -89,6 +93,53 @@ export function RecordCommentPanel() {
    * 서로 다른 학생을 동시에 생성할 수 있게 한다.
    */
   const anyBusy = bulkBusy || busyKeys.size > 0;
+  /** 지금 탭에서 체크한 학생 (탭을 바꿔도 체크는 탭별로 남는다) */
+  const selectedRows = tabRows.filter((row) => selected.has(rowKey(row.subjectKey, row.studentId)));
+  const allSelected = tabRows.length > 0 && selectedRows.length === tabRows.length;
+
+  function toggleSelect(key: string) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
+
+  function toggleSelectAll() {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      for (const row of tabRows) {
+        const key = rowKey(row.subjectKey, row.studentId);
+        if (allSelected) next.delete(key);
+        else next.add(key);
+      }
+      return next;
+    });
+  }
+
+  /** 체크한 학생만 다시 만든다 - 먼저 묻고, 고친 글이 끼어 있으면 한 번 더 묻는다 */
+  async function generateSelected() {
+    const targets = selectedRows;
+    if (targets.length === 0) return;
+    if (!confirm(`${targets.length}명 문구를 새로 만들어요. 지금 문구는 바뀌어요.`)) return;
+    const lose = targets.filter(wouldLose);
+    let chosen = targets;
+    if (lose.length > 0) {
+      const ok = confirm(
+        `그중 ${lose.length}명은 선생님이 고친 문구예요. 함께 덮어쓸까요?\n(취소하면 고친 문구는 그대로 두고 나머지만 만들어요)`,
+      );
+      if (!ok) chosen = targets.filter((row) => !wouldLose(row));
+      if (chosen.length === 0) return;
+    }
+    await generate(chosen, true, true);
+    // 만든 뒤에는 체크를 푼다 (같은 학생을 실수로 또 만들지 않게)
+    setSelected((prev) => {
+      const next = new Set(prev);
+      for (const row of chosen) next.delete(rowKey(row.subjectKey, row.studentId));
+      return next;
+    });
+  }
 
   async function load() {
     setLoading(true);
@@ -133,12 +184,12 @@ export function RecordCommentPanel() {
   }
 
   /** 선택한 학생들의 초안을 한 번의 호출로 만든다 */
-  async function generate(targets: Row[], bulk: boolean) {
+  async function generate(targets: Row[], bulk: boolean, confirmed = false) {
     if (targets.length === 0 || !currentKey) return;
 
     const lose = targets.filter(wouldLose);
     let chosen = targets;
-    if (lose.length > 0) {
+    if (!confirmed && lose.length > 0) {
       if (confirm(OVERWRITE_MESSAGE)) {
         chosen = targets;
       } else if (bulk) {
@@ -151,8 +202,10 @@ export function RecordCommentPanel() {
     }
 
     const keys = chosen.map((row) => rowKey(row.subjectKey, row.studentId));
-    if (bulk) setBulkBusy(true);
-    else setBusy(keys, true);
+    if (bulk) {
+      setBulkBusy(true);
+      setBulkCount(chosen.length);
+    } else setBusy(keys, true);
     setError("");
     setMessage("");
     try {
@@ -330,6 +383,14 @@ export function RecordCommentPanel() {
                 >
                   {bulkBusy ? "만드는 중… (최대 1~2분)" : "과목 전체 생성"}
                 </button>
+                <button
+                  type="button"
+                  onClick={() => void generateSelected()}
+                  disabled={anyBusy || selectedRows.length === 0}
+                  className="pill pill-secondary t-body-sm disabled:opacity-60"
+                >
+                  선택한 학생만 다시 생성 ({selectedRows.length}명)
+                </button>
                 <a
                   href={`${exportBase}&subjectKey=${encodeURIComponent(currentKey ?? "all")}`}
                   className="pill pill-secondary t-body-sm"
@@ -351,7 +412,7 @@ export function RecordCommentPanel() {
 
               {bulkBusy && (
                 <p className="t-caption">
-                  전체 {tabRows.length}명의 초안을 한 번에 만들고 있어요. 창을 닫지 말고 기다려 주세요.
+                  {bulkCount}명의 초안을 한 번에 만들고 있어요. 창을 닫지 말고 기다려 주세요.
                 </p>
               )}
               {message && !error && <p className="t-caption">{message}</p>}
@@ -360,6 +421,15 @@ export function RecordCommentPanel() {
                 <table className="w-full min-w-[720px] border-collapse text-sm">
                   <thead className="bg-card text-left text-xs text-muted">
                     <tr>
+                      <th className="px-3 py-2">
+                        <input
+                          type="checkbox"
+                          checked={allSelected}
+                          onChange={toggleSelectAll}
+                          disabled={bulkBusy || tabRows.length === 0}
+                          aria-label="이 탭 학생 모두 선택"
+                        />
+                      </th>
                       <th className="px-3 py-2">반/분반</th>
                       <th className="px-3 py-2">학번</th>
                       <th className="px-3 py-2">이름</th>
@@ -376,6 +446,15 @@ export function RecordCommentPanel() {
                       const rowBusy = busyKeys.has(key);
                       return (
                         <tr key={key} className="border-t border-line align-top">
+                          <td className="px-3 py-2">
+                            <input
+                              type="checkbox"
+                              checked={selected.has(key)}
+                              onChange={() => toggleSelect(key)}
+                              disabled={bulkBusy}
+                              aria-label={`${row.name} 선택`}
+                            />
+                          </td>
                           <td className="px-3 py-2 whitespace-nowrap">
                             {row.groupKey ? row.subjectLabel : `${row.classNo}반`}
                           </td>
@@ -432,7 +511,7 @@ export function RecordCommentPanel() {
               </div>
 
               <p className="t-caption">
-                「생성」은 그 학생 한 명, 「과목 전체 생성」은 이 탭의 모든 학생을 한 번에 만듭니다.
+                「생성」은 그 학생 한 명, 「선택한 학생만 다시 생성」은 체크한 학생만, 「과목 전체 생성」은 이 탭의 모든 학생을 한 번에 만듭니다.
                 글자수는 {LIMIT}자 안팎이 좋아요. 고친 글은 「저장」을 눌러야 남습니다.
               </p>
             </>
