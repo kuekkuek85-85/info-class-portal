@@ -38,7 +38,8 @@ export function MyFeedbackList() {
           <li className="t-body-sm font-semibold">받은 피드백 {rows.length}개</li>
           {rows.map((row) => (
             <li key={row.id} className="flex flex-col gap-1 rounded-lg border border-line px-3 py-2">
-              <p className="t-caption font-semibold">{row.from}</p>
+              {/* 38차 피드백 15: 친구 피드백은 내용만 (서버도 이름 없이 「친구」로 보낸다). 선생님 글만 표시 */}
+              {row.from === "선생님" && <p className="t-caption font-semibold">{row.from}</p>}
               {row.good?.trim() && (
                 <p className="t-body-sm">
                   <b>{goodLabel}</b> · {row.good}

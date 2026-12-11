@@ -262,10 +262,11 @@ const PLAN: Omit<LessonPlan, "id" | "createdAt" | "updatedAt"> = {
     },
     // 규칙 안내 한 줄 (피드백 8, 12/11 교사)
     galleryIntro: "만든 친구가 읽어요. 고칠 수 있게 구체적으로 써요.",
-    // 악플 막기: 이름 공개 + 금칙어(노골적인 욕만) + 교사 승인 (세션 feedbackApproval)
+    // 악플 막기: 금칙어(노골적인 욕만) + 교사 승인 (세션 feedbackApproval)
     // 피드백 8(12/11 교사 "텍스트 필드 한 개만"): 칸 나누기·좋았던 점 필수 없이 글상자 하나
-    feedbackShowAuthor: true,
-    feedbackNotice: "내 이름이 같이 보여요.",
+    // 피드백 15(12/11 교사 "내용만, 작성자는 익명"): 학생에게는 이름 없이. 교사 피드·패널은 그대로 이름이 보인다
+    feedbackShowAuthor: false,
+    feedbackNotice: "피드백은 이름 없이 전달돼요.",
     feedbackPrompts: {
       found: {
         label: "피드백",
