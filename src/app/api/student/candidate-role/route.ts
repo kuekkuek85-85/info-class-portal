@@ -16,6 +16,7 @@ export async function GET() {
     const activityId = activityIdFor(session);
     if (!activityId || !session.activity?.galleryVoteCandidates) return ok({ candidate: false });
     const result = await getGameVoteResult(activityId, voteClassKey(session));
-    return ok({ candidate: (result?.selected ?? []).some((row) => row.studentId === me.studentId) });
+    // 피드백 19(12/11): 목록에서 뺀(excluded) 대표 게임의 제작자는 대표 학생이 아니다 (게임 테스터)
+    return ok({ candidate: (result?.selected ?? []).some((row) => row.studentId === me.studentId && !row.excluded) });
   });
 }
