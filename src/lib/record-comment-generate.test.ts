@@ -9,6 +9,15 @@ test("피하기 게임은 똥 피하기 게임으로, 이미 붙은 것은 겹�
   assert.equal(capComment("파이썬 피하기게임을 고침."), "파이썬 똥 피하기 게임을 고침.");
 });
 
+test("소형 코딩 보드·마이크로비트는 피지컬 컴퓨팅 보드로, 겹치지 않게", () => {
+  assert.equal(fixActivityNames("소형 코딩 보드로 만듦"), "피지컬 컴퓨팅 보드로 만듦");
+  assert.equal(fixActivityNames("소형 코딩 보드(피지컬 컴퓨팅 도구)를 씀"), "피지컬 컴퓨팅 보드를 씀");
+  assert.equal(fixActivityNames("마이크로비트로 만듦"), "피지컬 컴퓨팅 보드로 만듦");
+  assert.equal(fixActivityNames("피지컬 컴퓨팅 보드로 만듦"), "피지컬 컴퓨팅 보드로 만듦");
+  assert.equal(capComment("소형코딩보드 센서를 씀."), "피지컬 컴퓨팅 보드 센서를 씀.");
+  assert.ok(buildCommentPrompt("정보 2반", "요약", false).includes("피지컬 컴퓨팅 보드"));
+});
+
 test("프롬프트는 현재형 ~함·2줄·관찰사실·나열금지를 지시한다", () => {
   const p = buildCommentPrompt("정보 2반", "7차시 디지털 시민: 출처를 밝힘", false);
   assert.ok(p.includes("~함"));
