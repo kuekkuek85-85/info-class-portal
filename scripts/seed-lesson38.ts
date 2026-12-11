@@ -341,7 +341,18 @@ async function main(): Promise<void> {
       const kept = WORKSHEET.filter((q) => variant.phaseOrder.includes(q.phase as LessonPhase));
       const activity = {
         ...PLAN.activity,
-        worksheet: kept.length > 0 ? kept : [Q({ key: "_gu38_gallery_only", phase: "gallery", label: "", kind: "note" })],
+        /*
+         * 12/11 1-1 4교시 긴급: 게임 보기 카드(CardNews)는 활동지 문항으로 칸을 그린다. 문항을 다 빼면 게임 이름·
+         * 실행 단추가 안 떴다. 그래서 감상 카드 칸(이름·소개·게임)을 감상 단계(gallery) 문항으로 둔다
+         * (감상 전용 단계라 학생에게 활동지로는 안 뜨고, 교사 단추도 안 생긴다).
+         */
+        worksheet:
+          kept.length > 0
+            ? kept
+            : WORKSHEET.filter((q) => ["gu36_title", "gu36_howto", "gu36_html"].includes(q.key)).map((q) => ({
+                ...q,
+                phase: "gallery" as LessonPhase,
+              })),
       };
       await session.ref.update({ phaseLabels: variant.phaseLabels, activity });
       applied += 1;
