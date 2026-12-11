@@ -158,7 +158,7 @@ export function VibeCodePanel({
   const [copied, setCopied] = useState(false);
   const [promptCopied, setPromptCopied] = useState(false);
   /** 붙여넣는 내 코드 상한 - html 은 한 파일이 길다(서버 vibe-code.ts codeLimitOf 와 같게) */
-  const mineLimit = target === "html" ? 40000 : 6000;
+  const mineLimit = target === "html" ? 120000 : 6000;
 
   /** 이어서 고칠 코드가 있나 - 이 칸 기록, 없으면 앞 차시 칸 기록(continueRaw). 실제 코드는 서버가 꺼낸다 */
   const hasPrevious =

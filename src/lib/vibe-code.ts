@@ -17,7 +17,8 @@ import "server-only";
 const MODEL = process.env.GEMINI_MODEL || "gemini-flash-latest";
 // 코드가 길면 생성에 시간이 더 걸리므로 타임아웃도 넉넉히. 2026-11-27 교사 결정: 35초 → 90초(긴 프롬프트·긴 코드).
 // 라우트 maxDuration(120초)이 이보다 커야 한다.
-const TIMEOUT_MS = 90_000;
+// 90초 → 240초 (긴 html 게임 전체를 다시 쓰는 데 시간이 걸린다. 라우트 maxDuration 300)
+const TIMEOUT_MS = 240_000;
 
 /** 저장·전송 방어 상한 (비용·Firestore 문서 1MB). */
 // 프롬프트 상한: 500 → 4000자 (34차 ⑤ 구현에서 ①~④ 요약을 통째로 붙여도 안 잘리게, 2026-11-27)
@@ -32,6 +33,8 @@ export interface VibeCodeResult {
   code: string;
   /** 무엇을 바꿨는지 쉬운 설명 (거절 사유도 여기로 온다) */
   explanation: string;
+  /** 응답이 중간에 끊겼다(출력 상한·코드 상한·닫는 태그 없음). 라우트는 이걸 저장하지 않는다 */
+  truncated?: boolean;
 }
 
 /** vibe_code 대상 — turtle(22차 똥피하기) / microbit(25차 만보기 MakeCode Python). 안 주면 turtle. */
@@ -44,7 +47,8 @@ export type VibeTarget = "turtle" | "microbit" | "html";
 export function codeLimitOf(target: VibeTarget): number {
   return target === "html" ? HTML_MAX_CODE : MAX_CODE_OUT;
 }
-const HTML_MAX_CODE = 40000;
+// 40000 → 120000 (38차 체스 게임이 4만 자에서 잘려 저장되던 문제, 2026-12-11)
+const HTML_MAX_CODE = 120000;
 
 /**
  * 25차 만보기 기본 코드 — AI가 '여기에 기능을 더한' 전체 프로그램을 만들 바탕 (MakeCode static Python).
@@ -348,10 +352,17 @@ function parseOutput(text: string, target: VibeTarget = "turtle"): VibeCodeResul
     : text.match(/```(?:python|py)?\s*\n([\s\S]*?)```/i);
   let code = "";
   let rest = text;
+  let truncated = false;
   if (fence) {
     code = fence[1].trim();
     rest = (text.slice(0, fence.index) + text.slice((fence.index ?? 0) + fence[0].length)).trim();
+  } else if (/```(?:html|python|py)?\s*\n/i.test(text)) {
+    // 여는 ``` 만 있고 닫는 ``` 가 없다 - 코드 도중에 끊긴 응답
+    truncated = true;
   }
+  // 잘라서 저장하면 게임이 깨진다(38차 체스). 상한을 넘거나 html 이 안 닫혔으면 잘린 것으로 본다
+  if (code.length > codeLimitOf(target)) truncated = true;
+  if (target === "html" && code && !/<\/html>\s*$/i.test(code)) truncated = true;
   // '설명:' 뒤만 설명으로. 없으면 코드 블록 밖 텍스트 전부를 설명으로.
   const marker = rest.indexOf("설명:");
   const explanation = (marker >= 0 ? rest.slice(marker + 3) : rest).trim();
@@ -361,6 +372,7 @@ function parseOutput(text: string, target: VibeTarget = "turtle"): VibeCodeResul
       0,
       MAX_EXPLAIN_OUT,
     ),
+    ...(truncated ? { truncated: true } : {}),
   };
 }
 
@@ -401,12 +413,18 @@ export async function vibeCodeGenerate(input: {
     );
     if (!response.ok) return null;
     const payload = (await response.json()) as {
-      candidates?: { content?: { parts?: { text?: string }[] } }[];
+      candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] }; finishReason?: string }[];
     };
-    const text = (payload.candidates?.[0]?.content?.parts ?? [])
+    const candidate = payload.candidates?.[0];
+    const text = (candidate?.content?.parts ?? [])
+      .filter((p) => !p.thought)
       .map((p) => p.text ?? "")
       .join("")
       .trim();
+    // 출력 상한에 걸려 끊긴 응답은 저장하지 않게 표시한다
+    if (candidate?.finishReason === "MAX_TOKENS") {
+      return { code: "", explanation: "", truncated: true };
+    }
     if (!text) return null;
     return parseOutput(text, input.target ?? "turtle");
   } catch {

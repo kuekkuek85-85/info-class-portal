@@ -10,8 +10,8 @@ import { activityIdFor } from "@/lib/gallery";
 import { readStudentSession } from "@/lib/session";
 import type { WorksheetQuestion } from "@/lib/types";
 
-/** AI 응답을 90초까지 기다린다(vibe-code.ts TIMEOUT_MS). 함수 시간 상한을 그보다 넉넉히 둔다 */
-export const maxDuration = 120;
+/** AI 응답을 240초까지 기다린다(vibe-code.ts TIMEOUT_MS). 함수 시간 상한을 그보다 넉넉히 둔다 */
+export const maxDuration = 300;
 import {
   codeLimitOf,
   MICROBIT_MANBOGI_BASE,
@@ -45,6 +45,11 @@ const MAX_PROMPT = 4000;
 const MAX_ENTRIES = 12;
 /** html 게임(36차) 기록은 한 개가 수만 자라 최근 6개만 (6 x 4만 + 붙여넣은 코드 < 1MB) */
 const HTML_MAX_ENTRIES = 6;
+/**
+ * 기록 JSON 바이트 상한. html 한 개가 12만 자까지 커질 수 있어 개수만으로는 1MB 를 못 막는다.
+ * 기록 550KB + 저장 칸 gu36_html 12만 자 + 나머지 답 < 1MB (최소 최신 1개는 늘 남긴다)
+ */
+const LOG_MAX_BYTES = 550_000;
 /** '내 코드로 이어서' 에 붙여넣을 수 있는 최대 길이 (vibe-code.ts 의 MAX_BASE_CODE 와 같다) */
 const MAX_MINE_CODE = 6000;
 
@@ -175,6 +180,15 @@ export async function POST(request: Request) {
       }).catch(() => undefined);
       return fail("server_error", "AI가 잠시 코드를 만들지 못하고 있어요. 조금 뒤에 다시 보내 보세요.");
     }
+    // 끊긴 코드는 저장하지 않는다 - 저장하면 게임이 깨진다(38차 체스, 2026-12-11)
+    if (result.truncated) {
+      await logAiCall({
+        studentId: me.studentId,
+        lessonNo: session.lessonNo,
+        feature: "vibe_code_truncated",
+      }).catch(() => undefined);
+      return fail("server_error", "코드가 너무 길어 끊겼어요. 다시 시도하거나 바꿀 부분만 짧게 요청해요.");
+    }
 
     // 생성에 수십 초 걸린다 - 그사이 바뀌었을 수 있으니 기록을 새로 읽는다.
     const fresh = await ensureArtifact({
@@ -193,12 +207,13 @@ export async function POST(request: Request) {
       ...(question.vibeContinue ? { from } : {}),
       ...(startCode ? { startCode } : {}),
     };
-    const log: VibeCodeLog = {
-      // 오래된 것부터 버리고 최신 MAX_ENTRIES 개만 남긴다 (Firestore 문서 방어).
-      // html 은 한 기록이 수만 자라 더 적게 남긴다(문서 1MB 방어)
-      entries: [...latestLog.entries, entry].slice(target === "html" ? -HTML_MAX_ENTRIES : -MAX_ENTRIES),
-      updatedAt: now,
-    };
+    // 오래된 것부터 버리고 최신 MAX_ENTRIES 개만 남긴다 (Firestore 문서 방어).
+    // html 은 한 기록이 수만 자라 더 적게 남기고, 바이트로도 LOG_MAX_BYTES 안에 들게 오래된 것부터 더 버린다(문서 1MB 방어)
+    let entries = [...latestLog.entries, entry].slice(target === "html" ? -HTML_MAX_ENTRIES : -MAX_ENTRIES);
+    while (entries.length > 1 && Buffer.byteLength(JSON.stringify(entries), "utf8") > LOG_MAX_BYTES) {
+      entries = entries.slice(1);
+    }
+    const log: VibeCodeLog = { entries, updatedAt: now };
     // 이 키 하나만 merge 로 쓴다 - answers 전체를 펼쳐 쓰면 생성 중에 학생이 저장한 다른 답을 옛 값으로 덮는다.
     await updateArtifact(fresh.id, { answers: { [key]: JSON.stringify(log) } });
     await logAiCall({

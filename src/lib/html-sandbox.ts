@@ -17,7 +17,8 @@ export const SANDBOX_CSP =
 const CSP_META = `<meta http-equiv="Content-Security-Policy" content="${SANDBOX_CSP}">`;
 
 /** 저장·실행할 HTML 의 최대 길이 (Firestore 문서 1MB 안에서 넉넉히) */
-export const HTML_MAX_LENGTH = 50000;
+// 50000 → 120000 (38차 체스 게임이 4만 자를 넘어 잘리던 문제, 2026-12-11)
+export const HTML_MAX_LENGTH = 120000;
 
 /**
  * 학생 HTML 앞에 CSP 를 끼운다. <head> 가 있으면 그 바로 뒤, 없으면 맨 앞에.

@@ -163,7 +163,7 @@ const WORKSHEET: WorksheetQuestion[] = [
     hint: "「AI가 만든 마지막 코드 가져오기」 → 「새 탭에서 게임하기」로 끝까지 해 봐요. 끝나면 이 탭으로 돌아와요.",
     kind: "html_play",
     htmlFromVibeKey: "gu36_vibe",
-    maxLength: 50000,
+    maxLength: 120000,
   }),
   // 후보 학생도 다 고치면 바로 다른 반 게임 도전 (12/11 교사: 잠금 없이 늘 열어 두고 고치기를 먼저)
   Q({

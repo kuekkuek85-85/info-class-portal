@@ -49,7 +49,7 @@ export function HtmlPlayField({
         reported.current = "";
       });
   };
-  const limit = maxLength || 50000;
+  const limit = maxLength || 120000;
 
   return (
     <div className="flex flex-col gap-3">
