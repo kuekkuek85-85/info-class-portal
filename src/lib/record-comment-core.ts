@@ -23,7 +23,8 @@ export const SUBJECT_SCOPES: SubjectScope[] = [
       label: `정보 ${classNo}반`,
       kind: "info",
       classNo,
-      maxLessonNo: 22,
+      // 22 → 35 (2026-12-11 교사 요청: 수행평가1 디지털 시민 리포트 + 수행평가2 피지컬 컴퓨팅 프로젝트(33~35차)로 쓴다)
+      maxLessonNo: 35,
     }),
   ),
   // 선택과목은 분반(화/목)별로 따로 낸다 — 한 학생은 한 분반에만 있어 겹치지 않는다.
@@ -82,11 +83,97 @@ export function isSensitiveSubject(scope: SubjectScope): boolean {
 export interface StudentSessionRecord {
   lessonNo: number;
   title: string;
+  /** 이 차시의 활동 통 (정보 수행평가 근거를 고를 때 쓴다) */
+  activityId?: string;
   activityLabels: string[];
   written: boolean;
   reflectionAnswers: string[];
-  worksheetAnswers: { label: string; value: string }[];
+  /** key 는 정보 수행평가 근거를 고를 때 쓴다 (프롬프트에는 label·value 만 나간다) */
+  worksheetAnswers: { key?: string; label: string; value: string }[];
 }
+
+/**
+ * 정보 과목 생기부 = 수행평가 두 개를 2문장씩, 모두 4문장 (2026-12-11 교사 확정).
+ * 각 수행평가의 근거는 학생 작품(artifact)의 아래 칸들이다. 활동 통(activityId) + 칸(key) 으로 고른다.
+ */
+export const INFO_PERFORMANCE = [
+  {
+    name: "수행평가1 디지털 시민 리포트",
+    /** 이 차시 범위에 쓴 기록이 있으면 '참여는 함' 으로 본다 (제출물이 없을 때 대체 근거) */
+    lessons: [6, 11] as const,
+    sources: [
+      // 리포트 ① 진로 기사 (6~8차, career-plan)
+      { activityId: "career-plan", keys: ["news_title", "news_scene", "news_change", "news_real", "news_interview", "news_caption"] },
+      // 리포트 ② 디지털 윤리 사례 (11차, digital-ethics)
+      { activityId: "digital-ethics", keys: ["de11_case", "de11_cause", "de11_cope", "de11_prevent_self", "de11_prevent_group", "de11_reflect"] },
+    ],
+  },
+  {
+    name: "수행평가2 피지컬 컴퓨팅 프로젝트",
+    lessons: [33, 35] as const,
+    sources: [
+      // 마이크로비트 자기 프로젝트 (33~35차, microbit-makecode)
+      {
+        activityId: "microbit-makecode",
+        keys: [
+          "mb33_who", "mb33_when", "mb33_what", "mb33_state_now", "mb33_state_goal",
+          "mb33_in", "mb33_out", "mb33_func", "mb33_algo",
+          "mb34_impl", "mb34_missed", "mb35_test_ok", "mb35_test_fix",
+        ],
+      },
+    ],
+  },
+] as const;
+
+/** 제출물이 없고 그 단원 참여 기록도 없을 때 문구에 남기는 표시 - 교사가 보고 고친다 */
+export const MISSING_MARK = (name: string) => `[확인 필요: ${name} 제출물 없음]`;
+
+/**
+ * 정보 과목 요약: 수행평가 두 덩어리로 나눠 그 학생의 제출물만 싣는다.
+ * 같은 활동 통을 여러 차시가 써서 같은 칸이 여러 번 나오므로 칸마다 한 번만 싣는다.
+ * 제출물이 없으면 '없음' 과 그 단원 참여 여부만 적는다 (AI 가 내용을 지어내지 않게).
+ */
+export function summarizeInfoPerformance(records: StudentSessionRecord[]): string {
+  const lines: string[] = [];
+  for (const pa of INFO_PERFORMANCE) {
+    lines.push(`[${pa.name}]`);
+    const seen = new Set<string>();
+    for (const source of pa.sources) {
+      const allowed = new Set<string>(source.keys);
+      for (const r of records) {
+        if (r.activityId !== source.activityId) continue;
+        for (const w of r.worksheetAnswers) {
+          if (!w.key || !allowed.has(w.key) || seen.has(w.key) || !w.value.trim()) continue;
+          seen.add(w.key);
+          lines.push(`  ${w.label}: ${clip(w.value)}`);
+        }
+      }
+    }
+    if (seen.size === 0) {
+      const [from, to] = pa.lessons;
+      const joined = records.some((r) => r.written && r.lessonNo >= from && r.lessonNo <= to);
+      lines.push(
+        joined
+          ? "  제출물 없음 (이 단원 수업 활동에는 참여함)"
+          : `  제출물 없음 (이 단원 참여 기록도 없음) - 표시: ${MISSING_MARK(pa.name)}`,
+      );
+    }
+  }
+  return fixActivityNames(lines.join("\n"));
+}
+
+/** 정보 과목 4문장 형식 지시 - [기재 요령]의 분량(약 2문장·200자)보다 앞선다 */
+const INFO_FORMAT_RULE = [
+  "[정보 과목 형식] 이 형식이 [기재 요령]의 분량 규칙보다 앞선다.",
+  "- 모두 4문장. 1·2문장은 수행평가1 디지털 시민 리포트, 3·4문장은 수행평가2 피지컬 컴퓨팅 프로젝트를 쓴다.",
+  "- 각 문장은 '~함'으로 끝내고, 줄바꿈 없이 띄어쓰기 한 칸으로 이어 쓴다. 공백 포함 350자 안팎.",
+  "- 학생 제출물에 있는 주제·내용·만든 것·기능·과정만 근거로 쓴다. 없는 내용은 지어내지 않는다.",
+  "- '제출물 없음 (이 단원 수업 활동에는 참여함)'이면 그 2문장은 내용 없이 수업 참여 사실만 쓴다.",
+  "- '제출물 없음 (이 단원 참여 기록도 없음)'이면 그 2문장 대신 요약에 적힌 '[확인 필요: ...]' 표시를 그대로 한 번만 쓴다.",
+].join("\n");
+
+/** 정보 과목 문구 글자 수 상한 (4문장). NEIS 세특 1500바이트(한글 약 500자) 안에 넉넉히 든다 */
+export const INFO_COMMENT_MAX = 400;
 
 /** 프롬프트에 넣는 학생 글 한 덩어리의 길이 상한 */
 const MAX_TEXT = 300;
@@ -162,6 +249,8 @@ export function buildCommentPrompt(
   summary: string,
   sensitive: boolean,
   guidelines?: string,
+  /** "info-pa" 면 정보 과목 수행평가 4문장 형식을 덧붙인다 */
+  format?: "info-pa",
 ): string {
   const rulesBlock = guidelines && guidelines.trim() ? guidelines.trim() : FALLBACK_RULES;
   return [
@@ -172,6 +261,7 @@ export function buildCommentPrompt(
     rulesBlock,
     "",
     STYLE_RULE,
+    ...(format === "info-pa" ? ["", INFO_FORMAT_RULE] : []),
     ...(sensitive ? ["", `[주의] ${SENSITIVE_RULE}`] : []),
     "",
     "[활동 기록]",

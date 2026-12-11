@@ -7,8 +7,10 @@ import { listArtifacts, listReflections } from "./db";
 import {
   buildCommentPrompt,
   capComment,
+  INFO_COMMENT_MAX,
   isSensitiveSubject,
   summarizeForPrompt,
+  summarizeInfoPerformance,
   type StudentSessionRecord,
   type SubjectScope,
 } from "./record-comment-core";
@@ -120,13 +122,14 @@ function recordOf(data: SessionData, studentId: string, sensitive: boolean): Stu
   const artifact = artifacts.find((a) => a.studentId === studentId);
   const worksheetAnswers = artifact
     ? questions
-        .map((q) => ({ label: q.label, value: (artifact.answers?.[q.key] ?? "").trim() }))
+        .map((q) => ({ key: q.key, label: q.label, value: (artifact.answers?.[q.key] ?? "").trim() }))
         .filter((w) => w.value.length > 0)
     : [];
 
   return {
     lessonNo: session.lessonNo,
     title: session.title,
+    activityId: session.activity?.activityId,
     activityLabels: questions.slice(0, MAX_LABELS).map((q) => shortLabel(q.label)),
     written: reflectionAnswers.length > 0 || worksheetAnswers.length > 0,
     // 민감 과목은 작성 여부만 남기고 학생 글은 메모리에도 들고 나가지 않는다
@@ -241,13 +244,15 @@ export async function generateComment(
   }
 
   const sensitive = isSensitiveSubject(scope);
-  const summary = summarizeForPrompt(records, sensitive);
+  // 정보 과목은 수행평가1·2 제출물만 근거로 4문장 (2026-12-11 교사 확정). 다른 과목은 예전 그대로
+  const info = scope.kind === "info";
+  const summary = info ? summarizeInfoPerformance(records) : summarizeForPrompt(records, sensitive);
   const comment = await callGemini(
-    buildCommentPrompt(scope.label, summary, sensitive, loadGuidelines()),
+    buildCommentPrompt(scope.label, summary, sensitive, loadGuidelines(), info ? "info-pa" : undefined),
   );
 
   if (comment !== null) {
-    const text = capComment(comment);
+    const text = capComment(comment, info ? INFO_COMMENT_MAX : undefined);
     if (text) return { text, source: "ai" };
   }
   return { text: sensitive ? SENSITIVE_FALLBACK : "", source: "fallback" };

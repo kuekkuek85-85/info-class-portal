@@ -2,12 +2,39 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   sessionInScope, getSubjectScope, summarizeForPrompt, recordCommentsCsv, capComment,
+  summarizeInfoPerformance, buildCommentPrompt, INFO_COMMENT_MAX,
 } from "./record-comment-core.ts";
 
-test("정보: 22차 포함, 23차(마이크로비트) 제외", () => {
+test("정보: 수행평가2(33~35차)까지 포함, 36차 제외", () => {
   const info = getSubjectScope("info-2")!;
-  assert.equal(sessionInScope({ classNo: 2, lessonNo: 22 }, info), true);
-  assert.equal(sessionInScope({ classNo: 2, lessonNo: 23 }, info), false);
+  assert.equal(sessionInScope({ classNo: 2, lessonNo: 35 }, info), true);
+  assert.equal(sessionInScope({ classNo: 2, lessonNo: 36 }, info), false);
+});
+test("정보 요약: 수행평가 칸만 싣고 다른 칸·다른 활동은 뺀다, 같은 칸은 한 번만", () => {
+  const out = summarizeInfoPerformance([
+    { lessonNo: 7, title: "리포트 쓰기", activityId: "career-plan", activityLabels: [], written: true, reflectionAnswers: ["성찰글"],
+      worksheetAnswers: [{ key: "news_title", label: "기사 제목", value: "가상 제목 A" }, { key: "job", label: "직업", value: "빼야 할 값" }] },
+    { lessonNo: 8, title: "리포트 마감", activityId: "career-plan", activityLabels: [], written: true, reflectionAnswers: [],
+      worksheetAnswers: [{ key: "news_title", label: "기사 제목", value: "가상 제목 A" }] },
+    { lessonNo: 34, title: "프로젝트", activityId: "microbit-makecode", activityLabels: [], written: true, reflectionAnswers: [],
+      worksheetAnswers: [{ key: "mb34_impl", label: "구현한 기능", value: "흔들면 피하기 게임 시작" }] },
+  ]);
+  assert.ok(out.includes("[수행평가1 디지털 시민 리포트]") && out.includes("[수행평가2 피지컬 컴퓨팅 프로젝트]"));
+  assert.equal(out.split("가상 제목 A").length - 1, 1);
+  assert.ok(!out.includes("빼야 할 값") && !out.includes("성찰글"));
+  assert.ok(out.includes("똥 피하기 게임"));
+});
+test("정보 요약: 제출물이 없으면 참여 여부로 대체하거나 확인 필요 표시", () => {
+  const joined = summarizeInfoPerformance([
+    { lessonNo: 9, title: "디지털 윤리", activityId: "digital-ethics", activityLabels: [], written: true, reflectionAnswers: ["x"], worksheetAnswers: [] },
+  ]);
+  assert.ok(joined.includes("이 단원 수업 활동에는 참여함"));
+  assert.ok(joined.includes("[확인 필요: 수행평가2 피지컬 컴퓨팅 프로젝트 제출물 없음]"));
+});
+test("정보 프롬프트는 4문장 형식, 다른 과목은 그대로", () => {
+  assert.ok(buildCommentPrompt("정보 2반", "요약", false, undefined, "info-pa").includes("모두 4문장"));
+  assert.ok(!buildCommentPrompt("진로탐색 화 1기", "요약", false).includes("모두 4문장"));
+  assert.ok(INFO_COMMENT_MAX * 3 <= 1500);
 });
 test("정보: 다른 반·리허설·분반세션 제외", () => {
   const info = getSubjectScope("info-2")!;

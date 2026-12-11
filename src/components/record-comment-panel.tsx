@@ -26,6 +26,9 @@ import { useMemo, useState } from "react";
 
 /** 세특 글자 수 상한. 넘으면 경고색 */
 const LIMIT = 200;
+/** 정보 과목은 수행평가 두 개를 2문장씩 4문장으로 써서 더 길다 (record-comment-core INFO_COMMENT_MAX 와 같게) */
+const INFO_LIMIT = 400;
+const limitOf = (subjectKey: string | null) => (subjectKey?.startsWith("info-") ? INFO_LIMIT : LIMIT);
 const ROUND = "1";
 
 type RowStatus = "none" | "draft" | "edited";
@@ -496,12 +499,12 @@ export function RecordCommentPanel() {
                           <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">
                             <span
                               className={
-                                length > LIMIT ? "rounded bg-coral px-1.5 py-0.5 font-bold" : ""
+                                length > limitOf(row.subjectKey) ? "rounded bg-coral px-1.5 py-0.5 font-bold" : ""
                               }
                             >
                               {length}
                             </span>
-                            <span className="text-muted"> / {LIMIT}</span>
+                            <span className="text-muted"> / {limitOf(row.subjectKey)}</span>
                           </td>
                         </tr>
                       );
@@ -512,7 +515,7 @@ export function RecordCommentPanel() {
 
               <p className="t-caption">
                 「생성」은 그 학생 한 명, 「선택한 학생만 다시 생성」은 체크한 학생만, 「과목 전체 생성」은 이 탭의 모든 학생을 한 번에 만듭니다.
-                글자수는 {LIMIT}자 안팎이 좋아요. 고친 글은 「저장」을 눌러야 남습니다.
+                글자수는 {limitOf(currentKey)}자 안팎이 좋아요. 고친 글은 「저장」을 눌러야 남습니다.
               </p>
             </>
           )}
