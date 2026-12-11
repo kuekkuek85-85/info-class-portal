@@ -2683,6 +2683,8 @@ export interface ArtifactFeedback {
   practiceBest?: number;
   /** 38차 「해봄」: 이 친구 게임을 처음 연 시각 (markPlayed). 글이 없어도 문서가 생긴다 */
   playedAt?: number;
+  /** 38차 연습 최고 기록을 낸 시각 (순위표 동점이면 먼저 낸 사람이 위) */
+  practiceAt?: number;
   /** 교사가 숨김 - 작품 주인에게 안 보인다 (38차, 교사 대시보드에서 하나씩) */
   hiddenByTeacher?: boolean;
   /** 교사 승인 - 세션 feedbackApproval 이 켜져 있으면 승인된 것만 작품 주인에게 보인다. 글을 고치면 풀린다 */

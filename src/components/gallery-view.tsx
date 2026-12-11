@@ -7,6 +7,7 @@ import { CardNews, type CardNewsData } from "@/components/card-news";
 import { usePolled } from "@/lib/use-polled";
 import { BAD_WORD_MESSAGE, findBadWord } from "@/lib/bad-words";
 import { MyFeedbackList } from "@/components/my-feedback-list";
+import { PracticeLeaderboard } from "@/components/practice-leaderboard";
 import { REACTIONS, type WorksheetQuestion } from "@/lib/types";
 import { normalizeUrl, URL_ANSWER_KEYS } from "@/lib/url";
 import { looksLikeHtml } from "@/lib/html-sandbox";
@@ -798,6 +799,8 @@ function DetailModal({
     const values = [saved, work.myPracticeBest].filter((v): v is number => typeof v === "number" && Number.isFinite(v));
     return values.length ? Math.max(...values) : null;
   });
+  // 38차 피드백 17: 새 기록이 저장되면 순위표를 다시 읽는다
+  const [boardKey, setBoardKey] = useState(0);
   /** 38차 피드백 13 「해봄」: ▶ 를 누른 순간 서버에 적고 목록을 다시 읽는다 (새로고침·다른 기기에서도 남는다) */
   async function markPlayed() {
     const response = await fetch("/api/student/feedback", {
@@ -821,7 +824,9 @@ function DetailModal({
         body: JSON.stringify({ artifactId: work.id, practiceBest: score, practiceOnly: true }),
       })
         .then((response) => {
-          if (response.ok && !work.myPlayed) onSaved();
+          if (!response.ok) return;
+          setBoardKey((n) => n + 1);
+          if (!work.myPlayed) onSaved();
         })
         .catch(() => undefined);
     }
@@ -860,6 +865,7 @@ function DetailModal({
                 : `이 게임 내 최고 기록: ${best.toLocaleString()}점 (연습 기록, 자동 저장돼요)`}
             </p>
           )}
+          {practice && !work.isMine && <PracticeLeaderboard artifactId={work.id} refreshKey={boardKey} />}
 
           {/* 38차 내 게임: 피드백 칸 없이 (내 게임에 쓰는 일을 막는다) */}
           {work.isMine ? (

@@ -1,5 +1,6 @@
 "use client";
 
+import { PracticeLeaderboard } from "@/components/practice-leaderboard";
 import { usePolled } from "@/lib/use-polled";
 
 /**
@@ -28,7 +29,9 @@ export function MyFeedbackList() {
   const questionLabel = data.feedbackPrompts?.question.label || "개선점";
   return (
     <div className="flex flex-col gap-2">
-      {data.feedbackApproval && <p className="t-caption">선생님이 확인한 피드백이 여기에 나와요.</p>}
+      {/* 38차 피드백 17: 내 게임을 친구들이 얼마나 했는지 순위표로 (받은 피드백 수가 바뀌면 다시 읽는다) */}
+      <PracticeLeaderboard mine refreshKey={data.received.length} />
+      {data.feedbackApproval &&<p className="t-caption">선생님이 확인한 피드백이 여기에 나와요.</p>}
       {rows.length === 0 ? (
         <p className="t-body-sm">
           아직 온 피드백이 없어요. 기다리는 동안 내 게임을 끝까지 해 보고 「점수 전송 확인」이 뜨는지부터 확인해요.

@@ -1,0 +1,67 @@
+import { listFeedbacksFor, studentNameMap } from "@/lib/db";
+import { TEACHER_AUTHOR_ID } from "@/lib/types";
+
+/**
+ * 38차 게임별 연습 순위표 (피드백 17, 12/11 교사 결정: 실명).
+ *
+ * 학생 게임 안의 순위 저장은 sandbox(opaque origin)라 새로고침하면 사라진다. 그래서 포털이 저장한
+ * artifactFeedbacks.practiceBest 를 모아 게임 하나 단위로 순위를 낸다. 1~3반 플레이어 전체가 한 순위.
+ *
+ * 빼는 사람: 게임 제작자 본인, 교사 임시 좌석(번호 30), 테스트 좌석(번호 90 이상), 임시 학생.
+ * 동점이면 그 기록을 먼저 낸 사람(practiceAt)이 위, 시각이 없으면 학번순.
+ * 학생에게는 상위 5명의 반·이름·점수와 내 순위만 돌려준다 (학번·다른 필드는 안 나간다).
+ */
+export interface LeaderRow {
+  rank: number;
+  label: string;
+  score: number;
+}
+
+export interface Leaderboard {
+  top: LeaderRow[];
+  me: { rank: number; score: number } | null;
+  total: number;
+}
+
+function seatNumber(studentId: string): number {
+  return Number(studentId.slice(-2));
+}
+
+export async function practiceLeaderboard(
+  artifactId: string,
+  ownerId: string,
+  meId: string | null,
+  topN = 5,
+): Promise<Leaderboard> {
+  const rows = (await listFeedbacksFor([artifactId])).filter(
+    (row) =>
+      row.artifactId === artifactId &&
+      typeof row.practiceBest === "number" &&
+      row.authorId !== ownerId &&
+      row.authorId !== TEACHER_AUTHOR_ID &&
+      seatNumber(row.authorId) !== 30 &&
+      seatNumber(row.authorId) < 90,
+  );
+  const names = await studentNameMap(rows.map((row) => row.authorId));
+  const ranked = rows
+    .filter((row) => {
+      const student = names.get(row.authorId);
+      return student && !student.temporary;
+    })
+    .sort(
+      (a, b) =>
+        (b.practiceBest ?? 0) - (a.practiceBest ?? 0) ||
+        (a.practiceAt ?? Number.MAX_SAFE_INTEGER) - (b.practiceAt ?? Number.MAX_SAFE_INTEGER) ||
+        a.authorId.localeCompare(b.authorId),
+    );
+  const top = ranked.slice(0, topN).map((row, index) => {
+    const student = names.get(row.authorId)!;
+    return { rank: index + 1, label: `1-${student.classNo} ${student.name}`, score: row.practiceBest ?? 0 };
+  });
+  const at = meId ? ranked.findIndex((row) => row.authorId === meId) : -1;
+  return {
+    top,
+    me: at >= 0 ? { rank: at + 1, score: ranked[at].practiceBest ?? 0 } : null,
+    total: ranked.length,
+  };
+}

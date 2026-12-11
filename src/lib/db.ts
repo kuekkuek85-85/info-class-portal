@@ -1279,6 +1279,8 @@ export async function upsertFeedback(
   if (input.practiceBest !== undefined) {
     const prev = existing.data()?.practiceBest;
     patch.practiceBest = typeof prev === "number" ? Math.max(prev, input.practiceBest) : input.practiceBest;
+    // 순위표 동점 처리용: 기록이 실제로 오른 때만 시각을 남긴다
+    if (typeof prev !== "number" || input.practiceBest > prev) patch.practiceAt = now;
   }
   // 글을 고치면 교사 승인을 다시 받는다 (38차 승인 모드 - 승인 뒤 바꿔 쓰는 것을 막는다)
   if (input.foundTech !== undefined || input.question !== undefined || input.good !== undefined) {
@@ -1333,8 +1335,8 @@ export async function recordPracticeBest(
     tx.set(
       ref,
       existing.exists
-        ? { practiceBest: score, ...(data?.playedAt ? {} : { playedAt: now }) }
-        : { ...input, createdAt: now, updatedAt: now, playedAt: now, practiceBest: score },
+        ? { practiceBest: score, practiceAt: now, ...(data?.playedAt ? {} : { playedAt: now }) }
+        : { ...input, createdAt: now, updatedAt: now, playedAt: now, practiceBest: score, practiceAt: now },
       { merge: true },
     );
     return score;
