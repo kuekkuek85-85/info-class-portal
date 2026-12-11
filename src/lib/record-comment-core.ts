@@ -101,6 +101,14 @@ function clip(text: string): string {
  * sensitive=true 이면 제목·활동 이름·작성 여부·참여 횟수만 쓰고,
  * 학생이 쓴 글(reflectionAnswers, worksheetAnswers.value)은 읽지 않는다.
  */
+/**
+ * 생기부에 쓰는 활동 이름을 교사가 정한 꼴로 맞춘다 (2026-12-11 교사 요청).
+ * 「피하기 게임」은 「똥 피하기 게임」으로. 이미 '똥'이 붙은 것은 그대로 둬서 '똥 똥'이 되지 않게 한다.
+ */
+export function fixActivityNames(text: string): string {
+  return text.replace(/(똥\s*)?피하기\s*게임/g, (match, ddong) => (ddong ? match : "똥 피하기 게임"));
+}
+
 export function summarizeForPrompt(records: StudentSessionRecord[], sensitive: boolean): string {
   const lines: string[] = [`참여 ${records.length}회`];
   for (const r of records) {
@@ -114,7 +122,7 @@ export function summarizeForPrompt(records: StudentSessionRecord[], sensitive: b
       if (w.value.trim()) lines.push(`  ${w.label}: ${clip(w.value)}`);
     }
   }
-  return lines.join("\n");
+  return fixActivityNames(lines.join("\n"));
 }
 
 /**
@@ -139,7 +147,8 @@ const FALLBACK_RULES = [
  */
 const STYLE_RULE =
   "[문체] 번역투('~ 제작을 계획함', '~에 대한 ~을 수행함', '~를 통해 ~을 진행함', '~하는 것을') 대신 동사를 살린 자연스러운 우리말로 쓴다. " +
-  "리스트·코드·프로그램·디버깅·프롬프트·알고리즘·게임·블록 같은 흔한 영어 외래어는 우리말로 바꾸지 않는다.";
+  "리스트·코드·프로그램·디버깅·프롬프트·알고리즘·게임·블록 같은 흔한 영어 외래어는 우리말로 바꾸지 않는다. " +
+  "피하기 게임 활동은 늘 '똥 피하기 게임'으로 쓴다.";
 
 /** 마음 톡톡 등 민감 과목 프롬프트에 늘 덧붙이는 가드 — 기재 요령 파일 편집과 무관하게 코드로 보장. */
 const SENSITIVE_RULE = "학생의 감정·속마음은 쓰지 말고 활동 사실만 쓴다.";
@@ -175,7 +184,7 @@ export function buildCommentPrompt(
 /** 줄바꿈·연속 공백을 한 칸으로 모으고, 상한(기본 200자)을 넘으면 마지막 '함'/문장부호 경계에서 자른다. */
 export function capComment(text: string, max = 200): string {
   // 생기부 문구는 줄바꿈 없이 문장 사이를 띄어쓰기 한 칸으로 잇는다.
-  const t = text.replace(/\s+/g, " ").trim();
+  const t = fixActivityNames(text.replace(/\s+/g, " ").trim());
   if (t.length <= max) return t;
   const head = t.slice(0, max);
   const cut = Math.max(head.lastIndexOf("함"), head.lastIndexOf("."), head.lastIndexOf("!"), head.lastIndexOf("?"), head.lastIndexOf("。"));

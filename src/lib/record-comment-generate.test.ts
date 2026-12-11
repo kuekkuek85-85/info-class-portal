@@ -1,6 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildCommentPrompt } from "./record-comment-core.ts";
+import { buildCommentPrompt, capComment, fixActivityNames } from "./record-comment-core.ts";
+
+test("피하기 게임은 똥 피하기 게임으로, 이미 붙은 것은 겹치지 않게", () => {
+  assert.equal(fixActivityNames("피하기 게임을 만듦"), "똥 피하기 게임을 만듦");
+  assert.equal(fixActivityNames("똥 피하기 게임을 만듦"), "똥 피하기 게임을 만듦");
+  assert.equal(fixActivityNames("똥피하기 게임"), "똥피하기 게임");
+  assert.equal(capComment("파이썬 피하기게임을 고침."), "파이썬 똥 피하기 게임을 고침.");
+});
 
 test("프롬프트는 현재형 ~함·2줄·관찰사실·나열금지를 지시한다", () => {
   const p = buildCommentPrompt("정보 2반", "7차시 디지털 시민: 출처를 밝힘", false);
