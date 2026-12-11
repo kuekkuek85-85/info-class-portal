@@ -30,7 +30,8 @@ export async function candidatesOfClasses(
   const rows: ClassCandidate[] = [];
   for (const classKey of classKeys) {
     const result = await getGameVoteResult(activityId, classKey);
-    for (const row of result?.selected ?? []) {
+    // excluded(목록에서 뺀 대표 게임)는 건너뛴다
+    for (const row of (result?.selected ?? []).filter((item) => !item.excluded)) {
       const artifact = await getArtifact(activityId, row.studentId);
       if (!artifact || artifact.id !== row.artifactId) continue;
       const live = (artifact.answers?.[titleKey] ?? "").trim().slice(0, 60);

@@ -32,7 +32,8 @@ async function load(session: ClassSession) {
   const config = voteConfigOf(session);
   if (!activityId || !config) return null;
   const result = await getGameVoteResult(activityId, voteClassKey(session));
-  const selected = result?.selected ?? [];
+  // 38차: 목록에서 뺀(excluded) 대표 게임은 교사 패널에서도 안 보인다 (피드백 데이터는 그대로)
+  const selected = (result?.selected ?? []).filter((row) => !row.excluded);
   const feedbacks = (await listFeedbacksFor(selected.map((row) => row.artifactId))).filter(hasText);
   return { activityId, config, selected, feedbacks };
 }

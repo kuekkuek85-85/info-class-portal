@@ -333,7 +333,7 @@ export async function GET(request: Request) {
     const candidateIds = cross
       ? new Set(crossRows.map((row) => row.artifact.id))
       : session.activity?.galleryVoteCandidates
-      ? new Set(ownSelected.map((row) => row.artifactId))
+      ? new Set(ownSelected.filter((row) => !row.excluded).map((row) => row.artifactId))
       : null;
     /*
      * 38차 피드백 7(12/11 교사: "꼭 보기 off, 어차피 다 봐야 하니까"): galleryNoAssign 이면 꼭 보기 배정 없이
@@ -518,7 +518,8 @@ export async function GET(request: Request) {
     // 38차: 내 게임(대표 후보)은 맨 앞에 「내 게임」으로
     const works = [...ordered.filter((card) => card.isMine), ...listed.filter((card) => !card.isMine)];
     // 내 카드를 목록에서 빼는 차시(noAssign)도 있어 목록이 아니라 투표 결과로 본다
-    const amCandidate = Boolean(mine && candidateIds?.has(mine.id));
+    // 목록에서 뺀(excluded) 대표 게임을 만든 학생도 역할은 대표 학생 그대로
+    const amCandidate = Boolean(mine && (candidateIds?.has(mine.id) || ownSelected.some((row) => row.artifactId === mine.id)));
 
     /*
      * 38차 악플 막기: 교사가 숨긴 피드백은 작품 주인에게 안 간다. 승인 모드(session.feedbackApproval)면

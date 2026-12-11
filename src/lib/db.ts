@@ -2648,7 +2648,19 @@ export interface GameVoteResultDoc {
   classKey: string;
   sessionId: string;
   /** 대표 게임, 등수 차례. 등수 topN 이내 전부(5등 동점이면 공동 5등 모두), 0표 제외. joint = 공동 등수 */
-  selected: { artifactId: string; studentId: string; title: string; votes: number; rank: number; joint?: boolean }[];
+  selected: {
+    artifactId: string;
+    studentId: string;
+    title: string;
+    votes: number;
+    rank: number;
+    joint?: boolean;
+    /**
+     * 38차 대표 게임 목록에서 뺀다 (12/11 교사: 실행이 안 되는 게임). 투표 결과·작품·피드백은 그대로 두고,
+     * 목록·개수·교사 후보 패널·승인 피드에서만 빠진다. 만든 학생의 「내 게임 고치기」는 남는다.
+     */
+    excluded?: boolean;
+  }[];
   /** 그때까지 투표한 학생 수 */
   voterCount: number;
   savedAt: number;
