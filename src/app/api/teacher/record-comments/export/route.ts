@@ -26,7 +26,8 @@ export async function GET(request: Request) {
 
     const saved = (await listRecordComments(round))
       // 빈 문구는 내보낼 게 없다
-      .filter((c) => c.text.trim() !== "")
+      // 우수 지정만 든 문서(문구 없음)도 있으니 text 가 없을 수 있다
+      .filter((c) => (c.text ?? "").trim() !== "")
       .filter((c) => subjectKey === "all" || c.subjectKey === subjectKey);
     const names = await studentNameMap(saved.map((c) => c.studentId));
 

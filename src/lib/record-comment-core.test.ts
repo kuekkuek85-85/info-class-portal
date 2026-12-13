@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   sessionInScope, getSubjectScope, summarizeForPrompt, recordCommentsCsv, capComment,
-  summarizeInfoPerformance, buildCommentPrompt, INFO_COMMENT_MAX,
+  summarizeInfoPerformance, buildCommentPrompt, INFO_COMMENT_MAX, analyzeMakecode, scoreExcellence,
+  pickExcellent, EXCELLENT_MAX, EXCELLENT_MIN,
 } from "./record-comment-core.ts";
 
 test("정보: 수행평가2(33~35차)까지 포함, 36차 제외", () => {
@@ -10,30 +11,70 @@ test("정보: 수행평가2(33~35차)까지 포함, 36차 제외", () => {
   assert.equal(sessionInScope({ classNo: 2, lessonNo: 35 }, info), true);
   assert.equal(sessionInScope({ classNo: 2, lessonNo: 36 }, info), false);
 });
-test("정보 요약: 수행평가 칸만 싣고 다른 칸·다른 활동은 뺀다, 같은 칸은 한 번만", () => {
+const rec = (lessonNo: number, activityId: string, answers: [string, string][], extra: object = {}) => ({
+  lessonNo, title: "t", activityId, activityLabels: [], written: true, reflectionAnswers: ["성찰글"],
+  worksheetAnswers: answers.map(([key, value]) => ({ key, label: key, value })), ...extra,
+});
+test("정보 요약: 네 덩어리로 나눠 그 칸만 싣고, 같은 칸은 한 번만", () => {
   const out = summarizeInfoPerformance([
-    { lessonNo: 7, title: "리포트 쓰기", activityId: "career-plan", activityLabels: [], written: true, reflectionAnswers: ["성찰글"],
-      worksheetAnswers: [{ key: "news_title", label: "기사 제목", value: "가상 제목 A" }, { key: "job", label: "직업", value: "빼야 할 값" }] },
-    { lessonNo: 8, title: "리포트 마감", activityId: "career-plan", activityLabels: [], written: true, reflectionAnswers: [],
-      worksheetAnswers: [{ key: "news_title", label: "기사 제목", value: "가상 제목 A" }] },
-    { lessonNo: 34, title: "프로젝트", activityId: "microbit-makecode", activityLabels: [], written: true, reflectionAnswers: [],
-      worksheetAnswers: [{ key: "mb34_impl", label: "구현한 기능", value: "흔들면 피하기 게임 시작" }] },
+    rec(5, "career-plan", [["job", "가상 직업 수의사"], ["task1", "빼야 할 값"]]),
+    rec(7, "career-plan", [["news_title", "가상 제목 A"]]),
+    rec(8, "career-plan", [["news_title", "가상 제목 A"]]),
+    rec(11, "digital-ethics", [["de11_cause", "가상 원인"], ["de11_reflect", "가족 이야기"]]),
+    rec(33, "microbit-makecode", [["mb33_what", "가상 문제"]]),
+    rec(34, "microbit-makecode", [["mb34_impl", "흔들면 피하기 게임 시작"]]),
   ]);
-  assert.ok(out.includes("[수행평가1 디지털 시민 리포트]") && out.includes("[수행평가2 피지컬 컴퓨팅 프로젝트]"));
+  for (const n of [1, 2, 3, 4]) assert.ok(out.includes(`[${n}문장 근거:`));
+  assert.ok(!out.includes("[5문장 근거"));
+  assert.ok(out.includes("가상 직업 수의사") && out.includes("가상 원인") && out.includes("가상 문제"));
   assert.equal(out.split("가상 제목 A").length - 1, 1);
-  assert.ok(!out.includes("빼야 할 값") && !out.includes("성찰글"));
+  assert.ok(!out.includes("빼야 할 값") && !out.includes("성찰글") && !out.includes("가족 이야기"));
   assert.ok(out.includes("똥 피하기 게임"));
 });
+test("정보 요약: 코드는 원문 대신 센서·출력 이름만, 우수면 5문장 근거", () => {
+  const code = "def on_gesture_shake():\n    music.play(1)\ninput.on_gesture(Gesture.SHAKE, on_gesture_shake)\nbasic.forever(f)\nif x > 3:\n    basic.show_icon(IconNames.HEART)\n# 비밀 문자열";
+  const out = summarizeInfoPerformance(
+    [rec(34, "microbit-makecode", [], { vibe: [{ key: "mb34_vibe", code, tries: 4, mine: true }] })],
+    { reasons: ["가상 우수 근거"] },
+  );
+  assert.ok(out.includes("가속도 센서") && out.includes("스피커") && out.includes("LED 화면"));
+  assert.ok(!out.includes("비밀 문자열") && !out.includes("on_gesture_shake"));
+  assert.ok(out.includes("[5문장 근거: 우수 학생]") && out.includes("가상 우수 근거"));
+});
+test("analyzeMakecode: 센서·출력·조건·반복", () => {
+  const a = analyzeMakecode("input.on_button_pressed(Button.A, f)\nif input.temperature() > 30:\n    pins.servo_write_pin(AnalogPin.P0, 90)\nbasic.forever(g)");
+  assert.deepEqual(a.sensors, ["버튼", "온도 센서"]);
+  assert.deepEqual(a.actuators, ["서보 모터"]);
+  assert.equal(a.ifs, 1);
+  assert.equal(a.loops, 1);
+});
 test("정보 요약: 제출물이 없으면 참여 여부로 대체하거나 확인 필요 표시", () => {
-  const joined = summarizeInfoPerformance([
+  const out = summarizeInfoPerformance([
     { lessonNo: 9, title: "디지털 윤리", activityId: "digital-ethics", activityLabels: [], written: true, reflectionAnswers: ["x"], worksheetAnswers: [] },
   ]);
-  assert.ok(joined.includes("이 단원 수업 활동에는 참여함"));
-  assert.ok(joined.includes("[확인 필요: 수행평가2 피지컬 컴퓨팅 프로젝트 제출물 없음]"));
+  assert.ok(out.includes("이 단원 수업 활동에는 참여함"));
+  assert.ok(out.includes("[확인 필요: 수행평가2 피지컬 컴퓨팅 프로젝트 제출물 없음]"));
 });
-test("정보 프롬프트는 4문장 형식, 다른 과목은 그대로", () => {
-  assert.ok(buildCommentPrompt("정보 2반", "요약", false, undefined, "info-pa").includes("모두 4문장"));
-  assert.ok(!buildCommentPrompt("진로탐색 화 1기", "요약", false).includes("모두 4문장"));
+test("우수 점수: 빠짐없고 자세하고 AI를 다듬은 학생이 높다, 반마다 10명까지", () => {
+  const long = "가".repeat(300);
+  const full = [
+    rec(5, "career-plan", [["job", long], ["news_title", long], ["news_scene", long], ["news_change", long], ["news_real", long], ["news_interview", long], ["news_caption", long]]),
+    rec(11, "digital-ethics", [["de11_case", long], ["de11_cause", long], ["de11_cope", long], ["de11_prevent_self", long], ["de11_prevent_group", long], ["de11_grill_ans", long]]),
+    rec(35, "microbit-makecode", [["mb33_who", long], ["mb33_when", long], ["mb33_what", long], ["mb33_state_now", long], ["mb33_state_goal", long], ["mb33_in", long], ["mb33_out", long], ["mb33_func", long], ["mb33_algo", long], ["mb34_impl", long], ["mb34_missed", long], ["mb35_test_ok", long], ["mb35_test_fix", long]], { vibe: [{ key: "mb34_vibe", code: "basic.show_icon(1)", tries: 4, mine: false }] }),
+  ];
+  const top = scoreExcellence(full);
+  const thin = scoreExcellence([rec(7, "career-plan", [["news_title", "짧음"]])]);
+  assert.equal(top.score, 100);
+  assert.ok(thin.score < EXCELLENT_MIN && top.reasons.length >= 4);
+  const scores = new Map(Array.from({ length: 15 }, (_, i) => [`1${String(i).padStart(4, "0")}`, 80 + i] as [string, number]));
+  scores.set("19999", 50);
+  const picked = pickExcellent(scores);
+  assert.equal(picked.size, EXCELLENT_MAX);
+  assert.ok(!picked.has("19999") && picked.has("10014"));
+});
+test("정보 프롬프트는 다섯 덩어리 형식, 다른 과목은 그대로", () => {
+  assert.ok(buildCommentPrompt("정보 2반", "요약", false, undefined, "info-pa").includes("5문장 근거"));
+  assert.ok(!buildCommentPrompt("진로탐색 화 1기", "요약", false).includes("5문장 근거"));
   assert.ok(INFO_COMMENT_MAX * 3 <= 1500);
 });
 test("정보: 다른 반·리허설·분반세션 제외", () => {

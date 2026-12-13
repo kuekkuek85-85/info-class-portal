@@ -26,8 +26,8 @@ import { useMemo, useState } from "react";
 
 /** 세특 글자 수 상한. 넘으면 경고색 */
 const LIMIT = 200;
-/** 정보 과목은 수행평가 두 개를 2문장씩 4문장으로 써서 더 길다 (record-comment-core INFO_COMMENT_MAX 와 같게) */
-const INFO_LIMIT = 400;
+/** 정보 과목은 수행평가 두 개를 2문장씩 4문장(우수는 5문장)으로 써서 더 길다 (record-comment-core INFO_COMMENT_MAX 와 같게) */
+const INFO_LIMIT = 450;
 const limitOf = (subjectKey: string | null) => (subjectKey?.startsWith("info-") ? INFO_LIMIT : LIMIT);
 const ROUND = "1";
 
@@ -43,6 +43,15 @@ interface Row {
   name: string;
   text: string;
   status: RowStatus;
+  /** 정보 과목 우수(5문장) 교사 지정. 없으면 자동 추천 */
+  excellent?: boolean;
+}
+
+/** 정보 과목 우수 추천 (읽기만 하는 점수) */
+interface Excellence {
+  score: number;
+  reasons: string[];
+  auto: boolean;
 }
 
 interface GenerateResult {
@@ -76,6 +85,9 @@ export function RecordCommentPanel() {
   const [bulkCount, setBulkCount] = useState(0);
   /** 「선택한 학생만 다시 생성」 체크 (rowKey) */
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  /** 정보 과목 우수 추천 점수 (rowKey). 「우수 추천 보기」를 눌러야 채워진다 */
+  const [excellence, setExcellence] = useState<Record<string, Excellence>>({});
+  const [excellenceBusy, setExcellenceBusy] = useState(false);
 
   const subjects = useMemo(() => {
     const seen = new Map<string, string>();
@@ -119,6 +131,76 @@ export function RecordCommentPanel() {
       }
       return next;
     });
+  }
+
+  const isInfoTab = currentKey?.startsWith("info-") ?? false;
+  /** 우수 여부: 교사 지정이 이기고, 없으면 자동 추천(불러왔을 때만) */
+  const excellentOf = (row: Row) =>
+    row.excellent ?? excellence[rowKey(row.subjectKey, row.studentId)]?.auto ?? false;
+  const excellentCount = tabRows.filter(excellentOf).length;
+
+  /** 반 전체 제출물로 우수 점수를 매겨 본다 (읽기만, AI 안 부름) */
+  async function loadExcellence() {
+    if (!currentKey) return;
+    setExcellenceBusy(true);
+    setError("");
+    try {
+      const response = await fetch("/api/teacher/record-comments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "excellence", round: ROUND, subjectKey: currentKey }),
+      });
+      const body = await response.json();
+      if (!body.ok) {
+        setError(body.message || "우수 추천을 불러오지 못했습니다.");
+        return;
+      }
+      const items = body.items as ({ studentId: string } & Excellence)[];
+      setExcellence((prev) => {
+        const next = { ...prev };
+        for (const item of items) {
+          next[rowKey(currentKey, item.studentId)] = { score: item.score, reasons: item.reasons, auto: item.auto };
+        }
+        return next;
+      });
+    } catch {
+      setError("연결을 확인하고 다시 눌러 주세요.");
+    } finally {
+      setExcellenceBusy(false);
+    }
+  }
+
+  /** 우수 체크를 바꾼다 - 교사 지정으로 저장된다 (문구는 그대로, 다시 생성할 때 5문장에 반영) */
+  async function setExcellent(row: Row, value: boolean) {
+    const before = row.excellent;
+    const update = (v: boolean | undefined) =>
+      setRows((prev) =>
+        (prev ?? []).map((item) =>
+          item.subjectKey === row.subjectKey && item.studentId === row.studentId ? { ...item, excellent: v } : item,
+        ),
+      );
+    update(value);
+    try {
+      const response = await fetch("/api/teacher/record-comments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "setExcellent",
+          round: ROUND,
+          subjectKey: row.subjectKey,
+          studentId: row.studentId,
+          value,
+        }),
+      });
+      const body = await response.json();
+      if (!body.ok) {
+        update(before);
+        setError(body.message || "우수 지정을 저장하지 못했습니다.");
+      }
+    } catch {
+      update(before);
+      setError("연결을 확인하고 다시 눌러 주세요.");
+    }
   }
 
   /** 체크한 학생만 다시 만든다 - 먼저 묻고, 고친 글이 끼어 있으면 한 번 더 묻는다 */
@@ -394,6 +476,16 @@ export function RecordCommentPanel() {
                 >
                   선택한 학생만 다시 생성 ({selectedRows.length}명)
                 </button>
+                {isInfoTab && (
+                  <button
+                    type="button"
+                    onClick={() => void loadExcellence()}
+                    disabled={anyBusy || excellenceBusy}
+                    className="pill pill-secondary t-body-sm disabled:opacity-60"
+                  >
+                    {excellenceBusy ? "점수 매기는 중…" : `우수 추천 보기 (지금 ${excellentCount}명)`}
+                  </button>
+                )}
                 <a
                   href={`${exportBase}&subjectKey=${encodeURIComponent(currentKey ?? "all")}`}
                   className="pill pill-secondary t-body-sm"
@@ -438,6 +530,7 @@ export function RecordCommentPanel() {
                       <th className="px-3 py-2">이름</th>
                       <th className="px-3 py-2">세특</th>
                       <th className="px-3 py-2">상태</th>
+                      {isInfoTab && <th className="px-3 py-2">우수(5문장)</th>}
                       <th className="px-3 py-2 text-right">글자수</th>
                     </tr>
                   </thead>
@@ -496,6 +589,26 @@ export function RecordCommentPanel() {
                             </div>
                           </td>
                           <td className="px-3 py-2 whitespace-nowrap">{statusCell(row)}</td>
+                          {isInfoTab && (
+                            <td className="px-3 py-2 whitespace-nowrap">
+                              <label className="flex items-center gap-1">
+                                <input
+                                  type="checkbox"
+                                  checked={excellentOf(row)}
+                                  onChange={(event) => void setExcellent(row, event.target.checked)}
+                                  disabled={bulkBusy}
+                                  aria-label={`${row.name} 우수`}
+                                />
+                                <span className="t-caption">
+                                  {row.excellent !== undefined
+                                    ? "교사 지정"
+                                    : excellence[key]
+                                      ? `추천 ${excellence[key].score}점`
+                                      : ""}
+                                </span>
+                              </label>
+                            </td>
+                          )}
                           <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">
                             <span
                               className={
@@ -516,6 +629,8 @@ export function RecordCommentPanel() {
               <p className="t-caption">
                 「생성」은 그 학생 한 명, 「선택한 학생만 다시 생성」은 체크한 학생만, 「과목 전체 생성」은 이 탭의 모든 학생을 한 번에 만듭니다.
                 글자수는 {limitOf(currentKey)}자 안팎이 좋아요. 고친 글은 「저장」을 눌러야 남습니다.
+                {isInfoTab &&
+                  " 우수(5문장)는 제출물 점수로 반마다 10명까지 자동 추천하고, 체크를 바꾸면 선생님 지정이 우선해요. 바꾼 뒤 다시 생성해야 문구에 반영돼요."}
               </p>
             </>
           )}

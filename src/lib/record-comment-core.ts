@@ -90,90 +90,229 @@ export interface StudentSessionRecord {
   reflectionAnswers: string[];
   /** key 는 정보 수행평가 근거를 고를 때 쓴다 (프롬프트에는 label·value 만 나간다) */
   worksheetAnswers: { key?: string; label: string; value: string }[];
+  /**
+   * 바이브 코딩 기록 (정보 수행평가2 코드 근거). 코드 원문은 AI 로 보내지 않고
+   * analyzeMakecode 로 뽑은 센서·출력 이름과 다듬은 횟수만 쓴다.
+   */
+  vibe?: { key: string; code: string; tries: number; mine: boolean }[];
 }
 
 /**
- * 정보 과목 생기부 = 수행평가 두 개를 2문장씩, 모두 4문장 (2026-12-11 교사 확정).
- * 각 수행평가의 근거는 학생 작품(artifact)의 아래 칸들이다. 활동 통(activityId) + 칸(key) 으로 고른다.
+ * 정보 과목 생기부 = 다섯 덩어리 (2026-12-13 교사 확정).
+ *  1문장 수행평가1 진로직업 기사 / 2문장 수행평가1 디지털 윤리 /
+ *  3문장 수행평가2 고른 문제·주제 / 4문장 수행평가2 센서·출력과 해결 방식 /
+ *  5문장 우수 학생만 (반마다 10명 안팎).
+ * 근거는 학생 작품(artifact)의 아래 칸들이다. 활동 통(activityId) + 칸(key) 으로 고른다.
  */
-export const INFO_PERFORMANCE = [
+export const INFO_PARTS = [
   {
-    name: "수행평가1 디지털 시민 리포트",
-    /** 이 차시 범위에 쓴 기록이 있으면 '참여는 함' 으로 본다 (제출물이 없을 때 대체 근거) */
-    lessons: [6, 11] as const,
-    sources: [
-      // 리포트 ① 진로 기사 (6~8차, career-plan)
-      { activityId: "career-plan", keys: ["news_title", "news_scene", "news_change", "news_real", "news_interview", "news_caption"] },
-      // 리포트 ② 디지털 윤리 사례 (11차, digital-ethics)
-      { activityId: "digital-ethics", keys: ["de11_case", "de11_cause", "de11_cope", "de11_prevent_self", "de11_prevent_group", "de11_reflect"] },
-    ],
+    no: 1,
+    name: "수행평가1 디지털 시민 리포트 - 진로직업 기사",
+    lessons: [5, 8] as const,
+    activityId: "career-plan",
+    keys: ["job", "news_title", "news_scene", "news_change", "news_real", "news_interview", "news_caption"],
   },
   {
-    name: "수행평가2 피지컬 컴퓨팅 프로젝트",
+    no: 2,
+    name: "수행평가1 디지털 시민 리포트 - 디지털 윤리",
+    lessons: [9, 11] as const,
+    activityId: "digital-ethics",
+    keys: ["de11_case", "de11_cause", "de11_cope", "de11_prevent_self", "de11_prevent_group", "de11_grill_ans"],
+  },
+  {
+    no: 3,
+    name: "수행평가2 피지컬 컴퓨팅 프로젝트 - 고른 문제와 주제",
     lessons: [33, 35] as const,
-    sources: [
-      // 마이크로비트 자기 프로젝트 (33~35차, microbit-makecode)
-      {
-        activityId: "microbit-makecode",
-        keys: [
-          "mb33_who", "mb33_when", "mb33_what", "mb33_state_now", "mb33_state_goal",
-          "mb33_in", "mb33_out", "mb33_func", "mb33_algo",
-          "mb34_impl", "mb34_missed", "mb35_test_ok", "mb35_test_fix",
-        ],
-      },
-    ],
+    activityId: "microbit-makecode",
+    keys: ["mb33_who", "mb33_when", "mb33_what", "mb33_state_now", "mb33_state_goal"],
+  },
+  {
+    no: 4,
+    name: "수행평가2 피지컬 컴퓨팅 프로젝트 - 센서·출력과 해결 방식",
+    lessons: [33, 35] as const,
+    activityId: "microbit-makecode",
+    keys: ["mb33_in", "mb33_out", "mb33_func", "mb33_algo", "mb34_impl", "mb34_missed", "mb35_test_ok", "mb35_test_fix"],
+    /** 이 칸의 바이브 코딩 마지막 코드에서 센서·출력을 뽑는다 */
+    codeKey: "mb34_vibe",
   },
 ] as const;
 
 /** 제출물이 없고 그 단원 참여 기록도 없을 때 문구에 남기는 표시 - 교사가 보고 고친다 */
 export const MISSING_MARK = (name: string) => `[확인 필요: ${name} 제출물 없음]`;
 
+/** MakeCode 파이썬에서 찾는 입력(센서)·출력(액추에이터). 이름은 생기부에 쓸 일반 명칭 */
+const SENSOR_PATTERNS: [RegExp, string][] = [
+  [/input\.(on_gesture|acceleration|rotation|is_gesture)/, "가속도 센서(기울기·흔들기)"],
+  [/input\.(on_button_pressed|button_is_pressed)/, "버튼"],
+  [/input\.temperature/, "온도 센서"],
+  [/input\.light_level/, "빛 센서"],
+  [/input\.(sound_level|on_sound)/, "소리 센서"],
+  [/input\.(compass_heading|magnetic_force)/, "나침반 센서"],
+  [/input\.(on_logo_event|logo_is_pressed)/, "터치 로고"],
+  [/input\.(on_pin_pressed|pin_is_pressed)|pins\.(digital_read_pin|analog_read_pin)/, "핀 입력(외부 센서)"],
+  [/radio\.on_received/, "무선 수신"],
+];
+const ACTUATOR_PATTERNS: [RegExp, string][] = [
+  [/basic\.(show_|plot)|led\.(plot|toggle|unplot|plot_bar_graph)|game\.create_sprite/, "LED 화면"],
+  [/music\.|soundExpression|music_play/, "스피커(소리)"],
+  [/pins\.servo_write_pin/, "서보 모터"],
+  [/pins\.(digital_write_pin|analog_write_pin)/, "핀 출력(외부 장치)"],
+  [/radio\.send_/, "무선 송신"],
+];
+
+/** 바이브 코딩으로 받은 MakeCode 코드에서 쓴 센서·출력·구조를 뽑는다 (코드 원문은 밖으로 안 나간다) */
+export function analyzeMakecode(code: string): { sensors: string[]; actuators: string[]; ifs: number; loops: number } {
+  const pick = (patterns: [RegExp, string][]) => patterns.filter(([re]) => re.test(code)).map(([, name]) => name);
+  return {
+    sensors: pick(SENSOR_PATTERNS),
+    actuators: pick(ACTUATOR_PATTERNS),
+    ifs: (code.match(/^\s*(if|elif)\b/gm) ?? []).length,
+    loops: (code.match(/basic\.forever|^\s*(while|for)\b/gm) ?? []).length,
+  };
+}
+
+/** 칸마다 한 번만, 가장 먼저 나온 값으로 (같은 활동 통을 여러 차시가 쓴다) */
+function answersFor(records: StudentSessionRecord[], activityId: string, keys: readonly string[]) {
+  const allowed = new Set<string>(keys);
+  const seen = new Map<string, { label: string; value: string }>();
+  for (const r of records) {
+    if (r.activityId !== activityId) continue;
+    for (const w of r.worksheetAnswers) {
+      if (!w.key || !allowed.has(w.key) || seen.has(w.key) || !w.value.trim()) continue;
+      seen.set(w.key, { label: w.label, value: w.value });
+    }
+  }
+  return seen;
+}
+
+function vibeFor(records: StudentSessionRecord[], key: string) {
+  for (const r of records) {
+    const hit = r.vibe?.find((v) => v.key === key && v.code.trim());
+    if (hit) return hit;
+  }
+  return undefined;
+}
+
 /**
- * 정보 과목 요약: 수행평가 두 덩어리로 나눠 그 학생의 제출물만 싣는다.
- * 같은 활동 통을 여러 차시가 써서 같은 칸이 여러 번 나오므로 칸마다 한 번만 싣는다.
+ * 우수 판정 점수 (0~100) - 제출물로만 매긴다. 교사가 패널에서 켜고 끌 수 있다.
+ *  · 빠짐없이 냄 (40): 네 덩어리 칸을 채운 비율
+ *  · 자세히 씀 (30): 네 덩어리 글 분량 (1600자면 만점)
+ *  · AI 답을 검토하고 다듬음 (30): AI 질문에 자기 말로 답함(de11_grill_ans), AI가 빠뜨린 점을 짚음(mb34_missed),
+ *    실물 시험 뒤 고침(mb35_test_fix), 바이브 코딩을 3번 넘게 다듬거나 내 코드를 붙여 고침
+ */
+export function scoreExcellence(records: StudentSessionRecord[]): { score: number; reasons: string[] } {
+  let filled = 0;
+  let total = 0;
+  let chars = 0;
+  const all = new Map<string, string>();
+  for (const part of INFO_PARTS) {
+    const got = answersFor(records, part.activityId, part.keys);
+    total += part.keys.length;
+    filled += got.size;
+    for (const [k, v] of got) {
+      chars += Math.min(v.value.trim().length, 400);
+      all.set(k, v.value.trim());
+    }
+  }
+  const reasons: string[] = [];
+  const complete = total ? filled / total : 0;
+  const volume = Math.min(chars / 1600, 1);
+  if (complete >= 0.85) reasons.push("수행평가 칸을 빠짐없이 성실하게 채움");
+  if (volume >= 0.8) reasons.push("내용을 구체적이고 자세하게 씀");
+  let ai = 0;
+  if ((all.get("de11_grill_ans") ?? "").length >= 40) {
+    ai += 10;
+    reasons.push("AI의 질문에 자기 생각으로 답하며 주장을 다듬음");
+  }
+  if ((all.get("mb34_missed") ?? "").length >= 30) {
+    ai += 8;
+    reasons.push("AI가 만든 코드에서 빠진 점을 스스로 찾아냄");
+  }
+  if ((all.get("mb35_test_fix") ?? "").length >= 30) {
+    ai += 6;
+    reasons.push("실물로 시험해 보고 고칠 점을 찾아 고침");
+  }
+  const vibe = vibeFor(records, "mb34_vibe");
+  if (vibe && (vibe.tries >= 3 || vibe.mine)) {
+    ai += 6;
+    reasons.push("AI 코드를 그대로 쓰지 않고 여러 번 고쳐 다듬음");
+  }
+  const score = Math.round(complete * 40 + volume * 30 + ai);
+  return { score, reasons };
+}
+
+/** 반 안에서 우수 후보를 고른다: 점수 EXCELLENT_MIN 이상 중 위에서 EXCELLENT_MAX 명까지 */
+export const EXCELLENT_MIN = 75;
+export const EXCELLENT_MAX = 10;
+export function pickExcellent(scores: Map<string, number>, max = EXCELLENT_MAX, min = EXCELLENT_MIN): Set<string> {
+  return new Set(
+    [...scores]
+      .filter(([, s]) => s >= min)
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .slice(0, max)
+      .map(([id]) => id),
+  );
+}
+
+/**
+ * 정보 과목 요약: 네 덩어리로 나눠 그 학생의 제출물만 싣는다(+ 우수면 우수 근거).
  * 제출물이 없으면 '없음' 과 그 단원 참여 여부만 적는다 (AI 가 내용을 지어내지 않게).
  */
-export function summarizeInfoPerformance(records: StudentSessionRecord[]): string {
+export function summarizeInfoPerformance(
+  records: StudentSessionRecord[],
+  excellent?: { reasons: string[] },
+): string {
   const lines: string[] = [];
-  for (const pa of INFO_PERFORMANCE) {
-    lines.push(`[${pa.name}]`);
-    const seen = new Set<string>();
-    for (const source of pa.sources) {
-      const allowed = new Set<string>(source.keys);
-      for (const r of records) {
-        if (r.activityId !== source.activityId) continue;
-        for (const w of r.worksheetAnswers) {
-          if (!w.key || !allowed.has(w.key) || seen.has(w.key) || !w.value.trim()) continue;
-          seen.add(w.key);
-          lines.push(`  ${w.label}: ${clip(w.value)}`);
-        }
+  for (const part of INFO_PARTS) {
+    lines.push(`[${part.no}문장 근거: ${part.name}]`);
+    const got = answersFor(records, part.activityId, part.keys);
+    for (const { label, value } of got.values()) lines.push(`  ${label}: ${clip(value)}`);
+    let code = false;
+    if ("codeKey" in part) {
+      const vibe = vibeFor(records, part.codeKey);
+      if (vibe) {
+        const a = analyzeMakecode(vibe.code);
+        code = a.sensors.length + a.actuators.length > 0;
+        lines.push(
+          `  제출 코드 분석: 입력 ${a.sensors.join(", ") || "없음"} / 출력 ${a.actuators.join(", ") || "없음"}` +
+            ` / 조건문 ${a.ifs}개, 반복 ${a.loops}개 / AI에게 고쳐 달라고 한 횟수 ${vibe.tries}번${vibe.mine ? ", 자기 코드를 붙여 고침" : ""}`,
+        );
       }
     }
-    if (seen.size === 0) {
-      const [from, to] = pa.lessons;
+    if (got.size === 0 && !code) {
+      const [from, to] = part.lessons;
       const joined = records.some((r) => r.written && r.lessonNo >= from && r.lessonNo <= to);
       lines.push(
         joined
           ? "  제출물 없음 (이 단원 수업 활동에는 참여함)"
-          : `  제출물 없음 (이 단원 참여 기록도 없음) - 표시: ${MISSING_MARK(pa.name)}`,
+          : `  제출물 없음 (이 단원 참여 기록도 없음) - 표시: ${MISSING_MARK(part.name.split(" - ")[0])}`,
       );
     }
+  }
+  if (excellent) {
+    lines.push("[5문장 근거: 우수 학생]");
+    for (const reason of excellent.reasons) lines.push(`  ${reason}`);
   }
   return fixActivityNames(lines.join("\n"));
 }
 
-/** 정보 과목 4문장 형식 지시 - [기재 요령]의 분량(약 2문장·200자)보다 앞선다 */
+/** 정보 과목 형식 지시 - [기재 요령]의 분량(약 2문장·200자)보다 앞선다 */
 const INFO_FORMAT_RULE = [
   "[정보 과목 형식] 이 형식이 [기재 요령]의 분량 규칙보다 앞선다.",
-  "- 모두 4문장. 1·2문장은 수행평가1 디지털 시민 리포트, 3·4문장은 수행평가2 피지컬 컴퓨팅 프로젝트를 쓴다.",
-  "- 각 문장은 '~함'으로 끝내고, 줄바꿈 없이 띄어쓰기 한 칸으로 이어 쓴다. 공백 포함 350자 안팎.",
-  "- 학생 제출물에 있는 주제·내용·만든 것·기능·과정만 근거로 쓴다. 없는 내용은 지어내지 않는다.",
-  "- '제출물 없음 (이 단원 수업 활동에는 참여함)'이면 그 2문장은 내용 없이 수업 참여 사실만 쓴다.",
-  "- '제출물 없음 (이 단원 참여 기록도 없음)'이면 그 2문장 대신 요약에 적힌 '[확인 필요: ...]' 표시를 그대로 한 번만 쓴다.",
+  "- [활동 기록]의 'N문장 근거' 덩어리 하나로 한 문장씩, 순서대로 쓴다. '5문장 근거'가 없으면 4문장만 쓴다.",
+  "- 1문장: 학생이 고른 진로직업 이름과 기사에서 다룬 변화를 넣는다. 2문장: 학생이 직접 쓴 윤리 사례·원인·예방 주장을 넣는다.",
+  "- 3문장: 학생이 고른 문제(누가·언제·무엇이 불편한지)와 프로젝트 주제를 넣는다.",
+  "- 4문장: 제출 코드 분석의 센서·출력 이름과, 그것으로 문제를 어떻게 해결하는 프로그램을 짰는지 넣는다.",
+  "- 5문장(있을 때만): 우수 근거를 바탕으로 학생의 성실함·창의성·AI 결과를 검토해 다듬는 태도를 한 문장으로 쓴다.",
+  "- 학생마다 다른 고유 내용(직업명, 주장, 문제, 센서 이름)을 꼭 넣고, 누구에게나 붙는 틀에 박힌 문장은 쓰지 않는다.",
+  "- 각 문장은 '~함'으로 끝내고, 줄바꿈 없이 띄어쓰기 한 칸으로 이어 쓴다. 4문장이면 350자, 5문장이면 420자 안팎.",
+  "- 학생 제출물에 있는 내용만 근거로 쓴다. 없는 내용은 지어내지 않는다.",
+  "- '제출물 없음 (이 단원 수업 활동에는 참여함)'이면 그 문장은 내용 없이 수업 참여 사실만 쓴다.",
+  "- '제출물 없음 (이 단원 참여 기록도 없음)'이면 그 문장 대신 요약에 적힌 '[확인 필요: ...]' 표시를 그대로 쓴다(같은 표시는 한 번만).",
 ].join("\n");
 
-/** 정보 과목 문구 글자 수 상한 (4문장). NEIS 세특 1500바이트(한글 약 500자) 안에 넉넉히 든다 */
-export const INFO_COMMENT_MAX = 400;
+/** 정보 과목 문구 글자 수 상한 (5문장까지). 450자 x 3바이트 = 1350바이트로 NEIS 세특 1500바이트 안에 든다 */
+export const INFO_COMMENT_MAX = 450;
 
 /** 프롬프트에 넣는 학생 글 한 덩어리의 길이 상한 */
 const MAX_TEXT = 300;

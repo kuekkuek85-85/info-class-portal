@@ -5,10 +5,13 @@ import {
   listRoster,
   listStudents,
   saveRecordComment,
+  setRecordCommentExcellent,
 } from "@/lib/db";
 import { generateComment, gatherRecordsForStudents } from "@/lib/record-comment";
 import {
   getSubjectScope,
+  pickExcellent,
+  scoreExcellence,
   SUBJECT_SCOPES,
   sessionInScope,
   type SubjectScope,
@@ -47,6 +50,8 @@ interface Row {
   name: string;
   text: string;
   status: RowStatus;
+  /** 정보 과목 우수(5문장) 교사 지정. 없으면 자동 추천을 따른다 */
+  excellent?: boolean;
 }
 
 interface RosterEntry {
@@ -134,7 +139,9 @@ export async function GET(request: Request) {
           studentId: entry.studentId,
           name: entry.name,
           text: hit?.text ?? "",
-          status: hit ? hit.status : "none",
+          // 우수 지정만 든 문서는 status 가 없다
+          status: hit?.status ?? "none",
+          ...(typeof hit?.excellent === "boolean" ? { excellent: hit.excellent } : {}),
         });
       }
     });
@@ -150,6 +157,7 @@ interface PostBody {
   studentIds?: unknown;
   studentId?: unknown;
   text?: unknown;
+  value?: unknown;
 }
 
 export async function POST(request: Request) {
@@ -163,8 +171,13 @@ export async function POST(request: Request) {
     const round = parseRound(body.round);
     if (round === null) return fail("invalid_input", "round 형식이 올바르지 않습니다.");
 
-    if (body.action !== "generate" && body.action !== "save") {
-      return fail("invalid_input", "action 은 generate | save 중 하나입니다.");
+    if (
+      body.action !== "generate" &&
+      body.action !== "save" &&
+      body.action !== "excellence" &&
+      body.action !== "setExcellent"
+    ) {
+      return fail("invalid_input", "action 은 generate | save | excellence | setExcellent 중 하나입니다.");
     }
 
     const scope = typeof body.subjectKey === "string" ? getSubjectScope(body.subjectKey) : undefined;
@@ -184,6 +197,58 @@ export async function POST(request: Request) {
       return ok();
     }
 
+    // --- 정보 과목 우수(5문장) 교사 지정: true/false, null 이면 자동 추천으로 되돌림
+    if (body.action === "setExcellent") {
+      if (scope.kind !== "info") return fail("invalid_input", "정보 과목만 우수 지정이 있습니다.");
+      const studentId = typeof body.studentId === "string" ? body.studentId : "";
+      const entry = rosterById.get(studentId);
+      if (!entry) return fail("invalid_input", "이 과목 명단에 없는 학생입니다.");
+      if (body.value !== true && body.value !== false && body.value !== null) {
+        return fail("invalid_input", "value 는 true | false | null 입니다.");
+      }
+      await setRecordCommentExcellent({
+        round,
+        subjectKey: scope.subjectKey,
+        studentId,
+        classNo: entry.classNo,
+        value: body.value,
+      });
+      return ok();
+    }
+
+    // 세션당 한 번만 읽어 학생별로 나눈다
+    const all = await listAllSessions();
+    const inScope = all.filter((s) => sessionInScope(s, scope));
+
+    /**
+     * 정보 과목 우수 추천: 반 전체 기록으로 점수를 매겨 위에서 10명까지(읽기만).
+     * 교사 지정(excellent)이 있으면 그것이 이긴다.
+     */
+    const excellenceOf = async () => {
+      const records = await gatherRecordsForStudents(scope, roster.map((e) => e.studentId), inScope);
+      const scored = new Map(roster.map((e) => [e.studentId, scoreExcellence(records.get(e.studentId) ?? [])]));
+      const auto = pickExcellent(new Map([...scored].map(([id, s]) => [id, s.score])));
+      const saved = (await listRecordComments(round)).filter((c) => c.subjectKey === scope.subjectKey);
+      const stored = new Map(
+        saved.filter((c) => typeof c.excellent === "boolean").map((c) => [c.studentId, c.excellent as boolean]),
+      );
+      return { records, scored, auto, stored };
+    };
+
+    if (body.action === "excellence") {
+      if (scope.kind !== "info") return fail("invalid_input", "정보 과목만 우수 지정이 있습니다.");
+      const { scored, auto, stored } = await excellenceOf();
+      return ok({
+        items: roster.map((e) => ({
+          studentId: e.studentId,
+          score: scored.get(e.studentId)?.score ?? 0,
+          reasons: scored.get(e.studentId)?.reasons ?? [],
+          auto: auto.has(e.studentId),
+          ...(stored.has(e.studentId) ? { stored: stored.get(e.studentId) } : {}),
+        })),
+      });
+    }
+
     // --- generate
     if (!Array.isArray(body.studentIds) || body.studentIds.some((id) => typeof id !== "string")) {
       return fail("invalid_input", "studentIds 는 학번 문자열 배열이어야 합니다.");
@@ -197,14 +262,23 @@ export async function POST(request: Request) {
       return fail("invalid_input", `한 번에 ${MAX_GENERATE}명까지 만들 수 있습니다.`);
     }
 
-    // 세션당 한 번만 읽어 학생별로 나눈다
-    const all = await listAllSessions();
-    const inScope = all.filter((s) => sessionInScope(s, scope));
-    const recordsByStudent = await gatherRecordsForStudents(
-      scope,
-      targets.map((e) => e.studentId),
-      inScope,
-    );
+    // 정보 과목은 반 전체로 우수를 가려야 해서 반 전체 기록을 모은다(읽기 수는 같다: 활동 통당 한 번)
+    const info = scope.kind === "info" ? await excellenceOf() : null;
+    const recordsByStudent =
+      info?.records ??
+      (await gatherRecordsForStudents(
+        scope,
+        targets.map((e) => e.studentId),
+        inScope,
+      ));
+    const excellentOf = (studentId: string) => {
+      if (!info) return undefined;
+      const on = info.stored.get(studentId) ?? info.auto.has(studentId);
+      if (!on) return undefined;
+      const reasons = info.scored.get(studentId)?.reasons ?? [];
+      // 교사가 직접 켰는데 근거가 비면 성실함만 근거로 둔다
+      return { reasons: reasons.length > 0 ? reasons : ["수행평가에 성실하게 참여함"] };
+    };
 
     type Result = {
       studentId: string;
@@ -217,7 +291,7 @@ export async function POST(request: Request) {
 
     const one = async (entry: RosterEntry): Promise<Result> => {
       const records = recordsByStudent.get(entry.studentId) ?? [];
-      const { text, source } = await generateComment(scope, records);
+      const { text, source } = await generateComment(scope, records, excellentOf(entry.studentId));
       // 빈 문구는 저장하지 않는다 — 빈 초안이 교사의 기존 글을 덮지 않게.
       // 기록이 있는데 비었다면 AI 호출 실패(시간 초과·네트워크 등)이므로 "오류"로 알린다
       if (text === "") {

@@ -2479,6 +2479,11 @@ export interface RecordComment {
   /** ai = 모델 생성, fallback = 규칙 기반 대체 문안 */
   source?: "ai" | "fallback";
   model?: string;
+  /**
+   * 정보 과목 우수 학생(5문장) 교사 지정. 없으면 자동 추천(scoreExcellence)을 따른다.
+   * 문구를 아직 안 만든 학생도 이 값만 든 문서가 있을 수 있다(text·status 없음).
+   */
+  excellent?: boolean;
   updatedAt: number;
 }
 

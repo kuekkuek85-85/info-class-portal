@@ -1900,6 +1900,33 @@ export async function saveRecordComment(input: Omit<RecordComment, "id" | "updat
     .set({ ...input, updatedAt: Date.now() }, { merge: true });
 }
 
+/**
+ * 정보 과목 우수 학생(5문장) 교사 지정만 바꾼다. value=null 이면 지정을 지워 자동 추천으로 돌아간다.
+ * 문구(text·status)는 건드리지 않는다(merge).
+ */
+export async function setRecordCommentExcellent(input: {
+  round: string;
+  subjectKey: string;
+  studentId: string;
+  classNo: ClassNo;
+  value: boolean | null;
+}): Promise<void> {
+  const id = recordCommentId(input.round, input.subjectKey, input.studentId);
+  await db()
+    .collection(COLLECTIONS.recordComments)
+    .doc(id)
+    .set(
+      {
+        round: input.round,
+        subjectKey: input.subjectKey,
+        studentId: input.studentId,
+        classNo: input.classNo,
+        excellent: input.value === null ? FieldValue.delete() : input.value,
+      },
+      { merge: true },
+    );
+}
+
 // ------------------------------------------------------- 보관·삭제 (PRD 5.2)
 
 export type PurgeTarget =

@@ -126,10 +126,31 @@ function recordOf(data: SessionData, studentId: string, sensitive: boolean): Stu
         .filter((w) => w.value.length > 0)
     : [];
 
+  // 바이브 코딩 기록: 마지막 코드와 다듬은 횟수만 (코드 원문은 analyzeMakecode 로만 쓰고 AI 로 보내지 않는다)
+  const vibe = artifact && !sensitive
+    ? (session.activity?.worksheet ?? [])
+        .filter((q) => q.kind === "vibe_code")
+        .flatMap((q) => {
+          try {
+            const log = JSON.parse(artifact.answers?.[q.key] ?? "") as {
+              entries?: { code?: string; from?: string }[];
+            };
+            const entries = (log.entries ?? []).filter((e) => typeof e.code === "string" && e.code.trim());
+            const last = entries.at(-1);
+            return last
+              ? [{ key: q.key, code: last.code as string, tries: entries.length, mine: entries.some((e) => e.from === "mine") }]
+              : [];
+          } catch {
+            return [];
+          }
+        })
+    : [];
+
   return {
     lessonNo: session.lessonNo,
     title: session.title,
     activityId: session.activity?.activityId,
+    ...(vibe.length > 0 ? { vibe } : {}),
     activityLabels: questions.slice(0, MAX_LABELS).map((q) => shortLabel(q.label)),
     written: reflectionAnswers.length > 0 || worksheetAnswers.length > 0,
     // 민감 과목은 작성 여부만 남기고 학생 글은 메모리에도 들고 나가지 않는다
@@ -238,15 +259,17 @@ function loadGuidelines(): string {
 export async function generateComment(
   scope: SubjectScope,
   records: StudentSessionRecord[],
+  /** 정보 과목 우수 학생이면 5문장 근거 (교사 체크 또는 자동 추천) */
+  excellent?: { reasons: string[] },
 ): Promise<{ text: string; source: "ai" | "fallback" }> {
   if (records.length === 0 || records.every((r) => !r.written)) {
     return { text: "", source: "fallback" };
   }
 
   const sensitive = isSensitiveSubject(scope);
-  // 정보 과목은 수행평가1·2 제출물만 근거로 4문장 (2026-12-11 교사 확정). 다른 과목은 예전 그대로
+  // 정보 과목은 수행평가 제출물만 근거로 4문장(+우수 1문장) (2026-12-13 교사 확정). 다른 과목은 예전 그대로
   const info = scope.kind === "info";
-  const summary = info ? summarizeInfoPerformance(records) : summarizeForPrompt(records, sensitive);
+  const summary = info ? summarizeInfoPerformance(records, excellent) : summarizeForPrompt(records, sensitive);
   const comment = await callGemini(
     buildCommentPrompt(scope.label, summary, sensitive, loadGuidelines(), info ? "info-pa" : undefined),
   );
