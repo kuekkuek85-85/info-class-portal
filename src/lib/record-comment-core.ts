@@ -305,6 +305,11 @@ const INFO_FORMAT_RULE = [
   "- 학생마다 다른 고유 내용(직업명, 주장, 문제, 센서 이름)을 꼭 넣고, 누구에게나 붙는 틀에 박힌 문장은 쓰지 않는다.",
   "- 명사만 줄줄이 엮은 개조식 문장을 쓰지 않는다. 조사를 알맞게 붙여 말하듯 매끄럽게 쓴다.",
   "  (나쁜 예: 생활 속 불편을 해결할 문제로 정의함 → 좋은 예: 컵라면을 끓일 때 시간을 자꾸 헷갈리는 불편을 풀고 싶은 문제로 삼음)",
+  "- 프로젝트 주제(만든 작품 이름)는 작은따옴표로 감싼다. 작품 이름에만 쓰고 다른 말에는 따옴표를 쓰지 않는다.",
+  "  (좋은 예: 사람이 다가올 때만 알맞게 작동하도록 돕는 '자동문 제작'을 프로젝트 주제로 정함)",
+  "- '원두 갈기', '조명 만들기'처럼 '~기'로 끝나는 명사형 대신 '원두를 가는 일', '조명을 만들고자 함'처럼 동사를 살려 쓴다.",
+  "- 문장 중간에 '~함을', '~함이'를 쓰지 않는다. (나쁜 예: 선생님의 지도가 필요함을 강조함 → 좋은 예: 선생님 지도의 필요성을 강조함)",
+  "- 둘 이상을 나란히 쓸 때는 꼴을 맞춘다. (나쁜 예: 빌려주지 않는 예방과 알리는 대처 방안 → 좋은 예: 빌려주지 않는 예방 방안과 알리는 대처 방안)",
   "- 어려운 용어는 중학생이 아는 쉬운 말로 풀어 쓴다. (예: 동조 심리 → 남을 따라 하려는 마음, 방관자 효과 → 보고도 모른 척하는 태도)",
   "- 각 문장은 '~함'으로 끝내고, 줄바꿈 없이 띄어쓰기 한 칸으로 이어 쓴다. 4문장이면 350자, 5문장이면 420자 안팎.",
   "- 학생 제출물에 있는 내용만 근거로 쓴다. 없는 내용은 지어내지 않는다.",
@@ -358,6 +363,18 @@ export function easyWords(text: string): string {
     );
   }
   return out;
+}
+
+/**
+ * 프로젝트 주제(작품 이름)를 작은따옴표로 감싼다 (2026-12-14 교사 요청).
+ * 프롬프트로 먼저 시키고, 이것은 '…을/를 프로젝트 주제로' 꼴만 보장하는 좁은 안전망이다.
+ * 'X 제작/개발/만들기' 는 두 낱말까지, 아니면 바로 앞 한 낱말만 감싼다. 이미 따옴표가 있으면 그대로.
+ */
+export function quoteProjectTopic(text: string): string {
+  return text.replace(
+    /(^|[\s(])((?:[가-힣A-Za-z0-9]+ )?(?:제작|개발|만들기)|[가-힣A-Za-z0-9]+)(을|를) 프로젝트 주제로/g,
+    (_m, lead: string, topic: string, particle: string) => `${lead}'${topic}'${particle} 프로젝트 주제로`,
+  );
 }
 
 export function fixActivityNames(text: string): string {
@@ -448,7 +465,7 @@ export function buildCommentPrompt(
 /** 줄바꿈·연속 공백을 한 칸으로 모으고, 상한(기본 200자)을 넘으면 마지막 '함'/문장부호 경계에서 자른다. */
 export function capComment(text: string, max = 200): string {
   // 생기부 문구는 줄바꿈 없이 문장 사이를 띄어쓰기 한 칸으로 잇는다.
-  const t = fixActivityNames(text.replace(/\s+/g, " ").trim());
+  const t = quoteProjectTopic(fixActivityNames(text.replace(/\s+/g, " ").trim()));
   if (t.length <= max) return t;
   const head = t.slice(0, max);
   const cut = Math.max(head.lastIndexOf("함"), head.lastIndexOf("."), head.lastIndexOf("!"), head.lastIndexOf("?"), head.lastIndexOf("。"));

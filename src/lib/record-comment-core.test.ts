@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   sessionInScope, getSubjectScope, summarizeForPrompt, recordCommentsCsv, capComment,
   summarizeInfoPerformance, buildCommentPrompt, INFO_COMMENT_MAX, analyzeMakecode, scoreExcellence,
-  pickExcellent, EXCELLENT_MAX, EXCELLENT_MIN, easyWords,
+  pickExcellent, EXCELLENT_MAX, EXCELLENT_MIN, easyWords, quoteProjectTopic,
 } from "./record-comment-core.ts";
 
 test("정보: 수행평가2(33~35차)까지 포함, 36차 제외", () => {
@@ -66,6 +66,21 @@ test("어려운 용어는 쉬운 말로, 조사도 받침에 맞게", () => {
   assert.equal(easyWords("익명성을 악용함"), "이름이 드러나지 않는 점을 악용함");
   assert.equal(easyWords("경각심으로 대처함"), "조심하는 마음으로 대처함");
   assert.equal(capComment("동조심리는 위험함."), "남을 따라 하려는 마음은 위험함.");
+});
+test("프로젝트 주제는 작은따옴표로, 이미 있으면 그대로", () => {
+  assert.equal(
+    quoteProjectTopic("다가올 때만 작동하도록 돕는 자동문 제작을 프로젝트 주제로 정함."),
+    "다가올 때만 작동하도록 돕는 '자동문 제작'을 프로젝트 주제로 정함.",
+  );
+  assert.equal(quoteProjectTopic("'자동문 제작'을 프로젝트 주제로 정함."), "'자동문 제작'을 프로젝트 주제로 정함.");
+  assert.equal(quoteProjectTopic("약 알리미를 프로젝트 주제로 정함."), "약 '알리미'를 프로젝트 주제로 정함.");
+  assert.equal(quoteProjectTopic("불편을 해결할 문제로 정함."), "불편을 해결할 문제로 정함.");
+  assert.equal(capComment("자동문 제작을 프로젝트 주제로 정함."), "'자동문 제작'을 프로젝트 주제로 정함.");
+});
+test("정보 프롬프트: 교사 고친 본에서 뽑은 규칙(따옴표, ~기 명사형, ~함을, 나란히 꼴)", () => {
+  const p = buildCommentPrompt("정보 1반", "요약", false, undefined, "info-pa");
+  assert.ok(p.includes("작은따옴표") && p.includes("'자동문 제작'"));
+  assert.ok(p.includes("원두를 가는 일") && p.includes("필요성을 강조함") && p.includes("예방 방안과"));
 });
 test("정보 프롬프트: 대놓고 쓰는 희망 직업 표현·명사 나열 금지 규칙", () => {
   const p = buildCommentPrompt("정보 2반", "요약", false, undefined, "info-pa");
