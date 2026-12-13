@@ -137,8 +137,6 @@ export const INFO_PARTS = [
   },
 ] as const;
 
-/** 제출물이 없고 그 단원 참여 기록도 없을 때 문구에 남기는 표시 - 교사가 보고 고친다 */
-export const MISSING_MARK = (name: string) => `[확인 필요: ${name} 제출물 없음]`;
 
 /** MakeCode 파이썬에서 찾는 입력(센서)·출력(액추에이터). 이름은 생기부에 쓸 일반 명칭 */
 const SENSOR_PATTERNS: [RegExp, string][] = [
@@ -256,41 +254,38 @@ export function pickExcellent(scores: Map<string, number>, max = EXCELLENT_MAX, 
 
 /**
  * 정보 과목 요약: 네 덩어리로 나눠 그 학생의 제출물만 싣는다(+ 우수면 우수 근거).
- * 제출물이 없으면 '없음' 과 그 단원 참여 여부만 적는다 (AI 가 내용을 지어내지 않게).
+ * 제출물이 없는 덩어리는 아예 싣지 않는다 - 그 문장은 빠진다 (2026-12-13 교사 확정, [확인 필요] 표시 안 씀).
+ * 네 덩어리가 모두 없으면 빈 문자열 - 문구를 만들지 않고 '자료 부족' 으로 둔다.
  */
 export function summarizeInfoPerformance(
   records: StudentSessionRecord[],
   excellent?: { reasons: string[] },
 ): string {
   const lines: string[] = [];
+  let order = 0;
   for (const part of INFO_PARTS) {
-    lines.push(`[${part.no}문장 근거: ${part.name}]`);
+    const body: string[] = [];
     const got = answersFor(records, part.activityId, part.keys);
-    for (const { label, value } of got.values()) lines.push(`  ${label}: ${clip(value)}`);
-    let code = false;
+    for (const { label, value } of got.values()) body.push(`  ${label}: ${clip(value)}`);
     if ("codeKey" in part) {
       const vibe = vibeFor(records, part.codeKey);
       if (vibe) {
         const a = analyzeMakecode(vibe.code);
-        code = a.sensors.length + a.actuators.length > 0;
-        lines.push(
-          `  제출 코드 분석: 입력 ${a.sensors.join(", ") || "없음"} / 출력 ${a.actuators.join(", ") || "없음"}` +
-            ` / 조건문 ${a.ifs}개, 반복 ${a.loops}개 / AI에게 고쳐 달라고 한 횟수 ${vibe.tries}번${vibe.mine ? ", 자기 코드를 붙여 고침" : ""}`,
-        );
+        if (a.sensors.length + a.actuators.length > 0) {
+          body.push(
+            `  제출 코드 분석: 입력 ${a.sensors.join(", ") || "없음"} / 출력 ${a.actuators.join(", ") || "없음"}` +
+              ` / 조건문 ${a.ifs}개, 반복 ${a.loops}개 / AI에게 고쳐 달라고 한 횟수 ${vibe.tries}번${vibe.mine ? ", 자기 코드를 붙여 고침" : ""}`,
+          );
+        }
       }
     }
-    if (got.size === 0 && !code) {
-      const [from, to] = part.lessons;
-      const joined = records.some((r) => r.written && r.lessonNo >= from && r.lessonNo <= to);
-      lines.push(
-        joined
-          ? "  제출물 없음 (이 단원 수업 활동에는 참여함)"
-          : `  제출물 없음 (이 단원 참여 기록도 없음) - 표시: ${MISSING_MARK(part.name.split(" - ")[0])}`,
-      );
-    }
+    if (body.length === 0) continue;
+    order += 1;
+    lines.push(`[${order}문장 근거: ${part.name}]`, ...body);
   }
+  if (order === 0) return "";
   if (excellent) {
-    lines.push("[5문장 근거: 우수 학생]");
+    lines.push(`[${order + 1}문장 근거: 우수 학생 (마지막 문장)]`);
     for (const reason of excellent.reasons) lines.push(`  ${reason}`);
   }
   return fixActivityNames(lines.join("\n"));
@@ -299,18 +294,21 @@ export function summarizeInfoPerformance(
 /** 정보 과목 형식 지시 - [기재 요령]의 분량(약 2문장·200자)보다 앞선다 */
 const INFO_FORMAT_RULE = [
   "[정보 과목 형식] 이 형식이 [기재 요령]의 분량 규칙보다 앞선다.",
-  "- [활동 기록]의 'N문장 근거' 덩어리 하나로 한 문장씩, 순서대로 쓴다. '5문장 근거'가 없으면 4문장만 쓴다.",
-  "- 1문장: 학생이 고른 진로직업 이름과 기사에서 다룬 변화를 넣는다. 2문장: 학생이 직접 쓴 윤리 사례·원인·예방 주장을 넣는다.",
-  "- 3문장: 학생이 고른 문제(누가·언제·무엇이 불편한지)와 프로젝트 주제를 넣는다.",
-  "- 4문장: 제출 코드 분석의 센서·출력 이름과, 그것으로 문제를 어떻게 해결하는 프로그램을 짰는지 넣는다.",
-  "- 5문장(있을 때만): 우수 근거를 바탕으로 학생의 성실함·창의성·AI 결과를 검토해 다듬는 태도를 한 문장으로 쓴다.",
+  "- [활동 기록]의 'N문장 근거' 덩어리 하나로 한 문장씩, 순서대로 쓴다. 근거 덩어리 수만큼만 쓰고, 없는 덩어리의 문장은 쓰지 않는다.",
+  "- 진로직업 기사: 미래 직업 기사를 쓴 활동을 자연스럽게 묘사하고 기사에서 다룬 변화를 넣는다.",
+  "  · '희망 직업으로 정하고', '희망 직업으로 골라' 처럼 대놓고 쓰는 표현은 쓰지 않는다. (좋은 예: 웹툰작가의 미래 작업 현장을 상상해 AI와 함께 그리는 모습을 기사로 씀)",
+  "  · 학생의 희망 직업과 기사 내용이 서로 맞지 않으면(예: 운동선수 희망인데 음식 기사) 직업은 빼고 기사 내용만 쓴다.",
+  "- 디지털 윤리: 학생이 직접 쓴 사례·원인·예방 주장을 넣는다.",
+  "- 고른 문제와 주제: 누가·언제·무엇이 불편한지와 프로젝트 주제를 넣는다.",
+  "- 센서·출력과 해결 방식: 제출 코드 분석의 센서·출력 이름과, 그것으로 문제를 어떻게 해결하는 프로그램을 짰는지 넣는다.",
+  "- 우수 학생 문장(있을 때만, 맨 끝): 우수 근거를 바탕으로 성실함·창의성·AI 결과를 검토해 다듬는 태도를 한 문장으로 쓴다.",
   "- 학생마다 다른 고유 내용(직업명, 주장, 문제, 센서 이름)을 꼭 넣고, 누구에게나 붙는 틀에 박힌 문장은 쓰지 않는다.",
+  "- 명사만 줄줄이 엮은 개조식 문장을 쓰지 않는다. 조사를 알맞게 붙여 말하듯 매끄럽게 쓴다.",
+  "  (나쁜 예: 생활 속 불편을 해결할 문제로 정의함 → 좋은 예: 컵라면을 끓일 때 시간을 자꾸 헷갈리는 불편을 풀고 싶은 문제로 삼음)",
+  "- 어려운 용어는 중학생이 아는 쉬운 말로 풀어 쓴다. (예: 동조 심리 → 남을 따라 하려는 마음, 방관자 효과 → 보고도 모른 척하는 태도)",
   "- 각 문장은 '~함'으로 끝내고, 줄바꿈 없이 띄어쓰기 한 칸으로 이어 쓴다. 4문장이면 350자, 5문장이면 420자 안팎.",
   "- 학생 제출물에 있는 내용만 근거로 쓴다. 없는 내용은 지어내지 않는다.",
-  "- '제출물 없음 (이 단원 수업 활동에는 참여함)'이면 그 문장은 내용 없이 수업 참여 사실만 쓴다.",
-  "- '제출물 없음 (이 단원 참여 기록도 없음)'이면 그 문장 대신 요약에 적힌 '[확인 필요: ...]' 표시를 그대로 쓴다(같은 표시는 한 번만).",
 ].join("\n");
-
 /** 정보 과목 문구 글자 수 상한 (5문장까지). 450자 x 3바이트 = 1350바이트로 NEIS 세특 1500바이트 안에 든다 */
 export const INFO_COMMENT_MAX = 450;
 
@@ -331,9 +329,40 @@ function clip(text: string): string {
  * 생기부에 쓰는 활동 이름을 교사가 정한 꼴로 맞춘다 (2026-12-11 교사 요청).
  * 「피하기 게임」은 「똥 피하기 게임」으로. 이미 '똥'이 붙은 것은 그대로 둬서 '똥 똥'이 되지 않게 한다.
  */
+/** 중학생에게 어려운 용어 → 쉬운 말 (2026-12-13 교사 요청). 뒤 조사는 바뀐 말 받침에 맞춰 고친다 */
+const EASY_WORDS: [RegExp, string][] = [
+  [/동조\s*심리/, "남을 따라 하려는 마음"],
+  [/방관자\s*효과/, "보고도 모른 척하는 태도"],
+  [/익명성/, "이름이 드러나지 않는 점"],
+  [/경각심/, "조심하는 마음"],
+];
+const PARTICLES: Record<string, [string, string]> = {
+  을: ["을", "를"], 를: ["을", "를"], 이: ["이", "가"], 가: ["이", "가"],
+  은: ["은", "는"], 는: ["은", "는"], 과: ["과", "와"], 와: ["과", "와"],
+  으로: ["으로", "로"], 로: ["으로", "로"],
+};
+function withParticle(word: string, particle: string): string {
+  const pair = PARTICLES[particle];
+  if (!pair) return word + particle;
+  const code = word.charCodeAt(word.length - 1) - 0xac00;
+  const jong = code >= 0 && code < 11172 ? code % 28 : 0;
+  // 받침 없음 또는 (으로/로 에서) ㄹ 받침이면 뒤쪽 꼴
+  const useSecond = jong === 0 || (pair[0] === "으로" && jong === 8);
+  return word + (useSecond ? pair[1] : pair[0]);
+}
+export function easyWords(text: string): string {
+  let out = text;
+  for (const [re, easy] of EASY_WORDS) {
+    out = out.replace(new RegExp(`${re.source}(으로|을|를|이|가|은|는|과|와|로)?`, "g"), (_m, particle?: string) =>
+      particle ? withParticle(easy, particle) : easy,
+    );
+  }
+  return out;
+}
+
 export function fixActivityNames(text: string): string {
   return (
-    text
+    easyWords(text)
       .replace(/(똥\s*)?피하기\s*게임/g, (match, ddong) => (ddong ? match : "똥 피하기 게임"))
       // 마이크로비트(제품명)·옛 일반 명칭 「소형 코딩 보드」는 「피지컬 컴퓨팅 보드」로 (2026-12-12 교사 요청).
       // 괄호 덧말 「(피지컬 컴퓨팅 도구)」까지 함께 먹어 「피지컬 컴퓨팅 보드(피지컬 컴퓨팅 도구)」처럼 겹치지 않게 한다

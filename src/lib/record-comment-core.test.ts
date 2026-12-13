@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   sessionInScope, getSubjectScope, summarizeForPrompt, recordCommentsCsv, capComment,
   summarizeInfoPerformance, buildCommentPrompt, INFO_COMMENT_MAX, analyzeMakecode, scoreExcellence,
-  pickExcellent, EXCELLENT_MAX, EXCELLENT_MIN,
+  pickExcellent, EXCELLENT_MAX, EXCELLENT_MIN, easyWords,
 } from "./record-comment-core.ts";
 
 test("정보: 수행평가2(33~35차)까지 포함, 36차 제외", () => {
@@ -39,7 +39,9 @@ test("정보 요약: 코드는 원문 대신 센서·출력 이름만, 우수면
   );
   assert.ok(out.includes("가속도 센서") && out.includes("스피커") && out.includes("LED 화면"));
   assert.ok(!out.includes("비밀 문자열") && !out.includes("on_gesture_shake"));
-  assert.ok(out.includes("[5문장 근거: 우수 학생]") && out.includes("가상 우수 근거"));
+  // 코드 덩어리 하나뿐이라 우수 문장은 2번째 (빠진 덩어리는 번호를 당긴다)
+  assert.ok(out.includes("[2문장 근거: 우수 학생") && out.includes("가상 우수 근거"));
+  assert.ok(!out.includes("[3문장 근거"));
 });
 test("analyzeMakecode: 센서·출력·조건·반복", () => {
   const a = analyzeMakecode("input.on_button_pressed(Button.A, f)\nif input.temperature() > 30:\n    pins.servo_write_pin(AnalogPin.P0, 90)\nbasic.forever(g)");
@@ -48,12 +50,28 @@ test("analyzeMakecode: 센서·출력·조건·반복", () => {
   assert.equal(a.ifs, 1);
   assert.equal(a.loops, 1);
 });
-test("정보 요약: 제출물이 없으면 참여 여부로 대체하거나 확인 필요 표시", () => {
-  const out = summarizeInfoPerformance([
+test("정보 요약: 제출물 없는 덩어리는 빼고, 모두 없으면 빈 문자열", () => {
+  const only1 = summarizeInfoPerformance([rec(7, "career-plan", [["news_title", "가상 제목"]])]);
+  assert.ok(only1.includes("[1문장 근거:") && !only1.includes("[2문장 근거"));
+  assert.ok(!only1.includes("확인 필요") && !only1.includes("제출물 없음"));
+  const none = summarizeInfoPerformance([
     { lessonNo: 9, title: "디지털 윤리", activityId: "digital-ethics", activityLabels: [], written: true, reflectionAnswers: ["x"], worksheetAnswers: [] },
   ]);
-  assert.ok(out.includes("이 단원 수업 활동에는 참여함"));
-  assert.ok(out.includes("[확인 필요: 수행평가2 피지컬 컴퓨팅 프로젝트 제출물 없음]"));
+  assert.equal(none, "");
+  assert.equal(summarizeInfoPerformance([], { reasons: ["x"] }), "");
+});
+test("어려운 용어는 쉬운 말로, 조사도 받침에 맞게", () => {
+  assert.equal(easyWords("동조 심리를 이해함"), "남을 따라 하려는 마음을 이해함");
+  assert.equal(easyWords("방관자 효과가 생김"), "보고도 모른 척하는 태도가 생김");
+  assert.equal(easyWords("익명성을 악용함"), "이름이 드러나지 않는 점을 악용함");
+  assert.equal(easyWords("경각심으로 대처함"), "조심하는 마음으로 대처함");
+  assert.equal(capComment("동조심리는 위험함."), "남을 따라 하려는 마음은 위험함.");
+});
+test("정보 프롬프트: 대놓고 쓰는 희망 직업 표현·명사 나열 금지 규칙", () => {
+  const p = buildCommentPrompt("정보 2반", "요약", false, undefined, "info-pa");
+  assert.ok(p.includes("희망 직업으로 정하고") && p.includes("맞지 않으면"));
+  assert.ok(p.includes("개조식") && p.includes("생활 속 불편을 해결할 문제로 정의함"));
+  assert.ok(p.includes("동조 심리"));
 });
 test("우수 점수: 빠짐없고 자세하고 AI를 다듬은 학생이 높다, 반마다 10명까지", () => {
   const long = "가".repeat(300);
@@ -73,8 +91,8 @@ test("우수 점수: 빠짐없고 자세하고 AI를 다듬은 학생이 높다,
   assert.ok(!picked.has("19999") && picked.has("10014"));
 });
 test("정보 프롬프트는 다섯 덩어리 형식, 다른 과목은 그대로", () => {
-  assert.ok(buildCommentPrompt("정보 2반", "요약", false, undefined, "info-pa").includes("5문장 근거"));
-  assert.ok(!buildCommentPrompt("진로탐색 화 1기", "요약", false).includes("5문장 근거"));
+  assert.ok(buildCommentPrompt("정보 2반", "요약", false, undefined, "info-pa").includes("N문장 근거"));
+  assert.ok(!buildCommentPrompt("진로탐색 화 1기", "요약", false).includes("N문장 근거"));
   assert.ok(INFO_COMMENT_MAX * 3 <= 1500);
 });
 test("정보: 다른 반·리허설·분반세션 제외", () => {

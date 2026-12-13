@@ -261,7 +261,7 @@ export async function generateComment(
   records: StudentSessionRecord[],
   /** 정보 과목 우수 학생이면 5문장 근거 (교사 체크 또는 자동 추천) */
   excellent?: { reasons: string[] },
-): Promise<{ text: string; source: "ai" | "fallback" }> {
+): Promise<{ text: string; source: "ai" | "fallback"; noData?: boolean }> {
   if (records.length === 0 || records.every((r) => !r.written)) {
     return { text: "", source: "fallback" };
   }
@@ -270,6 +270,8 @@ export async function generateComment(
   // 정보 과목은 수행평가 제출물만 근거로 4문장(+우수 1문장) (2026-12-13 교사 확정). 다른 과목은 예전 그대로
   const info = scope.kind === "info";
   const summary = info ? summarizeInfoPerformance(records, excellent) : summarizeForPrompt(records, sensitive);
+  // 정보 과목인데 수행평가 제출물이 하나도 없으면 문구를 만들지 않는다 (라우트가 '자료 부족' 으로 표시)
+  if (!summary) return { text: "", source: "fallback", noData: true };
   const comment = await callGemini(
     buildCommentPrompt(scope.label, summary, sensitive, loadGuidelines(), info ? "info-pa" : undefined),
   );
