@@ -6,6 +6,7 @@
  */
 
 import type { CheckItem } from "./article-check";
+import type { PollItem } from "./class-poll";
 import type { ScaleConfig } from "./scale-score";
 
 /**
@@ -719,6 +720,13 @@ export interface WorksheetQuestion {
      */
     | "relay_draw"
     /**
+     * class_poll - 반 전체 밸런스 투표(교사 주도). 1차 선택+이유 -> 교사 공개(익명 분포·이유) ->
+     * 최종 선택+바꾼/유지한 이유 -> 결과(1차 vs 최종). pollItems 에 정답(answer)이 있으면 집단지성 퀴즈,
+     * 협력 보기(coop)가 있으면 윈윈 게임 점수. 상태는 classPolls 컬렉션, answers 에 저장하지 않는다
+     * (class-poll · class-poll-store · /api/student·teacher/class-poll).
+     */
+    | "class_poll"
+    /**
      * cloze — 빈칸 채우기. 문장을 쭉 보여주되 정해진 낱말 자리만 네모 입력칸으로 비운다
      * (17차 구성요소 분석: "주인공 — □로 움직여 똥을 피한다"). 한 문항에 여러 줄을 담고,
      * 각 줄에 빈칸이 하나 이상 있을 수 있다. 답은 줄key→빈칸 값 배열로 묶어 answers[key] 에
@@ -1244,6 +1252,8 @@ export interface WorksheetQuestion {
    * relay_draw 의 relayTurnSeconds 와 같은 컨벤션(클라이언트 카운트다운·자동 처리).
    */
   streamsDrawSeconds?: number;
+  /** class_poll 의 문제들(차례대로). 정답·협력 번호는 학생 lesson DTO 로 안 보낸다 */
+  pollItems?: PollItem[];
   /**
    * comfort_bot 프리셋. "comfort"(기본)=학생이 고른 상황·설계로 만든 감정 위로 챗봇(6회기 grill).
    * "empathy_dialogue"=감정 대화 연습 봇(6회기 wrapheal ②) — 상황 선택·설계 없이, 봇이 감정 상황을

@@ -16,6 +16,7 @@ import { RpsSim, RpsFill, RpsJudge } from "@/components/rps-builders";
 import { CodeFill } from "@/components/code-fill";
 import { CodeChoose } from "@/components/code-choose";
 import { StreamsBroadcast } from "@/components/streams-broadcast";
+import { ClassPoll } from "@/components/class-poll";
 import { VibeCodePanel } from "@/components/vibe-code-panel";
 import { HtmlPlayField } from "@/components/html-play-field";
 import { GameBoard } from "@/components/game-board";
@@ -1241,6 +1242,9 @@ export function WorksheetView({
               onChange={(raw) => setAnswer(question.key, raw)}
               disabled={disabled}
             />
+          ) : question.kind === "class_poll" ? (
+            /* 반 전체 밸런스 투표(윈윈 게임·집단지성 퀴즈). 상태는 서버(classPolls), answers 에 저장하지 않는다 */
+            <ClassPoll pollKey={question.key} />
           ) : question.kind === "streams_broadcast" ? (
             /*
               STREAMS 동기화 개인전(교사 주도). 교사가 뽑은 숫자를 전원이 같은 순서로 받아 각자

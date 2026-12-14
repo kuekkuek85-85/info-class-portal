@@ -71,6 +71,8 @@ export const COLLECTIONS = {
   streamsMatches: "streamsMatches",
   /** STREAMS 동기화 개인전의 학생별 개인 판. 문서 ID = `세션ID__학번`. */
   streamsBoards: "streamsBoards",
+  /** 반 전체 밸런스 투표(class_poll) 상태. 문서 ID = `세션ID__문항key`. 이름 없이 분포·이유만 학생에게 나간다 */
+  classPolls: "classPolls",
   /** 우리 반 대표 게임 투표 (37차). 문서 ID = `활동ID__반__학번`. 반별로 남아 38차 대회 때 다시 읽는다 */
   gameVotes: "gameVotes",
   /** 교사가 확정한 반 대표 게임. 문서 ID = `활동ID__반` */

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { ComfortBotReviewPanel } from "@/components/comfort-bot-review-panel";
 import { RelayTeacherPanel } from "@/components/relay-teacher-panel";
 import { StreamsBroadcastTeacherPanel } from "@/components/streams-broadcast-teacher-panel";
+import { ClassPollTeacherPanel } from "@/components/class-poll-teacher-panel";
 import { RulesCompilePanel } from "@/components/rules-compile-panel";
 import { TeacherArtifactPanel } from "@/components/teacher-artifact-panel";
 import { TeacherCandidateTestPanel } from "@/components/teacher-candidate-test-panel";
@@ -1426,6 +1427,14 @@ function Dashboard() {
             (session.activity.worksheet ?? []).some((q) => q.kind === "streams_broadcast") && (
               <StreamsBroadcastTeacherPanel sessionId={session.id} />
             )}
+
+          {/* 반 전체 밸런스 투표(윈윈 게임·집단지성 퀴즈) - 문항마다 진행 칸 하나 */}
+          {session.activity &&
+            (session.activity.worksheet ?? [])
+              .filter((q) => q.kind === "class_poll")
+              .map((q) => (
+                <ClassPollTeacherPanel key={q.key} sessionId={session.id} pollKey={q.key} label={q.label ?? "반 전체 투표"} />
+              ))}
 
           {/* 우리 반 대표 후보 투표(37차) - 투표 칸이 있는 세션에서만. 득표·동점·후보 정하기·발표 화면 */}
           {session.activity &&

@@ -6,14 +6,19 @@
  *   node --env-file=.env.local scripts/open-mt-tue2-catchup.ts --clear-rehearsal      # 리허설 흔적 삭제
  *
  * 화2기 명단 22명의 작품·마음일기를 직접 세어 0명이었던 활동만 모으고, 남는 시간은 포털 안에
- * 이미 구현된 공동체 게임(릴레이 그림, STREAMS 동기화 개인전)으로 채웠다(교사 승인 12/15).
+ * 공동체 게임(릴레이 그림, 윈윈 게임, 집단지성 퀴즈)으로 채웠다(교사 승인 12/15, STREAMS 는 뺌).
  *  · 영화 활동지 추가 문항 3개(2회기, 화1기 버전) · 회복탄력성 영상(4회기, 메모상 못 함)
- *  · 나의 강점(4회기, 화1기만 함) · 마무리 한 문장(4회기, 화1기만 함) · STREAMS 기분 소감(7회기 화요일판)
+ *  · 나의 강점(4회기, 화1기만 함) · 마무리 한 문장(4회기, 화1기만 함)
+ *  · 윈윈 게임·집단지성 퀴즈 = 반 전체 밸런스 투표(class_poll). 1차 선택+이유 -> 교사 공개(이름 없는
+ *    분포·이유) -> 최종 선택+이유 -> 결과. 이유는 교사가 숨길 수 있고, 위기 신호는 저장·공개하지 않는다.
+ *
+ *   node --env-file=.env.local scripts/open-mt-tue2-catchup.ts --update [--rehearsal]
+ *     이미 연 세션의 계획 스냅샷 칸(활동지·단계·제목 등)만 고친다. 코드·status·phase·출석·답은 안 건드림.
  *
  * -- 활동 통 -------------------------------------------------------
  *  세션 하나는 통 하나. 강점·마무리·회복탄력성이 4회기 것이라 mt-2026-3 에 잇는다. 화2기 학생의
  *  4회기 작품에 칸이 더 붙을 뿐 다른 분반 학생 문서는 건드리지 않는다(작품 문서는 학번별).
- *  릴레이 모둠·STREAMS 판은 세션 ID 별로 따로 쌓인다.
+ *  릴레이 모둠·투표(classPolls)는 세션 ID 별로 따로 쌓인다.
  *
  * -- 플랜 ----------------------------------------------------------
  *  화2기 전용 복제 플랜(lessonPlans/mt-tue2-catchup-209, lessonNo 209, groups 는 mt-tue-2 하나).
@@ -63,8 +68,7 @@ const PERIOD = REHEARSAL || CLEAR ? 9 : 7;
 const SESSION_ID = `${DATE}__${PERIOD}__${GROUP_KEY}`;
 /** 리허설에서 쓰는 임시 학번(90번대, 명렬표 없이 통과) */
 export const TEST_IDS = ["10390", "10391", "10392"];
-/** 교사 테스트 좌석(각 반 30번 관례). 화2기 classNo 3 이라 10330 */
-const TEACHER_SEAT = "10330";
+const UPDATE = process.argv.includes("--update");
 
 const EMPTY = { heading: "", body: "", url: "" };
 const PRIVATE = "이 칸은 나와 선생님만 봐요.";
@@ -173,45 +177,97 @@ const WORKSHEET = [
     relayTopics: ["운동회", "급식 시간", "우리 교실", "학교 축제", "도서관", "소풍", "운동장", "합창", "청소 시간", "졸업식"],
     maxLength: 0,
   },
-  // ⑥ 공동체 게임 2: STREAMS 동기화 개인전 2판 + 기분 소감
+  // ⑥ 공동체 게임 2: 윈윈 게임 (반 전체 밸런스 투표, 포털 안)
   {
-    key: "_st_intro",
+    key: "_ww_note",
     phase: "wrapmap",
-    label: "STREAMS 2판, 숫자 줄기 잇기",
+    label: "윈윈 게임, 우리 반 공동 통",
     hint:
-      "선생님이 숫자를 뽑으면 모두 같은 숫자를 받아 자기 판에 놓아요. 30초가 지나면 맨 왼쪽 빈 칸에 놓여요.\n" +
-      "왼쪽부터 같거나 커지는 숫자가 한 ‘줄기’ 예요. 길수록 점수가 커지고, 조커(★)는 어디든 이어져요.\n" +
-      "20장을 다 놓으면 점수를 계산해요. 선생님이 3등부터 1등까지 발표해요!",
+      "문제마다 내 코인이 1개 있어요. 협력하면 반 통에 넣고, 통은 2배가 되어 모두에게 똑같이 나눠요.\n" +
+      "경쟁하면 코인을 내가 그냥 가져요. 나만 보면 경쟁이 1점 더 이득인데, 모두 경쟁하면?\n" +
+      "먼저 고르고 이유를 써요. 선생님이 공개하면 친구들 생각을 보고 최종 선택을 해요.",
     kind: "note",
     maxLength: 0,
   },
   {
-    key: "st_game",
+    key: "ww_poll",
     phase: "wrapmap",
-    label: "STREAMS 동기화 개인전",
-    hint: "선생님이 뽑는 숫자를 모두 같이 받아요. 빈 칸을 눌러 놓고, 30초가 지나면 자동으로 놓여요.",
-    kind: "streams_broadcast",
-    streamsDrawSeconds: 30,
+    label: "윈윈 게임",
+    hint: "공개하면 반 전체 선택과 친구들 이유가 이름 없이 보여요.",
+    kind: "class_poll",
+    pollItems: [
+      { q: "반 통에 내 코인을 넣을까요?", choices: ["넣는다 (협력)", "내가 갖는다 (경쟁)"], coop: 0 },
+      {
+        q: "모둠 과제 마감 전날 밤. 나는?",
+        choices: ["내 몫을 끝까지 해서 낸다 (협력)", "내 숙제만 하고 모둠 과제는 친구에게 맡긴다 (경쟁)"],
+        coop: 0,
+      },
+      {
+        q: "청소 시간, 우리 반이 맡은 구역. 나는?",
+        choices: ["내 구역을 끝까지 깨끗이 (협력)", "대충 하고 먼저 쉰다 (경쟁)"],
+        coop: 0,
+      },
+      {
+        q: "마지막 판! 지금까지 결과를 떠올리며 골라요. 반 통에 내 코인을 넣을까요?",
+        choices: ["넣는다 (협력)", "내가 갖는다 (경쟁)"],
+        coop: 0,
+      },
+    ],
     maxLength: 0,
   },
   {
-    key: "st_feel",
+    key: "ww_reflect",
     phase: "wrapmap",
-    label: "게임하는 동안 기분이 어땠나요? 짜릿했거나 아쉬웠던 순간이 있었나요?",
-    hint: "예) 긴 줄기가 이어질 때 신났다 / 큰 숫자가 일찍 나와 아쉬웠다.",
-    kind: "long",
-    maxLength: 250,
+    label: "우리 모두가 이기는 방법은? 한 줄로",
+    hint: "예) 조금 손해 같아도 서로 믿고 협력하면 반 전체가 더 커진다.\n" + PRIVATE,
+    kind: "text",
+    maxLength: 100,
+  },
+  // ⑦ 공동체 게임 3: 집단지성 퀴즈 (같은 투표 화면, 정답이 있는 문제)
+  {
+    key: "_cq_note",
+    phase: "grill",
+    label: "집단지성 퀴즈, 함께 생각하면 더 정확해질까?",
+    hint:
+      "먼저 혼자 풀고 이유를 한 줄 써요. 선생님이 공개하면 친구들 답과 이유가 이름 없이 보여요.\n" +
+      "이유를 읽고 생각을 바꿔도, 그대로여도 좋아요. 마지막에 정답률이 어떻게 변했는지 봐요.",
+    kind: "note",
+    maxLength: 0,
+  },
+  {
+    key: "cq_poll",
+    phase: "grill",
+    label: "집단지성 퀴즈",
+    hint: "공개하면 반 전체 답과 친구들 이유가 이름 없이 보여요.",
+    kind: "class_poll",
+    pollItems: [
+      { q: "감정 지도에서 '불안함'은 어느 색 칸에 있을까요?", choices: ["빨강", "노랑", "파랑", "초록"], answer: 0 },
+      { q: "감정 지도에서 '뿌듯함'은 어느 색 칸에 있을까요?", choices: ["빨강", "노랑", "파랑", "초록"], answer: 3 },
+      {
+        q: "영화 「인사이드 아웃」 1편에서 라일리 머릿속 감정 캐릭터는 모두 몇 명일까요?",
+        choices: ["4명", "5명", "6명", "7명"],
+        answer: 1,
+      },
+      {
+        q: "친구가 속상해 보일 때, '공감'에 가장 가까운 말은?",
+        choices: ["그 정도로 뭘 그래", "네 마음이 많이 상했구나", "나는 더 힘들었어", "빨리 잊어버려"],
+        answer: 1,
+      },
+      { q: "넘어져도 다시 일어서는 마음의 힘을 무엇이라고 할까요?", choices: ["자존심", "회복탄력성", "경쟁심", "인내심"], answer: 1 },
+    ],
+    maxLength: 0,
   },
 ];
 
-const PHASE_ORDER = ["waiting", "problem", "emotion", "build", "wrapheal", "mvp", "wrapmap", "reflection"];
+const PHASE_ORDER = ["waiting", "problem", "emotion", "build", "wrapheal", "mvp", "wrapmap", "grill", "reflection"];
 const PHASE_LABELS: Record<string, string> = {
   problem: "인사이드 아웃 다시 떠올리기",
   emotion: "회복탄력성 영상",
   build: "나의 강점",
   wrapheal: "나를 소개하는 한 문장",
   mvp: "릴레이 그림 2탄 (우리 학교)",
-  wrapmap: "STREAMS 2판",
+  wrapmap: "윈윈 게임",
+  grill: "집단지성 퀴즈",
   reflection: "마음일기",
 };
 
@@ -283,8 +339,8 @@ async function clearRehearsal(): Promise<void> {
       await del(db.collection("artifacts").where("activityId", "==", act).where("studentId", "==", sid));
     }
   }
-  // 교사 테스트 좌석(30번)은 리허설 꼬리표 통만 지운다(실제 통의 지난 흔적은 건드리지 않음).
-  await del(db.collection("artifacts").where("activityId", "==", `${ACTIVITY_ID}__rehearsal`).where("studentId", "==", TEACHER_SEAT));
+  // 투표 기록(classPolls)은 리허설 세션 것만. 교사 테스트 좌석(10590) 작품은 교사 요청으로 지우지 않는다.
+  await del(db.collection("classPolls").where("sessionId", "==", SESSION_ID));
   console.log(`✓ 리허설 흔적 ${n}건 삭제 (${SESSION_ID}, 테스트 학번 ${TEST_IDS.join("·")})`);
 }
 
@@ -300,6 +356,32 @@ async function main(): Promise<void> {
   await planRef.set({ ...PLAN, createdAt: planSnap.exists ? planSnap.data()?.createdAt : Date.now(), updatedAt: Date.now() });
 
   const existing = await db.collection("classSessions").doc(SESSION_ID).get();
+  if (UPDATE) {
+    if (!existing.exists) {
+      console.error(`✗ ${SESSION_ID} 가 없습니다.`);
+      process.exit(1);
+    }
+    // 계획 스냅샷 칸만. code·status·phase·startedAt·rehearsal 등 진행 상태는 건드리지 않는다.
+    await existing.ref.update({
+      title: PLAN.title,
+      activity: PLAN.activity,
+      phaseOrder: PLAN.phaseOrder,
+      phaseLabels: PLAN.phaseLabels,
+      reflectionQuestions: PLAN.reflectionQuestions,
+      focusExempt: PLAN.focusExempt,
+    });
+    const s = (await existing.ref.get()).data() as {
+      code?: string;
+      status?: string;
+      phase?: string;
+      phaseOrder?: string[];
+      activity?: { galleryEnabled?: boolean; worksheet?: { key: string }[] };
+    };
+    console.log(`✓ 스냅샷 고침 ${SESSION_ID} · 코드 ${s.code} · ${s.status} · 단계 ${s.phase}`);
+    console.log(`  흐름: ${(s.phaseOrder ?? []).map((ph) => PHASE_LABELS[ph] ?? ph).join(" > ")}`);
+    console.log(`  감상 ${s.activity?.galleryEnabled ? "켬(문제)" : "끔"} · 문항 ${(s.activity?.worksheet ?? []).map((q) => q.key).join(",")}`);
+    process.exit(0);
+  }
   if (existing.exists) {
     const s = existing.data() as { code?: string; status?: string };
     console.log(`이미 있습니다 - ${SESSION_ID} (코드 ${s.code}, ${s.status}). 덮어쓰지 않고 멈춥니다.`);
