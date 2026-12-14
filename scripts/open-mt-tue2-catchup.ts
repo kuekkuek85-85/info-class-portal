@@ -177,7 +177,38 @@ const WORKSHEET = [
     relayTopics: ["운동회", "급식 시간", "우리 교실", "학교 축제", "도서관", "소풍", "운동장", "합창", "청소 시간", "졸업식"],
     maxLength: 0,
   },
-  // ⑥ 공동체 게임 2: 윈윈 게임 (반 전체 밸런스 투표, 포털 안)
+  // ⑥-0 워밍업: 밸런스 게임 (정답 없는 반 전체 투표, 교사가 고른 후보 중 학생에게 맞는 10개)
+  {
+    key: "_bal_note",
+    phase: "wordquiz",
+    label: "밸런스 게임, 너라면 뭘 골라?",
+    hint:
+      "정답 없는 게임이에요. 둘 중 하나를 고르고 이유를 한 줄 써요.\n" +
+      "선생님이 공개하면 반 전체 선택과 이유가 이름 없이 보여요. 마음이 바뀌면 최종 선택에서 바꿔요.\n" +
+      "이유에는 진짜 비밀이나 친구 이름은 쓰지 않아요.",
+    kind: "note",
+    maxLength: 0,
+  },
+  {
+    key: "bal_poll",
+    phase: "wordquiz",
+    label: "밸런스 게임",
+    hint: "공개하면 반 전체 선택과 친구들 이유가 이름 없이 보여요.",
+    kind: "class_poll",
+    pollItems: [
+      { q: "쉬는 시간 10분, 더 억울한 건?", choices: ["매점 줄 서다가 종 치기", "교실 의자에 앉자마자 종 치기"] },
+      { q: "급식 시간, 더 싫은 건?", choices: ["잔반통 옆자리 당첨", "급식 카드 두고 와서 맨 뒷줄 서기"] },
+      { q: "수업 중 더 민망한 건?", choices: ["내 배에서 꼬르륵 소리 크게 나기", "혼자 웃음 터져서 선생님이랑 눈 마주치기"] },
+      { q: "등굣길, 더 괴로운 건?", choices: ["지각인데 신호등 3번 연속 걸리기", "아침부터 양말 한쪽 젖은 채로 걷기"] },
+      { q: "초능력 하나를 고른다면?", choices: ["10초 뒤 미래 보기", "5초 전으로 되돌리기"] },
+      { q: "평생 하나를 해야 한다면?", choices: ["재채기할 때마다 '야옹'", "딸꾹질할 때마다 '멍'"] },
+      { q: "하나를 고른다면?", choices: ["음식 맛이 3초 뒤에 느껴지기", "모든 소리가 3초 뒤에 들리기"] },
+      { q: "노래방 1시간 내내 부른다면?", choices: ["애국가만", "동요만"] },
+      { q: "더 힘든 친구는?", choices: ["약속에 30분 늦는 친구", "약속 3시간 전부터 계속 재촉하는 친구"] },
+      { q: "더 편한 친구는?", choices: ["내 흑역사까지 다 아는 친구", "내 비밀을 하나도 모르는 친구"] },
+    ],
+    maxLength: 0,
+  },  // ⑥ 공동체 게임 2: 윈윈 게임 (반 전체 밸런스 투표, 포털 안)
   {
     key: "_ww_note",
     phase: "wrapmap",
@@ -268,13 +299,14 @@ const WORKSHEET = [
   },
 ];
 
-const PHASE_ORDER = ["waiting", "problem", "emotion", "build", "wrapheal", "mvp", "wrapmap", "grill", "reflection"];
+const PHASE_ORDER = ["waiting", "problem", "emotion", "build", "wrapheal", "mvp", "wordquiz", "wrapmap", "grill", "reflection"];
 const PHASE_LABELS: Record<string, string> = {
   problem: "인사이드 아웃 다시 떠올리기",
   emotion: "회복탄력성 영상",
   build: "나의 강점",
   wrapheal: "나를 소개하는 한 문장",
   mvp: "릴레이 그림 2탄 (우리 학교)",
+  wordquiz: "밸런스 게임",
   wrapmap: "윈윈 게임",
   grill: "집단지성 퀴즈",
   reflection: "마음일기",
