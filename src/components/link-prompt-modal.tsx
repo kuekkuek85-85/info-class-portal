@@ -73,6 +73,8 @@ export function LinkPromptModal({ sessionId, studentId, promptIds }: Props) {
 
     return () => {
       alive = false;
+      // 정리되면(개발 모드의 두 번 실행 등) 다음 실행이 다시 열 수 있게 풀어 둔다
+      startedRef.current = false;
     };
   }, [targeted, doneKey]);
 
@@ -86,6 +88,16 @@ export function LinkPromptModal({ sessionId, studentId, promptIds }: Props) {
     const trimmed = value.trim();
     if (!trimmed) {
       setError("링크를 붙여넣어 주세요.");
+      return;
+    }
+    // 기본 형식 검사: 공백 없는 주소 한 개(점 포함). 스킴은 서버가 채운다
+    if (/\s/.test(trimmed) || !/^(https?:\/\/)?[^/\s]+\.[^/\s]+/i.test(trimmed)) {
+      setError("링크 주소만 붙여넣어 주세요. 예: https://○○○.my.canva.site/...");
+      return;
+    }
+    // 편집 링크는 다른 사람이 못 연다
+    if (/canva\.com\/design\/[^\s/]+\/[^\s]*edit/i.test(trimmed)) {
+      setError("편집 링크예요. 게시 링크나 [공개 보기 링크]를 넣어 주세요.");
       return;
     }
     setBusy(true);
@@ -136,7 +148,10 @@ export function LinkPromptModal({ sessionId, studentId, promptIds }: Props) {
           <p className="t-body-sm text-muted">
             {hadLink
               ? "링크가 열리지 않아요. 캔바에서 다시 '게시(공유)'한 주소를 붙여넣어 주세요."
-              : "친구들이 볼 수 있게, 캔바에서 '게시'한 앱 주소를 붙여넣어 주세요."}
+              : "캔바에서 내 앱을 게시하고, 그 링크를 붙여넣어 주세요."}
+          </p>
+          <p className="t-body-sm text-muted">
+            게시가 안 되면 [공유] &gt; [공개 보기 링크]를 복사해 넣거나, 손을 들어 선생님께 알려요.
           </p>
         </div>
 

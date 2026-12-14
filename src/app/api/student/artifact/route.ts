@@ -247,6 +247,18 @@ export async function POST(request: Request) {
           if (isPresenter) answers[key] = String(value ?? "").slice(0, 2000);
           continue;
         }
+        /*
+         * 앱 게시 링크 팝업(linkPromptStudentIds)이 내는 build_url. 오늘 활동지에 그 칸이
+         * 없어도(발표 차시는 echo 로만 보여 준다) 팝업 대상 학생의 것은 받는다.
+         */
+        if (
+          key === "build_url" &&
+          !allowed.has(key) &&
+          (session.linkPromptStudentIds ?? []).includes(me.studentId)
+        ) {
+          answers[key] = normalizeUrl(String(value ?? "")).slice(0, 1000);
+          continue;
+        }
         const question = allowed.get(key);
         // 활동지에 없는 키는 버린다 — 문서에 임의의 필드가 쌓이는 것을 막는다
         if (!question || question.kind === "traits") continue;
