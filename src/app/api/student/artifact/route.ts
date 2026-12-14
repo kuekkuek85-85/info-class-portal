@@ -84,6 +84,8 @@ interface SaveBody {
   place?: string;
   year?: number;
   answers?: Record<string, string>;
+  /** 앱 링크 팝업(link-prompt-modal)이 보낸 저장. build_url·app_confirm 을 이때만 받는다 */
+  linkPrompt?: boolean;
   traits?: string[];
   sources?: { site?: string; ai?: string };
   /** 뇌구조 AI 이미지(8회기). 클라이언트가 작게 줄인 JPEG data URL. 전용 필드로 저장한다 */
@@ -276,12 +278,18 @@ export async function POST(request: Request) {
          * 앱 게시 링크 팝업(linkPromptStudentIds)이 내는 build_url. 오늘 활동지에 그 칸이
          * 없어도(발표 차시는 echo 로만 보여 준다) 팝업 대상 학생의 것은 받는다.
          */
-        if (
-          key === "build_url" &&
-          !allowed.has(key) &&
-          (session.linkPromptStudentIds ?? []).includes(me.studentId)
-        ) {
+        // 팝업이 보낸 요청(linkPrompt: true)일 때만 받는다. 활동지 자동 저장이 보내는 옛 값이
+        // 팝업으로 막 낸 새 링크를 덮지 않게 하려는 것이다.
+        const popupAllowed =
+          body.linkPrompt === true &&
+          (session.appLinkConfirm === true || (session.linkPromptStudentIds ?? []).includes(me.studentId));
+        if (key === "build_url" && !allowed.has(key) && popupAllowed) {
           answers[key] = normalizeUrl(String(value ?? "")).slice(0, 1000);
+          continue;
+        }
+        if (key === "app_confirm" && popupAllowed) {
+          const v = String(value ?? "");
+          if (v === "ok" || v === "new") answers[key] = v;
           continue;
         }
         const question = allowed.get(key);

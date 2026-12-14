@@ -81,6 +81,9 @@ export function collectAppLinks(
   keyDates: Record<string, string> = {},
 ): AppLinkCandidate[] {
   const found: AppLinkCandidate[] = [];
+  // 학생이 「내 앱 최종 확인」에서 확정(맞아요·새 링크)했으면 build_url 이 가장 최신이다
+  const confirmed = String((answers ?? {}).app_confirm ?? "");
+  if (confirmed === "ok" || confirmed === "new") keyDates = { ...keyDates, build_url: "9999-12-31" };
   for (const [key, value] of Object.entries(answers ?? {})) {
     // 안내 칸·동료평가·발표 슬라이드(앱이 아니라 발표 자료)는 뺀다
     if (key.startsWith("_") || key.startsWith("pe_") || NOT_APP_KEYS.has(key)) continue;

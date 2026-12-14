@@ -135,6 +135,7 @@ interface LessonData {
     hideDoneButton?: boolean;
     /** 접속 직후 앱 링크 제출 모달을 띄울 학번 목록. 비면 아무에게도 안 뜸 */
     linkPromptStudentIds?: string[];
+    appLinkConfirm?: boolean;
     /** 단계 순서(차시가 정함). 되돌아가기 줄이 존중 — 여기 없는 단계(예: 기분)는 안 띄운다 */
     phaseOrder?: LessonPhase[];
     /** 이 차시에서만 쓰는 단계 이름 (되돌아가기 줄에 쓴다) */
@@ -1206,6 +1207,7 @@ export default function LessonPage() {
         sessionId={data.session.id}
         studentId={data.me.studentId}
         promptIds={data.session.linkPromptStudentIds}
+        confirmAll={data.session.appLinkConfirm}
       />
 
       {/*

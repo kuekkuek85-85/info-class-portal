@@ -95,6 +95,8 @@ interface SessionRow {
   presentationPhase?: LessonPhase;
   /** 발표자 자료 열기 버튼이 먼저 여는 것 ("app"=앱 우선, 기본 "slides"). 7차는 미설정→slides */
   presentPrimary?: "app" | "slides";
+  /** 모든 학생에게 「내 앱 최종 확인」 팝업 (12/15) */
+  appLinkConfirm?: boolean;
   activity?: {
     activityId: string;
     places?: string[];
@@ -1208,6 +1210,11 @@ function Dashboard() {
             </>
           )}
 
+          {/* 내 앱 최종 확인 현황 (appLinkConfirm 세션만, 12/15) */}
+          {session.appLinkConfirm && session.activity?.activityId && session.groupKey && (
+            <AppConfirmSummary activityId={session.activity.activityId} groupKey={session.groupKey} />
+          )}
+
           {/*
             라이브 발표 진행 — presentationPhase 단계일 때만 뜨는 제어 패널(퀴즈 패널과 같은 조건부 방식).
             추첨(접속 학생 절반 무작위) → 발표 시작/다음 넘김. 학생 화면은 4초 폴링으로 따라온다.
@@ -2034,7 +2041,7 @@ function AppLinkCandidates({ rows, onOpen }: { rows: AppLinkRow[]; onOpen: (url:
         {rows.map((r) => (
           <li key={r.url} className="flex flex-wrap items-center gap-2 t-caption">
             <span className="text-muted">
-              {r.date || "날짜 모름"} · {r.key} · {APP_LINK_KIND_LABEL[r.kind]}
+              {r.date === "9999-12-31" ? "학생 확정" : r.date || "날짜 모름"} · {r.key} · {APP_LINK_KIND_LABEL[r.kind]}
             </span>
             <button type="button" onClick={() => onOpen(r.url)} className="break-all text-left underline">
               {r.url}
@@ -2043,6 +2050,71 @@ function AppLinkCandidates({ rows, onOpen }: { rows: AppLinkRow[]; onOpen: (url:
         ))}
       </ul>
     </details>
+  );
+}
+
+/**
+ * 「내 앱 최종 확인」 현황. 학생이 팝업에서 [맞아요](ok) / 새 링크 제출(new) 한 것을
+ * 교사 전용 /api/teacher/eval 로 받아 묶어 보여 준다. [다시 보기]로 새로 받는다.
+ */
+function AppConfirmSummary({ activityId, groupKey }: { activityId: string; groupKey: string }) {
+  const [rows, setRows] = useState<{ studentId: string; name: string; appConfirm: string; appUrl: string }[] | null>(null);
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await fetch(
+          `/api/teacher/eval?activity=${encodeURIComponent(activityId)}&group=${encodeURIComponent(groupKey)}`,
+        );
+        const body = await res.json();
+        if (!cancelled && body?.ok) setRows(body.students ?? []);
+      } catch {
+        // 못 받으면 조용히 둔다
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [activityId, groupKey, tick]);
+  if (!rows) return null;
+  const groups: [string, string][] = [
+    ["ok", "맞아요"],
+    ["new", "새 링크 냄"],
+    ["", "아직"],
+  ];
+  return (
+    <section className="card flex flex-col gap-2">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="t-body font-bold">내 앱 최종 확인</h2>
+        <button type="button" onClick={() => setTick((n) => n + 1)} className="pill pill-secondary t-caption">
+          다시 보기
+        </button>
+      </div>
+      {groups.map(([code, label]) => {
+        const who = rows.filter((r) => (r.appConfirm || "") === code);
+        return (
+          <p key={label} className="t-caption">
+            <span className="font-bold">
+              {label} {who.length}명
+            </span>
+            {who.length > 0 && " · "}
+            {who.map((r, i) => (
+              <span key={r.studentId}>
+                {i > 0 && ", "}
+                {r.appUrl ? (
+                  <a href={r.appUrl} target="_blank" rel="noreferrer" className="underline">
+                    {r.name}
+                  </a>
+                ) : (
+                  <span>{r.name}(링크 없음)</span>
+                )}
+              </span>
+            ))}
+          </p>
+        );
+      })}
+    </section>
   );
 }
 

@@ -2239,6 +2239,12 @@ export interface ClassSession {
    * 세션에서는 모달이 **아무것도 렌더하지 않는다** — 다른 수업·학생에 영향 0.
    */
   linkPromptStudentIds?: string[];
+  /**
+   * true 면 이 세션의 **모든 학생**에게 접속 직후 「내 앱 최종 확인」 팝업을 띄운다 (12/15).
+   * 기록에서 찾은 최신 앱 링크를 보여 주고 [맞아요] / 새 링크 제출을 받는다. 응답은
+   * 답 칸 app_confirm(ok/new), 링크는 build_url 에 저장된다. 링크가 없는 학생은 바로 제출 칸.
+   */
+  appLinkConfirm?: boolean;
   /** 진도 체크 팝업 설정 (도우미 선발 속도 체크). 없으면 팝업 없음 (ProgressChecks) */
   progressChecks?: ProgressChecks;
 

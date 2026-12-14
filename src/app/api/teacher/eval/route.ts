@@ -64,6 +64,8 @@ export async function GET(request: Request) {
           appUrl: app.url,
           appKind: app.kind,
           appCandidates: candidates,
+          // 「내 앱 최종 확인」 응답: ok=맞아요, new=새 링크 냄, ""=아직
+          appConfirm: String(answers.app_confirm ?? ""),
           slidesUrl: String(answers.slides_url ?? ""),
           pitch: String(answers.final_pitch ?? answers.mvp_one ?? ""),
           // 이미 평가했는지 + 값 (점수는 화면에서 펼치기 전까지 감춘다)

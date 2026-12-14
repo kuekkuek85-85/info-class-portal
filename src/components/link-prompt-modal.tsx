@@ -3,48 +3,55 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 /**
- * "앱 게시 링크 제출" 팝업 (「인간과 인공지능」 동료 검토 차시).
+ * 앱 링크 팝업 (「인간과 인공지능」).
  *
- * 지난 차시에 앱 링크를 못 냈거나, 낸 링크가 죽어서 열리지 않는 학생이 있다. 그 학생은
- * 동료 검토 풀에서 빠지고 pickAppUrl 도 열 링크가 없다. 그래서 **교사가 콕 집은 학번**으로
- * 로그인한 학생에게만, 접속 직후 이 모달을 띄워 게시 링크를 받는다. 제출하면 그 학생 작품의
- * build_url 로 저장된다(기존 /api/student/artifact 경로 재사용 — normalizeUrl 자동 적용).
+ * 두 가지 쓰임:
+ *  1. linkPromptStudentIds: 교사가 콕 집은 학번에게만, 앱 링크를 내라고 띄운다.
+ *     기록 어딘가에 열리는 앱 링크가 이미 있으면(서버 appLink) 띄우지 않는다.
+ *  2. confirmAll(session.appLinkConfirm, 12/15): **모든 학생**에게 「내 앱 최종 확인」.
+ *     서버가 기록 전체에서 찾은 최신 앱 링크를 눌러 볼 수 있게 보여 주고 [맞아요] /
+ *     [아니에요, 새 링크 낼게요]를 받는다. 링크가 아예 없으면 바로 제출 칸(1과 같은 화면).
+ *     이미 답한 학생(answers.app_confirm 있음)에게는 다시 안 뜬다.
  *
- * ## 엄격한 게이트 (다른 수업·학생에 영향 0)
- *
- * `promptIds` 에 지금 로그인한 `studentId` 가 들어 있을 때만 무엇이든 그린다. 목록이 없거나
- * (대부분의 세션) 학번이 목록에 없으면 **아무것도 렌더하지 않고, 조회도 하지 않는다.**
- * 마음 체크인 등 기존 관문과 겹치지 않는다 — 이 모달은 자기 상태만 보고 독립적으로 뜬다.
- *
- * ## 다시 안 뜨게
- *
- * 제출에 성공하면 이 세션 동안 다시 안 뜬다(sessionStorage 로 새로고침에도 유지). 가두지
- * 않으려고 작은 [X]·[나중에] 로 닫을 수 있고(세션 저장 안 함), 교사가 목록에 다시 넣거나
- * 학생이 새로고침하면 또 뜬다.
+ * 저장은 /api/student/artifact POST 에 linkPrompt: true 를 붙여 보낸다. 서버는 이 표시가 있을
+ * 때만 build_url·app_confirm 을 받는다(활동지 자동 저장의 옛 값이 새 링크를 덮지 않게).
+ * 마음 체크인 관문과는 독립적으로 화면 위에 뜬다.
  */
 
 interface Props {
   sessionId: string;
   studentId: string;
   promptIds?: string[];
+  confirmAll?: boolean;
 }
 
-export function LinkPromptModal({ sessionId, studentId, promptIds }: Props) {
-  // 이 학번이 대상인가. 대상이 아니면 아래 훅은 전부 빈손으로 돈다(조회·렌더 0).
-  const targeted = Array.isArray(promptIds) && promptIds.includes(studentId);
+type Mode = "confirm" | "input";
+
+/** 기본 형식 검사. 문제가 있으면 안내 문구, 괜찮으면 "" */
+function linkProblem(trimmed: string): string {
+  if (!trimmed) return "링크를 붙여넣어 주세요.";
+  if (/\s/.test(trimmed) || !/^(https?:\/\/)?[^/\s]+\.[^/\s]+/i.test(trimmed)) {
+    return "링크 주소만 붙여넣어 주세요. 예: https://○○○.my.canva.site/...";
+  }
+  if (/canva\.com\/design\/[^\s/]+\/[^\s]*edit/i.test(trimmed)) {
+    return "편집 링크예요. 게시 링크나 [공개 보기 링크]를 넣어 주세요.";
+  }
+  return "";
+}
+
+export function LinkPromptModal({ sessionId, studentId, promptIds, confirmAll }: Props) {
+  const targeted = Boolean(confirmAll) || (Array.isArray(promptIds) && promptIds.includes(studentId));
 
   const [open, setOpen] = useState(false);
+  const [mode, setMode] = useState<Mode>("input");
+  const [found, setFound] = useState("");
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  // 기존 링크가 있으면(죽은 링크 재제출) 안내 문구가 달라진다. null=아직 안 읽음
-  const [hadLink, setHadLink] = useState<boolean | null>(null);
   const startedRef = useRef(false);
 
   const doneKey = `linkPrompt:${sessionId}:${studentId}`;
 
-  // 접속 직후 한 번: 이미 제출했는지(sessionStorage) 보고, 아니면 현재 build_url 을 읽어
-  // 안내 문구를 정한 뒤 모달을 연다. 대상이 아니면 아무 요청도 하지 않는다.
   useEffect(() => {
     if (!targeted || startedRef.current) return;
     startedRef.current = true;
@@ -52,65 +59,53 @@ export function LinkPromptModal({ sessionId, studentId, promptIds }: Props) {
     try {
       if (sessionStorage.getItem(doneKey) === "done") return;
     } catch {
-      /* 프라이빗 모드 등 — 저장소가 막혀도 모달은 떠야 한다 */
+      /* 저장소가 막혀도 모달은 떠야 한다 */
     }
 
     let alive = true;
     (async () => {
-      let existing = "";
+      let link = "";
       try {
         const res = await fetch("/api/student/artifact", { cache: "no-store" });
         const result = await res.json();
-        // 기록 어딘가에 열리는 앱 링크가 이미 있으면(서버가 찾아 줌) 팝업을 띄우지 않는다
-        if (result?.appLink?.url) return;
-        existing = String(result?.artifact?.answers?.build_url ?? "").trim();
+        link = String(result?.appLink?.url ?? "");
+        const answered = String(result?.artifact?.answers?.app_confirm ?? "");
+        if (confirmAll) {
+          // 이미 확인했으면 다시 묻지 않는다
+          if (answered === "ok" || answered === "new") return;
+        } else if (link) {
+          // 콕 집은 학생이라도 기록에 열리는 링크가 있으면 띄우지 않는다
+          return;
+        }
       } catch {
-        /* 조회 실패해도 모달은 띄운다 — 문구만 기본값(처음 제출)으로 */
+        /* 조회 실패해도 모달은 띄운다 (제출 칸으로) */
       }
       if (!alive) return;
-      setHadLink(existing.length > 0);
-      setValue(existing);
+      setFound(link);
+      setMode(confirmAll && link ? "confirm" : "input");
       setOpen(true);
     })();
 
     return () => {
       alive = false;
-      // 정리되면(개발 모드의 두 번 실행 등) 다음 실행이 다시 열 수 있게 풀어 둔다
       startedRef.current = false;
     };
-  }, [targeted, doneKey]);
+  }, [targeted, doneKey, confirmAll]);
 
   const dismiss = useCallback(() => {
-    // 닫기만. 세션 저장 안 함 — 새로고침하거나 교사가 다시 넣으면 또 뜬다.
+    // 닫기만. 새로고침하면 또 뜬다
     setOpen(false);
   }, []);
 
-  async function submit() {
+  async function save(answers: Record<string, string>) {
     if (busy) return;
-    const trimmed = value.trim();
-    if (!trimmed) {
-      setError("링크를 붙여넣어 주세요.");
-      return;
-    }
-    // 기본 형식 검사: 공백 없는 주소 한 개(점 포함). 스킴은 서버가 채운다
-    if (/\s/.test(trimmed) || !/^(https?:\/\/)?[^/\s]+\.[^/\s]+/i.test(trimmed)) {
-      setError("링크 주소만 붙여넣어 주세요. 예: https://○○○.my.canva.site/...");
-      return;
-    }
-    // 편집 링크는 다른 사람이 못 연다
-    if (/canva\.com\/design\/[^\s/]+\/[^\s]*edit/i.test(trimmed)) {
-      setError("편집 링크예요. 게시 링크나 [공개 보기 링크]를 넣어 주세요.");
-      return;
-    }
     setBusy(true);
     setError("");
     try {
-      // 기존 학생 저장 경로 재사용. 서버가 build_url 에 normalizeUrl 을 적용해 저장한다.
-      // 학번·이름을 본문에 싣지 않는다 — 세션 쿠키로 서버가 본인을 안다(외부 전송 없음).
       const res = await fetch("/api/student/artifact", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ answers: { build_url: trimmed } }),
+        body: JSON.stringify({ answers, linkPrompt: true }),
       });
       const result = await res.json();
       if (!result?.ok) {
@@ -120,7 +115,7 @@ export function LinkPromptModal({ sessionId, studentId, promptIds }: Props) {
       try {
         sessionStorage.setItem(doneKey, "done");
       } catch {
-        /* 저장소가 막혀도 제출은 됐다 — 이 세션 재노출만 못 막을 뿐 */
+        /* 저장은 됐다 */
       }
       setOpen(false);
     } catch {
@@ -130,7 +125,16 @@ export function LinkPromptModal({ sessionId, studentId, promptIds }: Props) {
     }
   }
 
-  // 엄격한 게이트: 대상이 아니거나 아직/이미 닫혔으면 아무것도 안 그린다.
+  function submitNew() {
+    const trimmed = value.trim();
+    const problem = linkProblem(trimmed);
+    if (problem) {
+      setError(problem);
+      return;
+    }
+    void save({ build_url: trimmed, ...(confirmAll ? { app_confirm: "new" } : {}) });
+  }
+
   if (!targeted || !open) return null;
 
   return (
@@ -145,49 +149,90 @@ export function LinkPromptModal({ sessionId, studentId, promptIds }: Props) {
           ✕
         </button>
 
-        <div className="flex flex-col gap-1 pr-6">
-          <p className="t-headline">앱 게시 링크를 제출해 주세요</p>
-          <p className="t-body-sm text-muted">
-            {hadLink
-              ? "링크가 열리지 않아요. 캔바에서 다시 '게시(공유)'한 주소를 붙여넣어 주세요."
-              : "캔바에서 내 앱을 게시하고, 그 링크를 붙여넣어 주세요."}
-          </p>
-          <p className="t-body-sm text-muted">
-            게시가 안 되면 [공유] &gt; [공개 보기 링크]를 복사해 넣거나, 손을 들어 선생님께 알려요.
-          </p>
-        </div>
+        {mode === "confirm" ? (
+          <>
+            <div className="flex flex-col gap-1 pr-6">
+              <p className="t-headline">내 앱 최종 확인</p>
+              <p className="t-body-sm text-muted">
+                오늘 발표 때 이 링크로 내 앱을 열어요. 눌러서 내 최종 앱이 맞는지 확인해 주세요.
+              </p>
+            </div>
+            <a
+              href={found}
+              target="_blank"
+              rel="noreferrer"
+              className="break-all rounded-md bg-cream px-3 py-2 t-body-sm underline"
+            >
+              {found}
+            </a>
+            {error && <p className="t-body-sm rounded-md bg-pink px-3 py-2">{error}</p>}
+            <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => void save({ build_url: found, app_confirm: "ok" })}
+                disabled={busy}
+                className="pill pill-primary"
+              >
+                {busy ? "저장하는 중…" : "맞아요"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setError("");
+                  setValue("");
+                  setMode("input");
+                }}
+                className="pill"
+              >
+                아니에요, 새 링크 낼게요
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="flex flex-col gap-1 pr-6">
+              <p className="t-headline">{found ? "새 앱 링크를 내 주세요" : "앱 게시 링크를 제출해 주세요"}</p>
+              <p className="t-body-sm text-muted">
+                캔바에서 내 앱을 열고 [게시]를 눌러 나온 링크를 붙여넣어요. 편집 링크는 친구가 못 열어요.
+              </p>
+              <p className="t-body-sm text-muted">
+                게시가 안 되면 [공유] &gt; [공개 보기 링크]를 복사해 넣거나, 손을 들어 선생님께 알려요.
+              </p>
+            </div>
 
-        <label className="flex flex-col gap-1">
-          <span className="t-eyebrow">앱 게시 링크</span>
-          <input
-            value={value}
-            onChange={(event) => setValue(event.target.value)}
-            maxLength={300}
-            inputMode="url"
-            placeholder="예: https://○○○.my.canva.site/..."
-            className="field"
-          />
-        </label>
+            <label className="flex flex-col gap-1">
+              <span className="t-eyebrow">앱 링크</span>
+              <input
+                value={value}
+                onChange={(event) => setValue(event.target.value)}
+                maxLength={1000}
+                inputMode="url"
+                placeholder="예: https://○○○.my.canva.site/..."
+                className="field"
+              />
+            </label>
 
-        {error && <p className="t-body-sm rounded-md bg-pink px-3 py-2">{error}</p>}
+            {error && <p className="t-body-sm rounded-md bg-pink px-3 py-2">{error}</p>}
 
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={dismiss}
-            className="pill flex-1"
-          >
-            나중에
-          </button>
-          <button
-            type="button"
-            onClick={() => void submit()}
-            disabled={busy}
-            className="pill pill-primary flex-[2]"
-          >
-            {busy ? "내는 중…" : "제출"}
-          </button>
-        </div>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => (found ? setMode("confirm") : dismiss())}
+                className="pill flex-1"
+              >
+                {found ? "뒤로" : "나중에"}
+              </button>
+              <button
+                type="button"
+                onClick={submitNew}
+                disabled={busy}
+                className="pill pill-primary flex-[2]"
+              >
+                {busy ? "내는 중…" : "제출"}
+              </button>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );
