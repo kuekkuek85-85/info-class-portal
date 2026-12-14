@@ -529,7 +529,10 @@ export default function LessonPage() {
        * 되돌아가서 보완하는 중인 학생을 끌고 가면 하던 일이 그 자리에서 끊긴다.
        * 대신 화면에 "선생님은 지금 ○○" 를 띄워 두어 언제든 따라붙을 수 있게 한다.
        */
-      setViewPhase((current) => (current === previousPhase.current ? next : current));
+      // 이전 단계를 지금 잡아 둔다. 업데이터는 나중에 돌 수 있어, ref 를 직접 읽으면
+      // 아래 줄에서 이미 next 로 바뀐 값과 비교하게 되어 따라가던 학생도 안 넘어간다.
+      const followed = previousPhase.current;
+      setViewPhase((current) => (current === followed ? next : current));
       previousPhase.current = next;
 
       // 되돌아가기가 꺼지면 모두 교사 단계로 모인다 — 단, 마음 체크인 미완료자는 먼저 'mood' 로 보낸다.
