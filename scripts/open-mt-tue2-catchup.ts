@@ -273,11 +273,108 @@ const WORKSHEET = [
         choices: ["4명", "5명", "6명", "7명"],
         answer: 1,
       },
-    ],    maxLength: 0,
+    ],
+    maxLength: 0,
   },
-];
+  // ⑧ 7교시: 마음 건강 (208 의 마음 건강 묶음을 화2기만 미리 가져옴. 뇌구조·행복·인생 그래프·8주 돌아보기·전체 후기는 208 에 남김)
+  {
+    key: "_selftest_intro",
+    phase: "mvp",
+    label: "AI 과의존 자가진단, 나와 스마트폰·AI 사이의 거리",
+    hint:
+      "아래 단추로 새 탭에서 자가진단을 열고, 안내대로 각자 해 봐요.\n" +
+      "결과는 나만 봐요. 포털에 저장하지 않고 친구에게도 안 보여요.\n" +
+      "결과가 걱정되면 담임·상담 선생님께 편하게 이야기해도 좋아요.",
+    kind: "note",
+    linkUrl: "https://www.maum-sopoong.or.kr/ai-overdependency-self-diagnosis-test",
+    linkLabel: "AI 과의존 자가진단 열기 (새 탭)",
+    maxLength: 0,
+  },
+  {
+    key: "selftest_feel",
+    phase: "mvp",
+    label: "자가진단을 해 본 소감을 한 줄로",
+    hint: "점수나 결과는 적지 않아요. 해 보니 어땠는지 느낌만 편하게.\n예) 생각보다 괜찮았다 / 좀 신경 쓰이는 게 있었다. " + PRIVATE,
+    kind: "text",
+    maxLength: 120,
+  },
+  {
+    key: "_practice_intro",
+    phase: "recheck",
+    label: "마음 건강을 지키는 나만의 실천 방안",
+    hint: "방금 OX 로 확인한 것처럼, 마음 건강도 몸처럼 평소 습관으로 지켜요.\n내가 실제로 할 수 있는 작은 실천을 적어 봐요.",
+    kind: "note",
+    maxLength: 0,
+  },
+  {
+    key: "mh_practice",
+    phase: "recheck",
+    label: "내가 실천할 마음 건강 방법들",
+    hint: "[+ 칸 추가] 로 늘려요.\n예) 잘 자기 / 햇빛 보며 걷기 / 힘들면 혼자 참지 말고 말하기",
+    kind: "list",
+    minItems: 3,
+    maxItems: 6,
+    itemPlaceholder: "예) 자기 전에 오늘 좋았던 일 하나 떠올리기",
+    maxLength: 1000,
+  },
+  {
+    key: "_help_intro",
+    phase: "recheck",
+    label: "마음이 힘들 때, 도움을 요청할 곳을 직접 찾아봐요",
+    hint:
+      "도움을 청하는 건 용기 있는 일이에요. 학교·집·기관에서 누구에게 도움을 청할지 찾아 적어요.\n" +
+      "친구가 '죽고 싶다' 같은 말을 하면, 비밀로 하지 말고 꼭 어른·기관에 알려 함께 도와요.",
+    kind: "note",
+    maxLength: 0,
+  },
+  {
+    key: "mh_help_research",
+    phase: "recheck",
+    label: "도움을 요청할 곳: 학교 · 집 · 기관 (직접 찾아 적기)",
+    hint: "한 줄에 하나씩 구분을 고르고, 도움받을 곳과 연락 방법을 적어요.\n예) 학교 · Wee클래스 상담 선생님 · 상담실 방문",
+    kind: "rows",
+    maxRows: 6,
+    rowColumns: [
+      { key: "area", label: "구분", emojis: ["학교", "집", "기관"] },
+      { key: "where", label: "도움받을 곳 (누구에게/어디에)", placeholder: "예) 담임 선생님, Wee클래스" },
+      { key: "how", label: "연락 방법", placeholder: "예) 상담실 방문, 전화·문자" },
+    ],
+    maxLength: 2000,
+  },
+  {
+    // 안전망: 급할 때 번호가 화면에서 사라지지 않게 짧게 명시 (208 과 같은 문구)
+    key: "_help_safety",
+    phase: "recheck",
+    label: "많이 힘들고 급할 땐, 바로 연락해요",
+    hint: "📞 청소년상담 1388 (전화·문자, 24시간)   ·   📞 자살예방 상담전화 109 (24시간)",
+    kind: "note",
+    maxLength: 0,
+  },
+  {
+    key: "mh_help_msg",
+    phase: "recheck",
+    label: "도움을 요청하는 말을 한 문장 연습해 봐요",
+    hint: "막상 힘들 땐 말이 안 나와요. 미리 한 문장 만들어 두면 꺼내기 쉬워요.\n예) \"선생님, 요즘 마음이 좀 힘든데 이야기해도 될까요?\"",
+    kind: "text",
+    maxLength: 150,
+  },];
 
-const PHASE_ORDER = ["waiting", "problem", "emotion", "build", "wrapheal", "wordquiz", "wrapmap", "grill", "reflection"];
+/** 7교시 마음 건강 OX (208 과 같은 문항, quiz 단계) */
+const QUIZ = {
+  label: "마음 건강 OX",
+  questions: [
+    { prompt: "충분한 잠과 휴식은 마음 건강에도 도움이 된다.", answerIndex: 0, nowText: "맞아요. 잠이 부족하면 감정 조절이 더 어려워져요. 몸과 마음은 이어져 있어요." },
+    { prompt: "힘든 감정은 무조건 참고 혼자 버티는 것이 가장 좋다.", answerIndex: 1, nowText: "아니에요. 믿을 만한 사람에게 이야기하면 마음이 가벼워져요. 참기만 하면 더 커지기도 해요." },
+    { prompt: "몸이 아프면 병원에 가듯, 마음이 아플 때도 도움을 받을 수 있다.", answerIndex: 0, nowText: "맞아요. 상담도 치료처럼 도움을 받는 일이에요. 부끄러운 일이 아니에요." },
+    { prompt: "다른 사람과 나를 자주 비교할수록 마음이 더 건강해진다.", answerIndex: 1, nowText: "아니에요. 비교는 나를 작게 느끼게 만들기 쉬워요. 어제의 나와 비교하는 게 더 좋아요." },
+    {
+      prompt: "친구가 '죽고 싶다' 같은 말을 하면, 비밀로 지켜 주는 것이 친구를 위한 것이다.",
+      answerIndex: 1,
+      nowText: "아니에요. 그럴 때는 꼭 어른(선생님·부모님)에게 알려 함께 도와야 해요. 알리는 건 친구를 지키는 일이에요. (1388·109)",
+    },
+  ].map((q) => ({ ...q, choices: ["⭕ 맞아요", "❌ 아니에요"], stickers: [], group: "quiz" })),
+};
+const PHASE_ORDER = ["waiting", "problem", "emotion", "build", "wrapheal", "wordquiz", "wrapmap", "grill", "mvp", "quiz", "recheck", "reflection"];
 const PHASE_LABELS: Record<string, string> = {
   problem: "인사이드 아웃 다시 떠올리기",
   emotion: "회복탄력성 영상",
@@ -286,6 +383,9 @@ const PHASE_LABELS: Record<string, string> = {
   wordquiz: "밸런스 게임",
   wrapmap: "윈윈 게임",
   grill: "집단지성 퀴즈",
+  mvp: "AI 과의존 자가진단",
+  quiz: "마음 건강 OX",
+  recheck: "마음 건강 실천 · 도움 요청",
   reflection: "마음일기",
 };
 
@@ -309,7 +409,8 @@ const PLAN = {
   hideDoneButton: true,
   phaseOrder: PHASE_ORDER,
   phaseLabels: PHASE_LABELS,
-  focusExempt: ["emotion"],
+  focusExempt: ["emotion", "mvp"],
+  quiz: QUIZ,
   activity: {
     activityId: ACTIVITY_ID,
     places: [],
@@ -387,6 +488,7 @@ async function main(): Promise<void> {
       phaseLabels: PLAN.phaseLabels,
       reflectionQuestions: PLAN.reflectionQuestions,
       focusExempt: PLAN.focusExempt,
+      quiz: PLAN.quiz,
     });
     const s = (await existing.ref.get()).data() as {
       code?: string;
