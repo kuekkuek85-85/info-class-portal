@@ -2245,6 +2245,10 @@ export interface ClassSession {
    * 답 칸 app_confirm(ok/new), 링크는 build_url 에 저장된다. 링크가 없는 학생은 바로 제출 칸.
    */
   appLinkConfirm?: boolean;
+  /** 라이브 발표 [추첨]에서 뺄 학번 (교사가 다음 시간 발표로 미리 고정, 12/15) */
+  presentExcludeIds?: string[];
+  /** 라이브 발표 [추첨]에서 접속해 있으면 맨 앞 순서를 줄 학번 (지난 시간에 미룬 학생) */
+  presentFirstIds?: string[];
   /** 진도 체크 팝업 설정 (도우미 선발 속도 체크). 없으면 팝업 없음 (ProgressChecks) */
   progressChecks?: ProgressChecks;
 

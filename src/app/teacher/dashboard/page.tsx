@@ -97,6 +97,10 @@ interface SessionRow {
   presentPrimary?: "app" | "slides";
   /** 모든 학생에게 「내 앱 최종 확인」 팝업 (12/15) */
   appLinkConfirm?: boolean;
+  /** 이번 추첨에서 빼고 다음 시간에 발표할 학번 */
+  presentExcludeIds?: string[];
+  /** 추첨 때 맨 앞 순서를 줄 학번 */
+  presentFirstIds?: string[];
   activity?: {
     activityId: string;
     places?: string[];
@@ -1226,6 +1230,17 @@ function Dashboard() {
             return (
               <section className="card flex flex-col gap-3">
                 <h2 className="t-body font-bold">발표 진행 (라이브)</h2>
+                {(session.presentExcludeIds?.length ?? 0) > 0 && (
+                  <p className="t-caption text-muted">
+                    다음 시간 발표(이번 추첨 제외): {session.presentExcludeIds!.length}명 ·{" "}
+                    {session.presentExcludeIds!.join(", ")}
+                  </p>
+                )}
+                {(session.presentFirstIds?.length ?? 0) > 0 && (
+                  <p className="t-caption text-muted">
+                    먼저 발표(추첨 때 맨 앞): {session.presentFirstIds!.join(", ")}
+                  </p>
+                )}
                 {list.length === 0 ? (
                   <>
                     <p className="t-caption">

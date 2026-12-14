@@ -303,7 +303,9 @@ export async function PATCH(request: Request) {
         listRoster(session),
       ]);
       const nameOf = new Map(roster.map((s) => [s.studentId, s.name]));
-      const ids = attendance.map((a) => a.studentId);
+      // 교사가 다음 시간으로 미리 고정한 학생(presentExcludeIds)은 이번 추첨에서 뺀다 (12/15)
+      const excluded = new Set(session.presentExcludeIds ?? []);
+      const ids = attendance.map((a) => a.studentId).filter((sid) => !excluded.has(sid));
       if (ids.length === 0) {
         return fail("invalid_input", "아직 접속(입장)한 학생이 없습니다. 학생이 들어온 뒤 추첨하세요.");
       }
@@ -314,8 +316,13 @@ export async function PATCH(request: Request) {
         [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
       }
       const half = Math.ceil(shuffled.length / 2); // 오늘 절반(홀수면 올림), 나머지는 다음 시간
-      const presenters = shuffled
-        .slice(0, half)
+      /*
+       * 먼저 발표할 학생(presentFirstIds, 예: 지난 시간 다음으로 미룬 학생)은 접속해 있으면
+       * 맨 앞에 세운다. 이들은 절반 수에 더하지 않고 앞에 붙는다(먼저 순서를 받게).
+       */
+      const first = shuffled.filter((sid) => (session.presentFirstIds ?? []).includes(sid));
+      const rest = shuffled.filter((sid) => !first.includes(sid));
+      const presenters = [...first, ...rest.slice(0, Math.max(0, half - first.length))]
         .map((sid) => ({ studentId: sid, name: nameOf.get(sid) ?? sid }));
       await updateSession(body.id, { presenters, presenterIndex: -1 });
       invalidateSessionCache(body.id);
