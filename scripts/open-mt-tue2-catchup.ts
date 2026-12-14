@@ -18,7 +18,7 @@
  * -- 활동 통 -------------------------------------------------------
  *  세션 하나는 통 하나. 강점·마무리·회복탄력성이 4회기 것이라 mt-2026-3 에 잇는다. 화2기 학생의
  *  4회기 작품에 칸이 더 붙을 뿐 다른 분반 학생 문서는 건드리지 않는다(작품 문서는 학번별).
- *  릴레이 모둠·투표(classPolls)는 세션 ID 별로 따로 쌓인다.
+ *  투표(classPolls)는 세션 ID 별로 따로 쌓인다.
  *
  * -- 플랜 ----------------------------------------------------------
  *  화2기 전용 복제 플랜(lessonPlans/mt-tue2-catchup-209, lessonNo 209, groups 는 mt-tue-2 하나).
@@ -156,27 +156,6 @@ const WORKSHEET = [
     kind: "long",
     maxLength: 200,
   },
-  // ⑤ 공동체 게임 1: 릴레이 그림 (포털 안)
-  {
-    key: "_relay_intro",
-    phase: "mvp",
-    label: "함께 잇는 그림 2탄, 우리 학교 장면",
-    hint:
-      "모둠이 한 그림을 말 없이 이어 그려요. 내 차례에 조금 더 그리고 ‘제출하고 다음 사람에게’ 를 눌러요.\n" +
-      "다음 친구가 알아보게, 그 친구 입장에서 생각하며 그려요.\n" +
-      "순서는 이름 없이 ‘N번째’ 로만 보여요. 지난번보다 더 잘 이어 볼까요?",
-    kind: "note",
-    maxLength: 0,
-  },
-  {
-    key: "relay",
-    phase: "mvp",
-    label: "릴레이 그림",
-    hint: "선생님이 모둠을 나누면 시작돼요. 내 차례에 이어 그려요.",
-    kind: "relay_draw",
-    relayTopics: ["운동회", "급식 시간", "우리 교실", "학교 축제", "도서관", "소풍", "운동장", "합창", "청소 시간", "졸업식"],
-    maxLength: 0,
-  },
   // ⑥-0 워밍업: 밸런스 게임 (정답 없는 반 전체 투표, 교사가 고른 후보 중 학생에게 맞는 9개)
   {
     key: "_bal_note",
@@ -298,13 +277,12 @@ const WORKSHEET = [
   },
 ];
 
-const PHASE_ORDER = ["waiting", "problem", "emotion", "build", "wrapheal", "mvp", "wordquiz", "wrapmap", "grill", "reflection"];
+const PHASE_ORDER = ["waiting", "problem", "emotion", "build", "wrapheal", "wordquiz", "wrapmap", "grill", "reflection"];
 const PHASE_LABELS: Record<string, string> = {
   problem: "인사이드 아웃 다시 떠올리기",
   emotion: "회복탄력성 영상",
   build: "나의 강점",
   wrapheal: "나를 소개하는 한 문장",
-  mvp: "릴레이 그림 2탄 (우리 학교)",
   wordquiz: "밸런스 게임",
   wrapmap: "윈윈 게임",
   grill: "집단지성 퀴즈",
