@@ -1,5 +1,7 @@
 import { fail, guard, ok, readJson } from "@/lib/api";
+import { bestAppLink } from "@/lib/app-links";
 import {
+  appLinksOf,
   getArtifact,
   getTeacherEval,
   listRoster,
@@ -46,8 +48,14 @@ export async function GET(request: Request) {
           getTeacherEval(activityId, student.studentId),
         ]);
         const answers = artifact?.answers ?? {};
-        // 「앱 열기」용 게시 링크 — build_url 이 편집 링크면 deploy_url·텍스트 칸까지 본다
-        const app = pickAppUrl(answers);
+        /*
+         * 「앱 열기」 링크 (12/15): 그 학생 기록 전체에서 찾은 앱 링크 중 가장 최신(열리는 것).
+         * 못 찾으면 예전 규칙(pickAppUrl)으로 물러난다. 후보 목록은 교사가 직접 골라 열게 함께 준다.
+         */
+        const candidates = await appLinksOf(activityId, student.studentId, answers, groupKey);
+        const best = bestAppLink(candidates);
+        const fallback = pickAppUrl(answers);
+        const app = best ? { url: best.url, kind: "published" as const } : fallback;
         return {
           studentId: student.studentId,
           name: student.name,
@@ -55,6 +63,7 @@ export async function GET(request: Request) {
           // 발표를 보며 열어 볼 참고 링크 (학생 본인이 낸 자기 것)
           appUrl: app.url,
           appKind: app.kind,
+          appCandidates: candidates,
           slidesUrl: String(answers.slides_url ?? ""),
           pitch: String(answers.final_pitch ?? answers.mvp_one ?? ""),
           // 이미 평가했는지 + 값 (점수는 화면에서 펼치기 전까지 감춘다)

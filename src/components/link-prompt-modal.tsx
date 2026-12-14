@@ -61,6 +61,8 @@ export function LinkPromptModal({ sessionId, studentId, promptIds }: Props) {
       try {
         const res = await fetch("/api/student/artifact", { cache: "no-store" });
         const result = await res.json();
+        // 기록 어딘가에 열리는 앱 링크가 이미 있으면(서버가 찾아 줌) 팝업을 띄우지 않는다
+        if (result?.appLink?.url) return;
         existing = String(result?.artifact?.answers?.build_url ?? "").trim();
       } catch {
         /* 조회 실패해도 모달은 띄운다 — 문구만 기본값(처음 제출)으로 */

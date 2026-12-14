@@ -66,9 +66,9 @@ export const URL_ANSWER_KEYS = new Set<string>(["build_url", "song_url", "mb34_l
  *
  * 분반을 가리지 않는다. build_url 에 이미 게시 링크를 낸 반(대부분)은 결과가 그대로다.
  */
-const EDITOR_URL_RE =
+export const EDITOR_URL_RE =
   /canva\.com\/(?:design\/[^\s/]+\/[^\s]*edit|ai\/thread\/|ai\/code\/thread\/)/i;
-const PUBLISHED_URL_RE =
+export const PUBLISHED_URL_RE =
   /(?:\.canva\.site(?:[/:?#]|$)|\/\/(?:www\.)?canva\.link\/|\.vercel\.app(?:[/:?#]|$)|\.netlify\.app(?:[/:?#]|$)|\.github\.io(?:[/:?#]|$))/i;
 
 /** 이 URL 이 로그인 없이 열리는 게시(배포) 링크인가 (편집 링크는 false) */

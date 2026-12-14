@@ -2009,6 +2009,43 @@ function StatusBadge({ status }: { status: SessionRow["status"] }) {
  *
  * slides_url 이 없으면 build_url(앱 링크)로 폴백하고, 둘 다 없으면 버튼을 비활성화한다.
  */
+interface AppLinkRow {
+  url: string;
+  kind: "published" | "view" | "editor";
+  key: string;
+  date: string;
+}
+
+const APP_LINK_KIND_LABEL: Record<AppLinkRow["kind"], string> = {
+  published: "게시",
+  view: "공개 보기",
+  editor: "편집(로그인 필요)",
+};
+
+/**
+ * 그 학생 기록 전체에서 찾은 앱 링크 후보 (최신순). 대표 링크가 틀렸을 때 교사가 직접 골라 연다.
+ */
+function AppLinkCandidates({ rows, onOpen }: { rows: AppLinkRow[]; onOpen: (url: string) => void }) {
+  if (rows.length === 0) return null;
+  return (
+    <details className="w-full">
+      <summary className="t-caption cursor-pointer text-muted">다른 링크 후보 보기 ({rows.length})</summary>
+      <ul className="mt-1 flex flex-col gap-1">
+        {rows.map((r) => (
+          <li key={r.url} className="flex flex-wrap items-center gap-2 t-caption">
+            <span className="text-muted">
+              {r.date || "날짜 모름"} · {r.key} · {APP_LINK_KIND_LABEL[r.kind]}
+            </span>
+            <button type="button" onClick={() => onOpen(r.url)} className="break-all text-left underline">
+              {r.url}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 function PresenterSlidesButton({
   studentId,
   activityId,
@@ -2022,7 +2059,7 @@ function PresenterSlidesButton({
   primary?: "app" | "slides";
 }) {
   const [links, setLinks] = useState<
-    Record<string, { slidesUrl: string; appUrl: string; appKind: "published" | "none" }>
+    Record<string, { slidesUrl: string; appUrl: string; appKind: "published" | "none"; candidates: AppLinkRow[] }>
   >({});
 
   useEffect(() => {
@@ -2037,18 +2074,20 @@ function PresenterSlidesButton({
         if (cancelled || !body?.ok) return;
         const map: Record<
           string,
-          { slidesUrl: string; appUrl: string; appKind: "published" | "none" }
+          { slidesUrl: string; appUrl: string; appKind: "published" | "none"; candidates: AppLinkRow[] }
         > = {};
         for (const s of (body.students ?? []) as {
           studentId: string;
           slidesUrl?: string;
           appUrl?: string;
           appKind?: "published" | "none";
+          appCandidates?: AppLinkRow[];
         }[]) {
           map[s.studentId] = {
             slidesUrl: s.slidesUrl ?? "",
             appUrl: s.appUrl ?? "",
             appKind: s.appKind ?? "none",
+            candidates: s.appCandidates ?? [],
           };
         }
         setLinks(map);
@@ -2059,8 +2098,8 @@ function PresenterSlidesButton({
     return () => {
       cancelled = true;
     };
-    // 분반이 바뀌면 다시 받는다. 발표자 이동만으로는 다시 받지 않는다(같은 분반 맵을 재사용)
-  }, [activityId, groupKey]);
+    // 분반이 바뀌거나 발표자가 바뀌면 다시 받는다 (수업 중 팝업으로 새로 낸 링크도 잡히게)
+  }, [activityId, groupKey, studentId]);
 
   const cur = links[studentId];
   // 앱 링크는 게시(배포) 링크만 연다 (pickAppUrl 이 이미 스킴을 채워 돌려준다).
@@ -2093,6 +2132,7 @@ function PresenterSlidesButton({
           </button>
         )}
         {!appOk && <span className="t-caption text-muted">제출한 앱 링크 없음</span>}
+        <AppLinkCandidates rows={cur?.candidates ?? []} onOpen={open} />
       </div>
     );
   }

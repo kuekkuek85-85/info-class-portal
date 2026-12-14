@@ -1,5 +1,7 @@
 import { deviceKey, fail, guard, ok, rateLimit, readJson } from "@/lib/api";
+import { bestAppLink } from "@/lib/app-links";
 import {
+  appLinksOf,
   ensureArtifact,
   getArtifact,
   getSession,
@@ -122,15 +124,38 @@ export async function GET(request: Request) {
      */
     const carried = slot ? null : await carryOverOf(session, me.studentId);
 
+    /*
+     * 「인간과 인공지능」 내 앱 링크 (12/15): 학생이 링크를 다른 칸에 냈어도 기록 전체에서
+     * 가장 최신 앱 링크를 찾아 「내 발표 자료」의 build_url 자리에 보여 준다(화면 표시용,
+     * 저장값은 안 바꾼다). 앱 링크 팝업도 이 값이 있으면 안 뜬다.
+     */
+    let answers = artifact.answers ?? {};
+    let appLink: { url: string; kind: string } | null = null;
+    if (!slot && activity.activityId.startsWith("hai-")) {
+      const best = bestAppLink(
+        await appLinksOf(activity.activityId, me.studentId, answers, session.groupKey),
+      );
+      if (best) {
+        appLink = { url: best.url, kind: best.kind };
+        // 오늘 활동지에 build_url 입력칸이 있으면 학생이 쓴 값을 그대로 둔다(자동 저장으로
+        // 덮어쓰지 않게). 입력칸 없이 보여 주기만 하는 차시(발표)에서만 바꿔 보인다.
+        const editable = (activity.worksheet ?? []).some((q) => q.key === "build_url");
+        if (!editable && normalizeUrl(String(answers.build_url ?? "")) !== best.url) {
+          answers = { ...answers, build_url: best.url };
+        }
+      }
+    }
+
     return ok({
       carried,
+      appLink,
       artifact: {
         id: artifact.id,
         place: artifact.place,
         year: artifact.year,
         strokes: artifact.strokes ?? [],
         texts: artifact.texts ?? [],
-        answers: artifact.answers ?? {},
+        answers,
         traits: artifact.traits ?? [],
         sources: artifact.sources ?? { site: "", ai: "" },
         // 뇌구조 AI 이미지(마음 톡톡 8회기). 없으면 null — 화면이 '아직 안 만듦'으로 뜬다.

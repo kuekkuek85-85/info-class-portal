@@ -2,6 +2,7 @@ import "server-only";
 
 import { FieldPath, FieldValue, type Query } from "firebase-admin/firestore";
 
+import { collectAppLinks, keyDatesFrom, type AppLinkCandidate } from "./app-links";
 import { dateKeyKST } from "./datetime";
 import { db } from "./firebase-admin";
 import { pickSeat, type SeatMap, type SeatPick } from "./name-entry";
@@ -1751,6 +1752,27 @@ export async function listAttendance(sessionId: string): Promise<Attendance[]> {
     db().collection(COLLECTIONS.attendance).where("sessionId", "==", sessionId),
   );
   return rows.sort((a, b) => a.joinedAt - b.joinedAt);
+}
+
+/**
+ * 「인간과 인공지능」 학생 한 명의 앱 링크 후보 (app-links.ts 규칙).
+ * 작품 답 전체 + 그 학생의 분반 수업 출석 기록(칸별 마지막 손댄 날짜)으로 최신순을 정한다.
+ * groupKey 가 있으면 그 분반 세션 출석만 본다(같은 학번의 다른 과목 기록과 안 섞이게).
+ */
+export async function appLinksOf(
+  activityId: string,
+  studentId: string,
+  answers?: Record<string, unknown>,
+  groupKey?: string,
+): Promise<AppLinkCandidate[]> {
+  const ans = answers ?? (await getArtifact(activityId, studentId))?.answers ?? {};
+  const rows = await collectAll<Attendance>(
+    db().collection(COLLECTIONS.attendance).where("studentId", "==", studentId),
+  );
+  const mine = rows.filter((r) =>
+    groupKey ? String(r.sessionId).endsWith(`__${groupKey}`) : String(r.sessionId).includes("__hai-"),
+  );
+  return collectAppLinks(ans, keyDatesFrom(mine as { date?: string; answeredKeys?: string[] }[]));
 }
 
 // ------------------------------------------------------------------- 감정
