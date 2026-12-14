@@ -239,7 +239,8 @@ const WORKSHEET = [
     label: "집단지성 퀴즈, 함께 생각하면 더 정확해질까?",
     hint:
       "먼저 혼자 풀고 이유를 한 줄 써요. 선생님이 공개하면 친구들 답과 이유가 이름 없이 보여요.\n" +
-      "이유를 읽고 생각을 바꿔도, 그대로여도 좋아요. 마지막에 정답률이 어떻게 변했는지 봐요.",
+      "이유를 읽고 생각을 바꿔도, 그대로여도 좋아요. 마지막에 정답률이 어떻게 변했는지 봐요.\n" +
+      "혼자보다 함께 생각하면 더 잘 풀리듯, 마음이 힘들 때도 함께 나누면 길이 보여요.",
     kind: "note",
     maxLength: 0,
   },
@@ -276,7 +277,7 @@ const WORKSHEET = [
     ],
     maxLength: 0,
   },
-  // ⑧ 7교시: 마음 건강 (208 의 마음 건강 묶음을 화2기만 미리 가져옴. 뇌구조·행복·인생 그래프·8주 돌아보기·전체 후기는 208 에 남김)
+  // ⑧ 7교시: 마음 건강 (208 의 자가진단·OX 만 화2기에 미리 가져옴. 실천·도움 요청, 뇌구조·행복·인생 그래프·8주 돌아보기·전체 후기는 208 에 남김)
   {
     key: "_selftest_intro",
     phase: "mvp",
@@ -298,66 +299,7 @@ const WORKSHEET = [
     kind: "text",
     maxLength: 120,
   },
-  {
-    key: "_practice_intro",
-    phase: "recheck",
-    label: "마음 건강을 지키는 나만의 실천 방안",
-    hint: "방금 OX 로 확인한 것처럼, 마음 건강도 몸처럼 평소 습관으로 지켜요.\n내가 실제로 할 수 있는 작은 실천을 적어 봐요.",
-    kind: "note",
-    maxLength: 0,
-  },
-  {
-    key: "mh_practice",
-    phase: "recheck",
-    label: "내가 실천할 마음 건강 방법들",
-    hint: "[+ 칸 추가] 로 늘려요.\n예) 잘 자기 / 햇빛 보며 걷기 / 힘들면 혼자 참지 말고 말하기",
-    kind: "list",
-    minItems: 3,
-    maxItems: 6,
-    itemPlaceholder: "예) 자기 전에 오늘 좋았던 일 하나 떠올리기",
-    maxLength: 1000,
-  },
-  {
-    key: "_help_intro",
-    phase: "recheck",
-    label: "마음이 힘들 때, 도움을 요청할 곳을 직접 찾아봐요",
-    hint:
-      "도움을 청하는 건 용기 있는 일이에요. 학교·집·기관에서 누구에게 도움을 청할지 찾아 적어요.\n" +
-      "친구가 '죽고 싶다' 같은 말을 하면, 비밀로 하지 말고 꼭 어른·기관에 알려 함께 도와요.",
-    kind: "note",
-    maxLength: 0,
-  },
-  {
-    key: "mh_help_research",
-    phase: "recheck",
-    label: "도움을 요청할 곳: 학교 · 집 · 기관 (직접 찾아 적기)",
-    hint: "한 줄에 하나씩 구분을 고르고, 도움받을 곳과 연락 방법을 적어요.\n예) 학교 · Wee클래스 상담 선생님 · 상담실 방문",
-    kind: "rows",
-    maxRows: 6,
-    rowColumns: [
-      { key: "area", label: "구분", emojis: ["학교", "집", "기관"] },
-      { key: "where", label: "도움받을 곳 (누구에게/어디에)", placeholder: "예) 담임 선생님, Wee클래스" },
-      { key: "how", label: "연락 방법", placeholder: "예) 상담실 방문, 전화·문자" },
-    ],
-    maxLength: 2000,
-  },
-  {
-    // 안전망: 급할 때 번호가 화면에서 사라지지 않게 짧게 명시 (208 과 같은 문구)
-    key: "_help_safety",
-    phase: "recheck",
-    label: "많이 힘들고 급할 땐, 바로 연락해요",
-    hint: "📞 청소년상담 1388 (전화·문자, 24시간)   ·   📞 자살예방 상담전화 109 (24시간)",
-    kind: "note",
-    maxLength: 0,
-  },
-  {
-    key: "mh_help_msg",
-    phase: "recheck",
-    label: "도움을 요청하는 말을 한 문장 연습해 봐요",
-    hint: "막상 힘들 땐 말이 안 나와요. 미리 한 문장 만들어 두면 꺼내기 쉬워요.\n예) \"선생님, 요즘 마음이 좀 힘든데 이야기해도 될까요?\"",
-    kind: "text",
-    maxLength: 150,
-  },];
+];
 
 /** 7교시 마음 건강 OX (208 과 같은 문항, quiz 단계) */
 const QUIZ = {
@@ -374,7 +316,7 @@ const QUIZ = {
     },
   ].map((q) => ({ ...q, choices: ["⭕ 맞아요", "❌ 아니에요"], stickers: [], group: "quiz" })),
 };
-const PHASE_ORDER = ["waiting", "problem", "emotion", "build", "wrapheal", "wordquiz", "wrapmap", "grill", "mvp", "quiz", "recheck", "reflection"];
+const PHASE_ORDER = ["waiting", "problem", "emotion", "build", "wrapheal", "wordquiz", "wrapmap", "mvp", "quiz", "grill", "reflection"];
 const PHASE_LABELS: Record<string, string> = {
   problem: "인사이드 아웃 다시 떠올리기",
   emotion: "회복탄력성 영상",
@@ -385,7 +327,6 @@ const PHASE_LABELS: Record<string, string> = {
   grill: "집단지성 퀴즈",
   mvp: "AI 과의존 자가진단",
   quiz: "마음 건강 OX",
-  recheck: "마음 건강 실천 · 도움 요청",
   reflection: "마음일기",
 };
 
