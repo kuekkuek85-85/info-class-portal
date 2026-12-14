@@ -53,7 +53,38 @@ export const SUBJECT_SCOPES: SubjectScope[] = [
     kind: "hai",
     groupKeys: ["hai-thu-1"],
   },
+  // 2기 (2026-12-15 교사 요청). 명단은 분반 수강 명단(enrollments) 그대로라 1기와 겹치지 않는다.
+  {
+    subjectKey: "mt-tue-2",
+    label: "주제선택 화 2기",
+    kind: "mt",
+    groupKeys: ["mt-tue-2"],
+  },
+  {
+    subjectKey: "mt-thu-2",
+    label: "주제선택 목 2기",
+    kind: "mt",
+    groupKeys: ["mt-thu-2"],
+  },
+  {
+    subjectKey: "hai-tue-2",
+    label: "진로탐색 화 2기",
+    kind: "hai",
+    groupKeys: ["hai-tue-2"],
+  },
+  {
+    subjectKey: "hai-thu-2",
+    label: "진로탐색 목 2기",
+    kind: "hai",
+    groupKeys: ["hai-thu-2"],
+  },
 ];
+
+/** 교사 임시 좌석(x30)·테스트 좌석(90번 이상)은 생기부 명단에서 뺀다 */
+export function isTeacherOrTestSeat(studentId: string): boolean {
+  const seat = Number(studentId.slice(-2));
+  return !/^\d{5}$/.test(studentId) || seat === 30 || seat >= 90;
+}
 
 export function getSubjectScope(subjectKey: string): SubjectScope | undefined {
   return SUBJECT_SCOPES.find((s) => s.subjectKey === subjectKey);

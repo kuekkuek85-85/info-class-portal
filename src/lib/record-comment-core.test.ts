@@ -4,6 +4,7 @@ import {
   sessionInScope, getSubjectScope, summarizeForPrompt, recordCommentsCsv, capComment,
   summarizeInfoPerformance, buildCommentPrompt, INFO_COMMENT_MAX, analyzeMakecode, scoreExcellence,
   pickExcellent, EXCELLENT_MAX, EXCELLENT_MIN, easyWords, quoteProjectTopic,
+  isSensitiveSubject, isTeacherOrTestSeat,
 } from "./record-comment-core.ts";
 
 test("정보: 수행평가2(33~35차)까지 포함, 36차 제외", () => {
@@ -126,6 +127,22 @@ test("진로탐색 목 1기: 그 분반 세션만", () => {
   const hai = getSubjectScope("hai-thu-1")!;
   assert.equal(sessionInScope({ classNo: 5, lessonNo: 4, groupKey: "hai-thu-1" }, hai), true);
   assert.equal(sessionInScope({ classNo: 5, lessonNo: 4, groupKey: "hai-tue-1" }, hai), false);
+});
+test("2기 4개 분반: 자기 분반 세션만, 리허설 제외, 마음 톡톡은 민감 과목", () => {
+  for (const key of ["mt-tue-2", "mt-thu-2", "hai-tue-2", "hai-thu-2"]) {
+    const s = getSubjectScope(key)!;
+    assert.ok(s, key);
+    assert.equal(sessionInScope({ classNo: 1, lessonNo: 205, groupKey: key }, s), true);
+    assert.equal(sessionInScope({ classNo: 1, lessonNo: 205, groupKey: key.replace("-2", "-1") }, s), false);
+    assert.equal(sessionInScope({ classNo: 1, lessonNo: 205, groupKey: key, rehearsal: true }, s), false);
+    assert.equal(isSensitiveSubject(s), key.startsWith("mt-"));
+  }
+});
+test("교사·테스트 좌석은 명단에서 뺀다", () => {
+  assert.equal(isTeacherOrTestSeat("10590"), true);
+  assert.equal(isTeacherOrTestSeat("10130"), true);
+  assert.equal(isTeacherOrTestSeat("10501"), false);
+  assert.equal(isTeacherOrTestSeat("10429"), false);
 });
 test("MT 요약(sensitive)엔 학생 글이 없다", () => {
   const recs = [{

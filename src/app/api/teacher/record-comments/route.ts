@@ -10,6 +10,7 @@ import {
 import { generateComment, gatherRecordsForStudents } from "@/lib/record-comment";
 import {
   getSubjectScope,
+  isTeacherOrTestSeat,
   pickExcellent,
   scoreExcellence,
   SUBJECT_SCOPES,
@@ -78,7 +79,7 @@ async function rosterOf(scope: SubjectScope): Promise<RosterEntry[]> {
   const byId = new Map<string, RosterEntry>();
   for (const { groupKey, students } of perGroup) {
     for (const s of students) {
-      if (byId.has(s.studentId)) continue;
+      if (byId.has(s.studentId) || isTeacherOrTestSeat(s.studentId)) continue;
       byId.set(s.studentId, { studentId: s.studentId, name: s.name, classNo: s.classNo, groupKey });
     }
   }
