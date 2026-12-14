@@ -60,6 +60,31 @@ export function lastVibeCode(raw: string | undefined): string {
   }
 }
 
+/**
+ * 지금 보여 줄 게임 코드 (2026-12-14 1-4 37차 긴급).
+ * 학생이 바이브 코딩으로 새 코드를 받고 「가져오기」를 안 눌러 저장 칸(html)이 옛 AI 코드에 머문 경우,
+ * 마지막 AI 코드를 쓴다. 저장 칸이 비었거나 **예전 AI 코드와 똑같을 때만** 바꾼다 -
+ * 학생이 손으로 고친 코드(어느 AI 기록과도 다름)는 그대로 둔다.
+ */
+export function currentGameHtml(html: string | undefined, vibeRaw: string | undefined): string {
+  const saved = String(html ?? "");
+  if (!vibeRaw?.trim()) return saved;
+  let codes: string[] = [];
+  try {
+    const log = JSON.parse(vibeRaw) as { entries?: { code?: string }[] };
+    codes = (Array.isArray(log.entries) ? log.entries : [])
+      .map((entry) => String(entry?.code ?? "").trim())
+      .filter(Boolean);
+  } catch {
+    return saved;
+  }
+  const last = codes.at(-1);
+  if (!last) return saved;
+  const trimmed = saved.trim();
+  if (!trimmed || (trimmed !== last && codes.slice(0, -1).includes(trimmed))) return last;
+  return saved;
+}
+
 /** 기획 칸들을 모아 바이브 코딩 프롬프트를 만든다(빈 칸은 뺀다) */
 export function buildPromptFrom(
   intro: string,

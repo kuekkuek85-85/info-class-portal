@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { buildPromptFrom, buildSandboxDoc, lastVibeCode, looksLikeHtml, SANDBOX_CSP } from "./html-sandbox.ts";
+import { buildPromptFrom, buildSandboxDoc, currentGameHtml, lastVibeCode, looksLikeHtml, SANDBOX_CSP } from "./html-sandbox.ts";
 
 test("CSP 는 <head> 바로 뒤에 끼운다", () => {
   const doc = buildSandboxDoc('<!DOCTYPE html><html><head><title>t</title></head><body>x</body></html>');
@@ -33,4 +33,14 @@ test("looksLikeHtml / lastVibeCode", () => {
 test("buildPromptFrom 은 빈 칸을 빼고 이름표를 붙인다", () => {
   const out = buildPromptFrom("만들어 줘", [{ key: "a", label: "게임" }, { key: "b", label: "기능" }], { a: "똥피하기", b: "" });
   assert.equal(out, "만들어 줘\n- 게임: 똥피하기");
+});
+
+test("currentGameHtml: 비었거나 예전 AI 코드면 마지막 AI 코드, 손으로 고친 코드는 그대로", () => {
+  const log = JSON.stringify({ entries: [{ code: "<html>v1</html>" }, { code: "<html>v2</html>" }] });
+  assert.equal(currentGameHtml("<html>v1</html>", log), "<html>v2</html>");
+  assert.equal(currentGameHtml("", log), "<html>v2</html>");
+  assert.equal(currentGameHtml("<html>v2</html>", log), "<html>v2</html>");
+  assert.equal(currentGameHtml("<html>내가 고침</html>", log), "<html>내가 고침</html>");
+  assert.equal(currentGameHtml("<html>x</html>", undefined), "<html>x</html>");
+  assert.equal(currentGameHtml("<html>x</html>", "깨진 json"), "<html>x</html>");
 });

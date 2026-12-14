@@ -1,9 +1,9 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 
 import { HtmlPlayer } from "@/components/html-player";
-import { lastVibeCode } from "@/lib/html-sandbox";
+import { currentGameHtml, lastVibeCode } from "@/lib/html-sandbox";
 import { htmlHash } from "@/lib/play-window";
 
 /**
@@ -25,6 +25,17 @@ export function HtmlPlayField({
   disabled?: boolean;
 }) {
   const fromAi = lastVibeCode(vibeRaw);
+  /*
+   * AI가 새 코드를 주면 저장 칸이 비었거나 예전 AI 코드 그대로일 때 바로 바꿔 넣는다(12/14 교사 요청).
+   * 손으로 고친 코드는 건드리지 않는다(currentGameHtml 규칙). 그래야 투표·감상에 최신 게임이 뜬다.
+   */
+  useEffect(() => {
+    if (disabled) return;
+    const next = currentGameHtml(value, vibeRaw);
+    if (next !== value) onChange(next.slice(0, maxLength || 120000));
+    // vibeRaw 가 바뀔 때(새 AI 코드)만 본다 - value 를 넣으면 손으로 지울 때도 다시 채워 버린다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vibeRaw]);
   /*
    * 37차: 내 게임이 점수 신호를 보내면 「이 코드는 점수 전송 됨」을 서버에 한 번 알린다(점수는 안 보낸다).
    * 저장된 코드와 지문이 같을 때만 서버가 받는다 - 교사 투표 화면의 「점수 전송」 표시가 이것이다.
