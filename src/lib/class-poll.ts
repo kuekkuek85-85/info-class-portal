@@ -98,6 +98,57 @@ export function winwinScore(counts: number[], coop: number): {
   };
 }
 
+export interface AwardRow {
+  studentId: string;
+  /** 최종 답을 낸 문제 수(정답 있는 문제만) */
+  joined: number;
+  correct: number;
+  switched: number;
+  reasons: number;
+  /** 위 세 기준이 다른 학생과 모두 같아 무작위로 순서를 정했다 */
+  tie: boolean;
+}
+
+export const AWARD_RULE =
+  "① 최종 답을 낸 문제 수 → ② 정답 수 → ③ 친구 의견 보고 오답에서 정답으로 바꾼 횟수 → ④ 이유를 쓴 문제 수 → ⑤ 그래도 같으면 무작위";
+
+/**
+ * 집단지성 퀴즈 시상 순위. 정답이 있는 문제만 센다. 참여(최종 답을 낸 문제 수)가 먼저고, 한 문제도 안 낸 학생은 뺀다.
+ * exclude 에 걸린 학번(교사·테스트 좌석)은 뺀다. rng 는 동점 무작위용(테스트에서 고정).
+ */
+export function rankAwards(
+  items: PollItem[],
+  votesByIndex: Record<string, Record<string, PollVote>>,
+  exclude: (studentId: string) => boolean,
+  rng: () => number = Math.random,
+): AwardRow[] {
+  const rows = new Map<string, AwardRow>();
+  items.forEach((item, i) => {
+    if (typeof item.answer !== "number") return;
+    for (const [sid, v] of Object.entries(votesByIndex[String(i)] ?? {})) {
+      if (exclude(sid)) continue;
+      if (typeof v.final !== "number") continue;
+      const row = rows.get(sid) ?? { studentId: sid, joined: 0, correct: 0, switched: 0, reasons: 0, tie: false };
+      row.joined += 1;
+      if (v.final === item.answer) row.correct += 1;
+      if (typeof v.first === "number" && v.first !== item.answer && v.final === item.answer) row.switched += 1;
+      if ((v.firstReason ?? "").trim() || (v.finalReason ?? "").trim()) row.reasons += 1;
+      rows.set(sid, row);
+    }
+  });
+  const key = (r: AwardRow) => `${r.joined}:${r.correct}:${r.switched}:${r.reasons}`;
+  const list = [...rows.values()].map((r) => ({ r, roll: rng() }));
+  const counts = new Map<string, number>();
+  for (const { r } of list) counts.set(key(r), (counts.get(key(r)) ?? 0) + 1);
+  for (const { r } of list) r.tie = (counts.get(key(r)) ?? 0) > 1;
+  list.sort(
+    (a, b) =>
+      b.r.joined - a.r.joined ||
+      b.r.correct - a.r.correct || b.r.switched - a.r.switched || b.r.reasons - a.r.reasons || a.roll - b.roll,
+  );
+  return list.map(({ r }) => r);
+}
+
 /** 문자열 해시(FNV-1a) - 고정 섞기용 */
 function hash(text: string): number {
   let h = 0x811c9dc5;

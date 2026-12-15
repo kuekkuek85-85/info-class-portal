@@ -7,6 +7,7 @@ import {
   setPollState,
   setReasonHidden,
 } from "@/lib/class-poll-store";
+import { rankAwards } from "@/lib/class-poll";
 import { buildPollView } from "@/lib/class-poll-view";
 import { getSession, studentNameMap } from "@/lib/db";
 import { displayName } from "@/lib/gallery";
@@ -20,6 +21,7 @@ import { isTeacher, requireTeacher } from "@/lib/teacher-guard";
  *  next   - 다음 문제 1차 선택 열기
  *  hide   - 이유 하나 숨기기/보이기 (ref = 학번_first|final)
  *  reset  - 이 게임 기록을 모두 지우기
+ *  awards - 시상 3명 계산(정답 있는 문제만, 교사·테스트 좌석 제외). 저장·학생 공개 없이 교사 응답으로만
  * 검토 목록에는 이름을 싣지 않는다(대시보드를 화면에 띄워도 안전하게). 위기 신호는 글 없이
  * "걸렸다"는 사실과 학생 이름만 교사에게 알린다.
  */
@@ -119,7 +121,20 @@ export async function POST(request: Request) {
         await setReasonHidden(session.id, key, index, ref, body?.hidden === true);
         return ok({ hidden: body?.hidden === true });
       }
-      case "reset":
+      case "awards": {
+        const isTest = (sid: string) => {
+          const n = Number(sid.slice(-2));
+          return sid === "10590" || n === 30 || n >= 90;
+        };
+        const rows = rankAwards(items, poll?.votes ?? {}, isTest);
+        const top = rows.slice(0, 3);
+        const names = top.length > 0 ? await studentNameMap(top.map((r) => r.studentId)) : new Map();
+        return ok({
+          candidates: rows.length,
+          quizItems: items.filter((i) => typeof i.answer === "number").length,
+          winners: top.map((r) => ({ ...r, name: displayName(names.get(r.studentId)) })),
+        });
+      }      case "reset":
         await resetPoll(session.id, key);
         return ok({ started: false });
       default:

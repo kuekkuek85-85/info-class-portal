@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { PollBars, PollReasons, WinwinBox } from "@/components/class-poll";
+import { AWARD_RULE } from "@/lib/class-poll";
 import type { PollPublicView } from "@/lib/class-poll-view";
 import { usePolled } from "@/lib/use-polled";
 
@@ -29,6 +30,30 @@ export function ClassPollTeacherPanel({ sessionId, pollKey, label }: { sessionId
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [awards, setAwards] = useState<{
+    candidates: number;
+    quizItems: number;
+    winners: { studentId: string; name: string; joined: number; correct: number; switched: number; reasons: number; tie: boolean }[];
+  } | null>(null);
+
+  async function pickAwards() {
+    setBusy(true);
+    setError("");
+    try {
+      const res = await fetch("/api/teacher/class-poll", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sessionId, key: pollKey, action: "awards" }),
+      });
+      const body = await res.json();
+      if (body.ok) setAwards(body);
+      else setError(body.message || "계산하지 못했습니다.");
+    } catch {
+      setError("연결을 확인해 주세요.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function post(payload: Record<string, unknown>, confirmMsg?: string) {
     if (confirmMsg && !confirm(confirmMsg)) return;
@@ -143,6 +168,33 @@ export function ClassPollTeacherPanel({ sessionId, pollKey, label }: { sessionId
         </div>
       )}
 
+      {v.mode === "quiz" && (
+        <div className="flex flex-col gap-2 rounded-lg border border-line p-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" disabled={busy} onClick={() => void pickAwards()} className={`${btn} pill-primary`}>
+              🏆 시상 3명 뽑기
+            </button>
+            <span className="t-caption text-muted">기준: {AWARD_RULE} (교사·테스트 좌석 제외, 교사 화면에만)</span>
+          </div>
+          {awards && (
+            <div className="flex flex-col gap-1">
+              <p className="t-caption text-muted">
+                정답 있는 문제 {awards.quizItems}개 기준 · 후보 {awards.candidates}명
+              </p>
+              {awards.winners.length === 0 ? (
+                <p className="t-body-sm">최종 답을 낸 학생이 아직 없어요.</p>
+              ) : (
+                awards.winners.map((w, i) => (
+                  <p key={w.studentId} className="t-body font-bold">
+                    {i + 1}등 {w.studentId} {w.name} · 참여 {w.joined} · 정답 {w.correct} · 바꿔서 맞힘 {w.switched} · 이유 {w.reasons}
+                    {w.tie ? " (동점, 무작위)" : ""}
+                  </p>
+                ))
+              )}
+            </div>
+          )}
+        </div>
+      )}
       <details className="rounded-lg border border-line px-3 py-2">
         <summary className="t-body-sm font-semibold cursor-pointer">
           공개 전 이유 검토 · 숨기기 ({pendingReviews.length}개, 화면에 띄울 땐 접어 두세요)
