@@ -74,40 +74,6 @@ const EMPTY = { heading: "", body: "", url: "" };
 const PRIVATE = "이 칸은 나와 선생님만 봐요.";
 
 const WORKSHEET = [
-  // ① 인사이드 아웃 다시 떠올리기 (2회기 영화 활동지 추가 문항)
-  {
-    key: "_io_note",
-    phase: "problem",
-    label: "「인사이드 아웃 2」 다시 떠올리기",
-    hint: "10월에 함께 본 영화를 떠올려요. 정답이 있는 질문이 아니에요.",
-    kind: "note",
-    maxLength: 0,
-  },
-  {
-    key: "io_line",
-    phase: "problem",
-    label: "가장 마음에 남은 말이나 장면 한 가지",
-    hint: "예) 기쁨이가 화를 내는 장면 / “어른이 된다는 건 기쁨이 줄어드는 건가 봐”",
-    kind: "text",
-    maxLength: 80,
-  },
-  {
-    key: "io_grow",
-    phase: "problem",
-    label: "“어른이 된다는 건 기쁨이 줄어드는 건가 봐”, 이 말에 얼마나 동의하나요?",
-    hint: "",
-    kind: "choice",
-    choices: ["맞는 것 같다", "반은 맞고 반은 아니다", "그렇지 않다"],
-    maxLength: 0,
-  },
-  {
-    key: "io_anxiety",
-    phase: "problem",
-    label: "불안이는 라일리를 지키려던 거였어요. 나를 힘들게 하는 감정도 그럴까요?",
-    hint: "요즘 나를 힘들게 하는 감정 하나가 나에게 무엇을 알려 주려는지 적어 봐요.\n예) 시험 전에 불안한 건 준비를 더 하라고 알려 주는 것 같아요.\n" + PRIVATE,
-    kind: "long",
-    maxLength: 250,
-  },
   // ② 회복탄력성 영상 (4회기)
   {
     key: "_resilience_video",
@@ -316,9 +282,8 @@ const QUIZ = {
     },
   ].map((q) => ({ ...q, choices: ["⭕ 맞아요", "❌ 아니에요"], stickers: [], group: "quiz" })),
 };
-const PHASE_ORDER = ["waiting", "problem", "emotion", "build", "wrapheal", "wordquiz", "wrapmap", "mvp", "quiz", "grill", "reflection"];
+const PHASE_ORDER = ["waiting", "emotion", "build", "wrapheal", "wordquiz", "wrapmap", "mvp", "quiz", "grill", "reflection"];
 const PHASE_LABELS: Record<string, string> = {
-  problem: "인사이드 아웃 다시 떠올리기",
   emotion: "회복탄력성 영상",
   build: "나의 강점",
   wrapheal: "나를 소개하는 한 문장",
