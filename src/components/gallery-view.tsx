@@ -821,8 +821,9 @@ function DetailModal({
       window.sessionStorage.setItem(storeKey, String(next));
       return next;
     });
-    // 38차 피드백 16: 최고 기록이 오르면 피드백 없이도 서버에 저장 (서버가 더 클 때만 남긴다). 내 게임은 안 보낸다
-    if (!work.isMine && (best === null || score > best)) {
+    // 38차 피드백 16: 피드백 없이도 서버에 저장 (서버가 더 클 때만 남긴다). 내 게임은 안 보낸다
+    // 12/16: 판마다 보낸다 - 화면의 최고 기록과 견주면, 앞 저장이 실패했을 때 그 뒤 기록이 영영 안 올라간다
+    if (!work.isMine) {
       void fetch("/api/student/feedback", {
         method: "POST",
         headers: { "Content-Type": "application/json" },

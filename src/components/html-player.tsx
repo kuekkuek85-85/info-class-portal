@@ -22,6 +22,13 @@ import { asGameScore } from "@/lib/play-window";
  * onScore (37차): 게임이 점수 신호(game-score)를 보내면 「점수 전송 확인: N점」을 띄우고 알려 준다.
  * 새 창(/play)이든 막혀서 이 칸에서 돌든 같다. 점수는 저장하지 않는다.
  */
+/*
+ * 12/16 반대항전(교사: "피드백을 안 남겨도 점수는 저장"): 새 탭 게임의 점수 듣기는 게임 보기 창을 닫아도
+ * 이어진다(창이 닫히면 저장이 끊기던 것). 대신 어느 칸에서든 새 탭 게임을 다시 열면 앞의 듣기를 끈다
+ * - 새 탭은 이름이 같은 창 하나를 다시 쓰므로, 앞 게임 점수가 다른 게임으로 잘못 가지 않게.
+ */
+let tabListenerStop: (() => void) | null = null;
+
 export function HtmlPlayer({
   html,
   title = "게임",
@@ -52,11 +59,15 @@ export function HtmlPlayer({
   const playing = run > 0;
   const empty = !html.trim();
 
-  useEffect(() => () => stopListening.current?.(), []);
+  // 새 탭 게임 듣기(tabListenerStop)는 닫혀도 남긴다. 그 밖의 듣기만 끈다
+  useEffect(() => () => {
+    if (stopListening.current !== tabListenerStop) stopListening.current?.();
+  }, []);
 
   const openWindow = () => {
     onLaunch?.();
     stopListening.current?.();
+    tabListenerStop?.();
     // 38차 교사 요청: 학생 게임은 새 탭으로 연다 (점수는 /play 탭이 이 탭으로 넘겨준다)
     const stop = launchPlayWindow({ html, title }, { onScore: gotScore, tab: true });
     if (!stop) {
@@ -66,10 +77,13 @@ export function HtmlPlayer({
     }
     setNotice("");
     setRun(0);
-    stopListening.current = () => {
+    const stopThis = () => {
       stop();
-      stopListening.current = null;
+      if (stopListening.current === stopThis) stopListening.current = null;
+      if (tabListenerStop === stopThis) tabListenerStop = null;
     };
+    stopListening.current = stopThis;
+    tabListenerStop = stopThis;
   };
 
   return (

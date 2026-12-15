@@ -13,7 +13,7 @@
  * 휴대폰(mobile):
  *  · fit        - 캔버스를 화면 폭에 맞게 줄인다(비율 유지).
  *  · pointerFix - 캔버스를 줄였을 때 터치·클릭 좌표를 캔버스 좌표로 바로잡는다(좌표를 직접 계산하는 게임만).
- *  · buttons    - 터치 화면이나 좁은 화면(700px 미만)에서만 아래쪽에 키 버튼을 띄운다. 누르는 동안 keydown, 떼면 keyup.
+ *  · buttons    - 손가락 화면(pointer: coarse)에서만 아래쪽에 키 버튼을 띄운다. PC 에서는 안 보인다. 누르는 동안 keydown, 떼면 keyup.
  */
 export type ContestScore =
   | {
@@ -125,11 +125,11 @@ export function watchScript(over: string, score: string, track = false): string 
   );
 }
 
-/** 캔버스를 화면 폭에 맞춘다 (비율 유지). 넓은 화면에서는 원래 크기 그대로 */
+/** 캔버스를 화면 폭에 맞춘다 (비율 유지). 터치 기기에서만 - PC 화면은 원래 그대로 */
 export const FIT_STYLE =
-  "<style>/* 반대항전 휴대폰 (교사 추가) */html,body{max-width:100%;overflow-x:hidden}" +
+  "<style>/* 반대항전 휴대폰 (교사 추가) - 터치 기기에서만 */@media (pointer: coarse){html,body{max-width:100%;overflow-x:hidden}" +
   "div,section,main,header,footer{max-width:100vw!important;box-sizing:border-box}" +
-  "canvas{max-width:100%!important;max-width:min(100%,100vw)!important;height:auto!important;touch-action:none}</style>";
+  "canvas{max-width:100%!important;max-width:min(100%,100vw)!important;height:auto!important;touch-action:none}}</style>";
 
 /**
  * 줄어든 캔버스의 터치·클릭 좌표 보정. 캔버스에서 일어난 진짜 이벤트를 붙잡아, 좌표를 캔버스 크기 비율로
@@ -164,7 +164,7 @@ export function buttonsScript(buttons: readonly TouchKey[]): string {
   const data = JSON.stringify(buttons.map(([label, key, code]) => [label, key, code, keyCodeOf(code)]));
   return (
     "<script>/* 반대항전 터치 버튼 (교사 추가) */(function(){" +
-    "var touch=(window.matchMedia&&matchMedia('(pointer: coarse)').matches)||navigator.maxTouchPoints>0||('ontouchstart' in window)||innerWidth<700;if(!touch)return;" +
+    "if(!(window.matchMedia&&matchMedia('(pointer: coarse)').matches))return;" +
     `var B=${data};function go(){var bar=document.createElement('div');` +
     "bar.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:2147483647;display:flex;justify-content:center;gap:8px;padding:8px;background:rgba(0,0,0,.35);touch-action:none;user-select:none;-webkit-user-select:none';" +
     "B.forEach(function(b){var el=document.createElement('button');el.type='button';el.textContent=b[0];" +
