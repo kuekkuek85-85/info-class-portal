@@ -2,7 +2,7 @@ import { guard, ok } from "@/lib/api";
 import { listFeedbacksFor, studentNameMap } from "@/lib/db";
 import { CANDIDATE_CLASSES, candidatesOfClasses } from "@/lib/cross-class-candidates";
 import { displayName } from "@/lib/gallery";
-import { isTeacherSeat } from "@/lib/class-rank";
+import { compareRecords, isTeacherSeat, placeRecords } from "@/lib/class-rank";
 import { classLeaderboard } from "@/lib/practice-leaderboard";
 import { isTeacher, requireTeacher } from "@/lib/teacher-guard";
 import { TEACHER_AUTHOR_ID } from "@/lib/types";
@@ -50,10 +50,24 @@ export async function GET() {
         owner: `${ownerId} ${displayName(names.get(ownerId))}`,
         score: row.practiceBest ?? 0,
         at: row.practiceAt ?? row.updatedAt ?? 0,
+        plays: row.plays ?? 0,
+        artifactId: row.artifactId,
         excluded,
+        rank: 0,
       };
     });
-    records.sort((a, b) => a.classNo - b.classNo || a.studentId.localeCompare(b.studentId) || b.score - a.score);
+    // 12/16 교사: 점수표도 게임별 순위 기준(점수 > 먼저 낸 사람 > 판수 적은 사람)으로. 순위 제외 기록은 순위 없이 그 게임 맨 뒤
+    for (const artifactId of byId.keys()) {
+      for (const { record, rank } of placeRecords(records.filter((r) => r.artifactId === artifactId && !r.excluded))) record.rank = rank;
+    }
+    records.sort(
+      (a, b) =>
+        a.gameClass - b.gameClass ||
+        a.game.localeCompare(b.game) ||
+        Number(Boolean(a.excluded)) - Number(Boolean(b.excluded)) ||
+        compareRecords(a, b) ||
+        a.studentId.localeCompare(b.studentId),
+    );
 
     const games = candidates.map((row) => ({ artifactId: row.artifact.id, ownerId: row.artifact.studentId }));
     return ok({

@@ -3,6 +3,7 @@ import {
   AWARD_PLACES,
   isTeacherSeat,
   personalPoints,
+  placeRecords,
   rankInGame,
   rankClasses,
   seatClass,
@@ -20,7 +21,7 @@ import { TEACHER_AUTHOR_ID } from "@/lib/types";
  * artifactFeedbacks.practiceBest 를 모아 게임 하나 단위로 순위를 낸다. 1~3반 플레이어 전체가 한 순위.
  *
  * 빼는 사람: 게임 제작자 본인, 교사 임시 좌석(번호 30), 테스트 좌석(번호 90 이상), 임시 학생.
- * 동점이면 그 기록을 먼저 낸 사람(practiceAt)이 위, 시각이 없으면 학번순.
+ * 동점 가르기는 class-rank 의 compareRecords (점수 > 먼저 낸 사람 > 판수 적은 사람), 그래도 같으면 같은 순위.
  * 학생에게는 상위 5명의 반·이름·점수와 내 순위만 돌려준다 (학번·다른 필드는 안 나간다).
  */
 export interface LeaderRow {
@@ -51,11 +52,11 @@ async function contestRecords(games: ContestGame[]) {
   const records: ContestRecord[] = rows.flatMap((row) => {
     // 12/16 교사 "다 보여주세요": 30번(교사 임시 좌석) 기록도 그 반 기록으로 넣는다
     if (isTeacherSeat(row.authorId)) {
-      return [{ artifactId: row.artifactId, authorId: row.authorId, score: row.practiceBest ?? 0, classNo: seatClass(row.authorId), at: row.practiceAt ?? 0 }];
+      return [{ artifactId: row.artifactId, authorId: row.authorId, score: row.practiceBest ?? 0, classNo: seatClass(row.authorId), at: row.practiceAt ?? 0, plays: row.plays }];
     }
     const student = names.get(row.authorId);
     return student && !student.temporary
-      ? [{ artifactId: row.artifactId, authorId: row.authorId, score: row.practiceBest ?? 0, classNo: Number(student.classNo), at: row.practiceAt ?? 0 }]
+      ? [{ artifactId: row.artifactId, authorId: row.authorId, score: row.practiceBest ?? 0, classNo: Number(student.classNo), at: row.practiceAt ?? 0, plays: row.plays }]
       : [];
   });
   return { records, names };
@@ -101,6 +102,7 @@ export async function gameAwards(games: ContestGame[], places = AWARD_PLACES) {
           classNo: x.record.classNo,
           score: x.record.score,
           at: x.record.at ?? 0,
+          plays: x.record.plays ?? 0,
         })),
     };
   });
@@ -124,29 +126,26 @@ export async function practiceLeaderboard(
       seatNumber(row.authorId) < 90,
   );
   const names = await studentNameMap(rows.map((row) => row.authorId));
-  const ranked = rows
-    .filter((row) => {
-      if (isTeacherSeat(row.authorId)) return true;
-      const student = names.get(row.authorId);
-      return student && !student.temporary;
-    })
-    .sort(
-      (a, b) =>
-        (b.practiceBest ?? 0) - (a.practiceBest ?? 0) ||
-        (a.practiceAt ?? Number.MAX_SAFE_INTEGER) - (b.practiceAt ?? Number.MAX_SAFE_INTEGER) ||
-        a.authorId.localeCompare(b.authorId),
-    );
-  const top = ranked.slice(0, topN).map((row, index) => {
+  const ranked = placeRecords(
+    rows
+      .filter((row) => {
+        if (isTeacherSeat(row.authorId)) return true;
+        const student = names.get(row.authorId);
+        return student && !student.temporary;
+      })
+      .map((row) => ({ row, score: row.practiceBest ?? 0, at: row.practiceAt ?? 0, plays: row.plays })),
+  );
+  const top = ranked.slice(0, topN).map(({ record: { row }, rank }) => {
     if (isTeacherSeat(row.authorId)) {
-      return { rank: index + 1, label: `1-${seatClass(row.authorId)} 선생님`, score: row.practiceBest ?? 0 };
+      return { rank, label: `1-${seatClass(row.authorId)} 선생님`, score: row.practiceBest ?? 0 };
     }
     const student = names.get(row.authorId)!;
-    return { rank: index + 1, label: `1-${student.classNo} ${student.name}`, score: row.practiceBest ?? 0 };
+    return { rank, label: `1-${student.classNo} ${student.name}`, score: row.practiceBest ?? 0 };
   });
-  const at = meId ? ranked.findIndex((row) => row.authorId === meId) : -1;
+  const mine = meId ? ranked.find(({ record }) => record.row.authorId === meId) : undefined;
   return {
     top,
-    me: at >= 0 ? { rank: at + 1, score: ranked[at].practiceBest ?? 0 } : null,
+    me: mine ? { rank: mine.rank, score: mine.record.score } : null,
     total: ranked.length,
   };
 }

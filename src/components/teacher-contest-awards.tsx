@@ -5,7 +5,7 @@ import { usePolled } from "@/lib/use-polled";
 /**
  * 반대항전 시상 패널 (39차, 교사 전용). 게임별 TOP3(동점 함께, 만든 학생·선생님 제외) + 학급 총합(1등 반 강조), CSV.
  */
-type Winner = { rank: number; tied: boolean; studentId: string; name: string; classNo: number; score: number; at: number };
+type Winner = { rank: number; tied: boolean; studentId: string; name: string; classNo: number; score: number; at: number; plays: number };
 type Game = { game: string; winners: Winner[] };
 type ClassRow = { classNo: number; points: number; firsts: number; players: number };
 type Data = { places: number; classRule: string; games: Game[]; winnerCount: number; repeatWinners: number; classes: ClassRow[] };
@@ -16,7 +16,7 @@ function csvCell(value: string | number): string {
 }
 function timeOf(at: number): string {
   if (!at) return "";
-  return new Date(at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  return new Date(at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" });
 }
 
 export function TeacherContestAwards() {
@@ -29,10 +29,10 @@ export function TeacherContestAwards() {
   function download() {
     if (!data) return;
     const lines = [
-      ["구분", "게임", "순위", "동점", "반", "학번", "이름", "최고 기록", "기록 시각"].join(","),
+      ["구분", "게임", "순위", "동점", "반", "학번", "이름", "최고 기록", "기록 시각", "판수"].join(","),
       ...data.games.flatMap((g) =>
         g.winners.map((w) =>
-          ["게임별", g.game, w.rank, w.tied ? "동점" : "", `1-${w.classNo}`, w.studentId, w.name, w.score, timeOf(w.at)].map(csvCell).join(","),
+          ["게임별", g.game, w.rank, w.tied ? "동점" : "", `1-${w.classNo}`, w.studentId, w.name, w.score, timeOf(w.at), w.plays || ""].map(csvCell).join(","),
         ),
       ),
       ...data.classes.map((c) =>
@@ -81,7 +81,8 @@ export function TeacherContestAwards() {
       </div>
 
       <div className="flex flex-col gap-2">
-        <p className="t-body font-bold">게임별 TOP{data.places} (만든 학생·선생님 제외, 동점은 같은 순위)</p>
+        <p className="t-body font-bold">게임별 TOP{data.places} (만든 학생·선생님 제외)</p>
+        <p className="t-caption">순위 기준: 최고 점수 → 같으면 그 점수를 먼저 낸 사람 → 같으면 판수가 적은 사람(판수는 오늘 중간부터 셈) → 그래도 같으면 공동 순위</p>
         <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
           {data.games.map((g) => (
             <div key={g.game} className="rounded-lg border border-line px-2 py-1">
@@ -93,7 +94,7 @@ export function TeacherContestAwards() {
                   {g.winners.map((w) => (
                     <li key={w.studentId}>
                       <b>{w.rank}등{w.tied ? "(동점)" : ""}</b> 1-{w.classNo} {w.studentId} {w.name} · {w.score.toLocaleString()}점
-                      <span className="t-caption"> {timeOf(w.at)}</span>
+                      <span className="t-caption"> {timeOf(w.at)}{w.plays ? ` · ${w.plays}판` : ""}</span>
                     </li>
                   ))}
                 </ul>

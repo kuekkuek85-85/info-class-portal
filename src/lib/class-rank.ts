@@ -4,7 +4,7 @@
  * 반대항전 점수 (12/16 교사 기본안: "개인 상품은 1~4반 개인점수 10등까지, 학급은 총합 1등 학급 1개 반").
  * 점수 크기가 게임마다 달라서(골 수 4점 vs 2만 점) 기록을 그대로 더하지 않고 게임 안 순위로 바꾼다.
  *  · 개인점수: 게임마다 1~4반 전체(만든 학생 본인 제외) 최고 기록 순위로 1등 10점, 2등 9점 ... 10등 1점, 11등부터 0점.
- *    동점은 같은 순위(1,1,3 ...). 모든 대표 게임을 더한 것이 개인점수.
+ *    점수가 같으면 compareRecords 기준(먼저 낸 사람, 판수 적은 사람)으로 가르고, 그래도 같으면 같은 순위. 모든 대표 게임을 더한 것이 개인점수.
  *  · 학급 총합: 그 반 사람들 개인점수의 합. 반대항 순위판이 이것을 쓴다.
  * 기본안이라 배점은 아래 상수로 바꾼다.
  */
@@ -12,7 +12,34 @@ export const POINTS_BY_RANK = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
 /** 개인 시상: 게임마다 이 등수까지 (12/16 교사 결정 "게임별 3등까지", 동점이면 함께) */
 export const AWARD_PLACES = 3;
 
-export type ContestRecord = { artifactId: string; authorId: string; score: number; classNo: number; at?: number };
+/**
+ * at = 최고 기록에 처음 닿은 시각(practiceAt, 최고가 갱신될 때만 바뀐다). plays = 판수(12/16 중간 배포 뒤부터 센다).
+ */
+export type ContestRecord = { artifactId: string; authorId: string; score: number; classNo: number; at?: number; plays?: number };
+
+/**
+ * 동점 가르기 (12/16 교사 결정, 39차부터):
+ *  1) 최고 점수가 높은 사람  2) 그 점수를 먼저 낸 사람(at 이 빠른 사람)
+ *  3) 판수가 적은 사람 (둘 다 판수 기록이 있을 때만)  4) 그래도 같으면 공동 순위.
+ * 음수면 a 가 앞, 0 이면 공동.
+ */
+export function compareRecords(
+  a: Pick<ContestRecord, "score" | "at" | "plays">,
+  b: Pick<ContestRecord, "score" | "at" | "plays">,
+): number {
+  if (a.score !== b.score) return b.score - a.score;
+  if (a.at && b.at && a.at !== b.at) return a.at - b.at;
+  if (typeof a.plays === "number" && typeof b.plays === "number" && a.plays > 0 && b.plays > 0 && a.plays !== b.plays) {
+    return a.plays - b.plays;
+  }
+  return 0;
+}
+
+/** 기준대로 줄 세우고 순위를 매긴다 (완전히 같으면 같은 순위 1,1,3 ...) */
+export function placeRecords<T extends Pick<ContestRecord, "score" | "at" | "plays">>(rows: T[]): { record: T; rank: number }[] {
+  const sorted = [...rows].sort(compareRecords);
+  return sorted.map((record) => ({ record, rank: 1 + sorted.filter((r) => compareRecords(r, record) < 0).length }));
+}
 export type ContestGame = { artifactId: string; ownerId: string };
 
 export interface PersonalRow {
@@ -26,8 +53,8 @@ export interface PersonalRow {
 /** 게임 하나 안의 순위 (만든 학생 제외, 동점 같은 순위) */
 export function rankInGame(game: ContestGame, records: ContestRecord[]): { record: ContestRecord; rank: number }[] {
   const mine = records.filter((r) => r.artifactId === game.artifactId && r.authorId !== game.ownerId);
-  const sorted = [...mine].sort((a, b) => b.score - a.score);
-  return sorted.map((record) => ({ record, rank: 1 + sorted.filter((r) => r.score > record.score).length }));
+  return placeRecords(mine);
+
 }
 
 export function personalPoints(games: ContestGame[], records: ContestRecord[]): PersonalRow[] {

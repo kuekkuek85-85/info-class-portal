@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { CONTEST_HOOKS, contestAnswers, withContestHook } from "./contest-hooks.ts";
-import { AWARD_PLACES, isTeacherSeat, personalPoints, rankClasses, rankInGame, seatClass, withPlaces } from "./class-rank.ts";
+import { AWARD_PLACES, compareRecords, isTeacherSeat, placeRecords, personalPoints, rankClasses, rankInGame, seatClass, withPlaces } from "./class-rank.ts";
 
 test("30번은 교사 임시 좌석, 반은 학번 가운데 두 자리", () => {
   assert.equal(isTeacherSeat("10430"), true);
@@ -97,4 +97,33 @@ test("게임별 시상: 3등까지, 동점은 함께 (만든 학생 제외)", ()
   ];
   const winners = rankInGame(game, records).filter((x) => x.rank <= AWARD_PLACES);
   assert.deepEqual(winners.map((x) => [x.record.authorId, x.rank]), [["10102", 1], ["10202", 2], ["10302", 2]]);
+});
+
+test("동점 가르기: 점수 > 먼저 낸 사람 > 판수 적은 사람 > 공동", () => {
+  const g = { artifactId: "g", ownerId: "10101" };
+  const r = (authorId: string, score: number, at?: number, plays?: number) => ({ artifactId: "g", authorId, score, classNo: 1, at, plays });
+  // 점수가 다르면 점수
+  assert.ok(compareRecords(r("a", 10, 500), r("b", 9, 100)) < 0);
+  // 같은 점수면 먼저 낸 사람이 앞
+  const early = rankInGame(g, [r("10102", 7, 200, 9), r("10103", 7, 100, 9)]);
+  assert.deepEqual(early.map((x) => [x.record.authorId, x.rank]), [["10103", 1], ["10102", 2]]);
+  // 시각까지 같으면 판수 적은 사람
+  const fewer = rankInGame(g, [r("10102", 7, 100, 5), r("10103", 7, 100, 2)]);
+  assert.deepEqual(fewer.map((x) => [x.record.authorId, x.rank]), [["10103", 1], ["10102", 2]]);
+  // 판수 기록이 한쪽이라도 없으면 판수 비교 생략 -> 공동
+  const noPlays = rankInGame(g, [r("10102", 7, 100), r("10103", 7, 100, 2)]);
+  assert.deepEqual(noPlays.map((x) => x.rank), [1, 1]);
+  // 다 같으면 공동 순위, 다음은 건너뛴다 (1,1,3)
+  assert.deepEqual(placeRecords([r("x", 5, 1, 1), r("y", 5, 1, 1), r("z", 4, 1, 1)]).map((x) => x.rank), [1, 1, 3]);
+  // 만든 학생은 여전히 빠진다
+  assert.equal(rankInGame(g, [r("10101", 99, 1, 1)]).length, 0);
+});
+
+test("동점 가르기는 개인점수에도 들어간다 (먼저 낸 사람 10점, 다음 9점)", () => {
+  const games = [{ artifactId: "g", ownerId: "10101" }];
+  const rows = personalPoints(games, [
+    { artifactId: "g", authorId: "10201", score: 30, classNo: 2, at: 300 },
+    { artifactId: "g", authorId: "10301", score: 30, classNo: 3, at: 100 },
+  ]);
+  assert.deepEqual(rows.map((x) => [x.authorId, x.points]), [["10301", 10], ["10201", 9]]);
 });

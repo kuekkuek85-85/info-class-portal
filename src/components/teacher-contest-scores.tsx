@@ -17,6 +17,8 @@ type Row = {
   owner: string;
   score: number;
   at: number;
+  plays: number;
+  rank: number;
   excluded: string;
 };
 type ClassRow = { classNo: number; points: number; firsts: number; players: number };
@@ -24,7 +26,7 @@ type Data = { records: Row[]; games: { classNo: number; title: string }[]; class
 
 function timeOf(at: number): string {
   if (!at) return "";
-  return new Date(at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  return new Date(at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" });
 }
 
 function csvCell(value: string | number): string {
@@ -48,9 +50,9 @@ export function TeacherContestScores() {
   );
 
   function download() {
-    const head = ["학생 반", "학번", "이름", "게임(반)", "게임", "만든 학생", "최고 기록", "기록 시각", "순위 제외"];
+    const head = ["학생 반", "학번", "이름", "게임(반)", "게임", "만든 학생", "게임 순위", "최고 기록", "기록 시각", "판수", "순위 제외"];
     const lines = rows.map((row) =>
-      [`1-${row.classNo}`, row.studentId, row.name, `1-${row.gameClass}`, row.game, row.owner, row.score, timeOf(row.at), row.excluded]
+      [`1-${row.classNo}`, row.studentId, row.name, `1-${row.gameClass}`, row.game, row.owner, row.rank || "", row.score, timeOf(row.at), row.plays || "", row.excluded]
         .map(csvCell)
         .join(","),
     );
@@ -111,8 +113,10 @@ export function TeacherContestScores() {
                   <th className="px-1">학번</th>
                   <th className="px-1">이름</th>
                   <th className="px-1">게임</th>
+                  <th className="px-1 text-right">순위</th>
                   <th className="px-1 text-right">최고 기록</th>
                   <th className="px-1">시각</th>
+                  <th className="px-1 text-right">판수</th>
                   <th className="px-1">비고</th>
                 </tr>
               </thead>
@@ -123,8 +127,10 @@ export function TeacherContestScores() {
                     <td className="px-1">{row.studentId}</td>
                     <td className="px-1">{row.name}</td>
                     <td className="px-1">{gameKey(row)}</td>
+                    <td className="px-1 text-right">{row.rank ? `${row.rank}위` : ""}</td>
                     <td className="px-1 text-right font-bold">{row.score.toLocaleString()}</td>
                     <td className="px-1">{timeOf(row.at)}</td>
+                    <td className="px-1 text-right">{row.plays || ""}</td>
                     <td className="px-1">{row.excluded && `순위 제외(${row.excluded})`}</td>
                   </tr>
                 ))}

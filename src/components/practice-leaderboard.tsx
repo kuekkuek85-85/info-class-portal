@@ -111,6 +111,7 @@ function LeaderList({ data, mine }: { data: Data; mine?: boolean }) {
           ))}
         </ol>
       )}
+      <p className="t-caption">점수가 같으면 먼저 낸 사람이 앞서요.</p>
       {!mine && (
         <p className="t-caption font-semibold">
           {data.me ? `내 순위: ${data.me.rank}위 / ${data.total}명` : "내 순위: 아직 기록이 없어요"}
