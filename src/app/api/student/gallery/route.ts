@@ -605,6 +605,8 @@ export async function GET(request: Request) {
       amCandidate: candidateIds && !cross ? amCandidate : null,
       // 12/16 반대항전: 대표 게임 차시면 반별 순위판을 띄운다
       classContest: Boolean(candidateIds),
+      // 39차: 게임 보기 창에 피드백 칸·반응 단추 없음
+      noFeedback: session.activity?.galleryNoFeedback === true,
       worksheet: session.activity?.worksheet ?? [],
       /**
        * 친구에게 열어 둔 답 칸의 차례. 화면은 카드 요약을 이 차례로 그린다.

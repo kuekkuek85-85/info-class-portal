@@ -112,6 +112,8 @@ export const PLAN_39: Omit<LessonPlan, "id" | "createdAt" | "updatedAt"> = {
     galleryShowMore: true,
     galleryNoAssign: true,
     galleryAllClasses: true,
+    // 12/16 교사: "게임하고 나서 피드백 쓰는 칸은 삭제, 반응도 삭제" (점수 자동 저장은 그대로)
+    galleryNoFeedback: true,
     peerCount: 2,
     galleryNoun: "게임",
     galleryTabLabel: "반대항전 대표 게임",
@@ -119,7 +121,7 @@ export const PLAN_39: Omit<LessonPlan, "id" | "createdAt" | "updatedAt"> = {
     galleryNumberKey: "gu36_title",
     galleryAnswerKeys: ["gu36_title", "gu36_howto", "gu36_html"],
     galleryAnswerLabels: { gu36_title: "게임", gu36_howto: "소개", gu36_html: "해 보기" },
-    galleryIntro: "게임이 끝나면 점수가 저절로 올라가요. 휴대폰은 화면 아래 버튼으로 해요.",
+    galleryIntro: "게임이 끝나면 점수가 저절로 올라가요. 내 최고 기록이 우리 반 점수가 돼요.",
     feedbackShowAuthor: false,
     feedbackNotice: "피드백은 이름 없이 전달돼요.",
     feedbackPrompts: {

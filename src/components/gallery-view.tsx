@@ -102,6 +102,8 @@ interface GalleryData {
   amCandidate?: boolean | null;
   /** 12/16 반대항전: 반별 순위판을 띄운다 */
   classContest?: boolean;
+  /** 39차: 게임 보기 창에 피드백 칸·반응 단추 없음 */
+  noFeedback?: boolean;
 }
 
 /** 필터 한 묶음. 무엇으로 거를지는 차시가 정한다 (gallery 라우트의 facetsFor) */
@@ -522,7 +524,7 @@ export function GalleryView({
                                   꼭 보기
                                 </span>
                               )}
-                              {Object.entries(work.counts).map(([emoji, n]) => (
+                              {!data.noFeedback && Object.entries(work.counts).map(([emoji, n]) => (
                                 <span key={emoji} className="text-xs">
                                   {emoji} {n}
                                 </span>
@@ -530,7 +532,7 @@ export function GalleryView({
                               {data.noAssign && work.myPlayed && !work.isMine && (
                                 <span className="rounded-full bg-mint px-2 py-0.5 text-xs font-bold">✓ 해봄</span>
                               )}
-                              {(work.myFoundTech || work.myQuestion || work.myGood) && (
+                              {!data.noFeedback && (work.myFoundTech || work.myQuestion || work.myGood) && (
                                 <span className="text-xs text-muted">{data.noAssign ? "✎ 피드백 남김" : "✎ 남김"}</span>
                               )}
                               {work.classLabel && (
@@ -546,7 +548,7 @@ export function GalleryView({
                                   고쳐짐 - 다시 해 봐요
                                 </span>
                               )}
-                              {typeof work.reviews === "number" && (
+                              {!data.noFeedback && typeof work.reviews === "number" && (
                                 <span className="text-xs font-semibold">받은 피드백 {work.reviews}개</span>
                               )}
                             </p>
@@ -611,6 +613,7 @@ export function GalleryView({
           notice={[data.feedbackNotice ?? "", data.feedbackApproval ? "선생님 확인 후 전달돼요." : ""].filter(Boolean).join(" ")}
           approval={data.feedbackApproval === true}
           practice={data.practiceRecord === true}
+          noFeedback={data.noFeedback === true}
           hideLabels={(data.sharedKeys ?? []).length > 0}
           onClose={() => setOpenId("")}
           onSaved={reload}
@@ -774,6 +777,7 @@ function DetailModal({
   notice,
   approval,
   practice,
+  noFeedback,
   hideLabels,
   onClose,
   onSaved,
@@ -792,6 +796,8 @@ function DetailModal({
   disabled?: boolean;
   /** 38차 연습 기록을 세는가 */
   practice?: boolean;
+  /** 39차: 피드백 칸·반응 단추 없이 게임과 점수만 */
+  noFeedback?: boolean;
 }) {
   /*
    * 38차 연습 기록: 이 게임에서 낸 최고 점수. 창을 닫았다 열어도 남게 탭 저장소에 둔다
@@ -860,14 +866,16 @@ function DetailModal({
             onScore={practice ? gotScore : undefined}
             onLaunch={practice && !work.isMine && !work.myPlayed ? markPlayed : undefined}
             playNote={
-              practice ? (work.isMine ? "게임 후 이 탭으로 돌아와요" : "게임 후 이 탭으로 돌아와 피드백 쓰기") : undefined
+              practice ? (work.isMine || noFeedback ? "게임 후 이 탭으로 돌아와요" : "게임 후 이 탭으로 돌아와 피드백 쓰기") : undefined
             }
           />
 
           {practice && (
             <p className={`rounded-lg px-3 py-2 t-body-sm font-semibold ${best === null ? "bg-coral" : "bg-mint"}`}>
               {best === null
-                ? "이 게임은 아직 점수가 안 와요. 끝까지 해도 「점수 전송 확인」이 안 뜨면 오류 칸에 적어 주세요."
+                ? noFeedback
+                  ? "이 게임은 아직 점수가 안 와요. 끝까지 하면 점수가 저절로 저장돼요."
+                  : "이 게임은 아직 점수가 안 와요. 끝까지 해도 「점수 전송 확인」이 안 뜨면 오류 칸에 적어 주세요."
                 : `이 게임 내 최고 기록: ${best.toLocaleString()}점 (연습 기록, 자동 저장돼요)`}
             </p>
           )}
@@ -878,7 +886,7 @@ function DetailModal({
             <p className="rounded-lg bg-lime px-3 py-2 t-body-sm font-semibold">
               🏅 내 게임이에요. 친구들이 남긴 피드백은 목록 위 「내 게임에 온 피드백」에서 봐요.
             </p>
-          ) : (
+          ) : noFeedback ? null : (
           <>
           <ReactionBar
             artifactId={work.id}
