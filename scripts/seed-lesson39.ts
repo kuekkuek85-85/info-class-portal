@@ -9,9 +9,9 @@
  *
  * ## 흐름 (네 반 모두 같음, 되돌아가기 off)
  *   대기(마음 체크인 + 파이썬 타자 도우미 링크)
- *   → ① 우리반 대표 게임 (gallery): 우리 반 대표 게임만. 맨 위에 반대항전 순위판
- *   → ② 다른반 대표 게임 (build): 다른 세 반 대표 게임. 같은 순위판
- *   → ③ 마무리 성찰
+ *   → ① 반대항전 대표 게임 (gallery): 1~4반 대표 게임 전체를 한 목록으로, 학생마다 고정된 무작위 차례
+ *      (12/16 교사 "반별로 구분하지 말고 랜덤으로 섞어서", galleryAllClasses). 반 표시 없음, 맨 위에 반대항전 순위판
+ *   → ② 마무리 성찰
  *
  * 점수: 대표 게임은 포털이 교사 편집본(src/lib/contest-hooks.ts, 학생 원본 그대로)으로 내보내 게임이 끝나면
  * 점수가 저절로 올라간다(연습 기록 practiceBest, 사람마다 최고 기록). 반별 순위는 게임마다 반 최고 기록 순위를
@@ -52,24 +52,20 @@ const ACTIVITY_ID = "game-upgrade";
 const Q = (q: Partial<WorksheetQuestion> & Pick<WorksheetQuestion, "key" | "phase" | "label" | "kind">): WorksheetQuestion =>
   ({ hint: "", maxLength: 0, ...q }) as WorksheetQuestion;
 
-export const PHASE_ORDER_39: LessonPhase[] = ["waiting", "gallery", "build", "reflection"];
+export const PHASE_ORDER_39: LessonPhase[] = ["waiting", "gallery", "reflection"];
 export const PHASE_LABELS_39: Partial<Record<LessonPhase, string>> = {
-  gallery: "① 우리반 대표 게임",
-  build: "② 다른반 대표 게임",
-  reflection: "③ 마무리",
+  gallery: "① 반대항전 대표 게임",
+  reflection: "② 마무리",
 };
 
+/*
+ * 게임 보기 카드(CardNews)는 활동지 문항으로 칸(게임 이름·소개·실행 단추)을 그린다. 그래서 감상 단계 문항으로 둔다
+ * (감상 전용 단계라 학생에게 활동지로는 안 뜨고, 교사 ① 단추가 생긴다). 38차 1-1 4교시와 같은 방식.
+ */
 const WORKSHEET: WorksheetQuestion[] = [
-  Q({
-    key: "_gu39_others_note",
-    phase: "build",
-    label: "🏁 반대항전 - ② 다른반 대표 게임",
-    hint:
-      "다른 반 대표 게임에 도전해요. 게임이 끝나면 점수가 저절로 올라가요.\n" +
-      "게임마다 반 최고 기록으로 순위를 매겨요. 내 기록이 우리 반 점수가 돼요.",
-    kind: "note",
-  }),
-  Q({ key: "_gu39_others_play", phase: "build", label: "", kind: "candidate_gallery", galleryScope: "others" }),
+  Q({ key: "gu36_title", phase: "gallery", label: "게임 이름", kind: "text", maxLength: 40 }),
+  Q({ key: "gu36_howto", phase: "gallery", label: "게임 소개", kind: "text", maxLength: 150 }),
+  Q({ key: "gu36_html", phase: "gallery", label: "게임", kind: "html_play", htmlFromVibeKey: "gu36_vibe", maxLength: 120000 }),
 ];
 
 function empty(): PhaseContent {
@@ -99,8 +95,8 @@ export const PLAN_39: Omit<LessonPlan, "id" | "createdAt" | "updatedAt"> = {
   reflectionPublic: false,
   reflectionAnswerKey: "gu39_reflect",
 
-  // 게임은 새 창으로도 열린다 - 대기·①·② 모두 창을 오간다
-  focusExempt: ["waiting", "gallery", "build"],
+  // 게임은 새 탭으로 열린다 - 대기·① 모두 창을 오간다
+  focusExempt: ["waiting", "gallery"],
   phaseLabels: PHASE_LABELS_39,
   phaseOrder: PHASE_ORDER_39,
   freeNavigation: false,
@@ -112,16 +108,17 @@ export const PLAN_39: Omit<LessonPlan, "id" | "createdAt" | "updatedAt"> = {
     worksheet: WORKSHEET,
     sourcesEnabled: false,
 
-    // ① 우리 반 대표 게임만, 한 목록으로. 만든 사람 이름은 숨기고 게임 이름만
+    // ① 1~4반 대표 게임 전체, 학생마다 고정된 무작위 차례. 만든 사람·반은 숨기고 게임 이름만
     galleryEnabled: true,
     galleryOnly: true,
     galleryVoteCandidates: true,
     galleryAssignedOnly: true,
     galleryShowMore: true,
     galleryNoAssign: true,
+    galleryAllClasses: true,
     peerCount: 2,
     galleryNoun: "게임",
-    galleryTabLabel: "우리반 대표 게임",
+    galleryTabLabel: "반대항전 대표 게임",
     galleryShowStudentId: false,
     galleryNumberKey: "gu36_title",
     galleryAnswerKeys: ["gu36_title", "gu36_howto", "gu36_html"],
@@ -191,7 +188,7 @@ async function main(): Promise<void> {
     }
     console.log(`   열린 수업 ${applied}개에 반영`);
   }
-  console.log("단계: 대기 → 기분 → ① 우리반 대표 게임 → ② 다른반 대표 게임 → ③ 마무리");
+  console.log("단계: 대기 → 기분 → ① 반대항전 대표 게임(1~4반 섞어서) → ② 마무리");
   process.exit(0);
 }
 

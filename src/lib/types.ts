@@ -1670,6 +1670,11 @@ export interface ActivityContent {
    */
   galleryNoAssign?: boolean;
   /**
+   * 39차 반대항전(12/16 교사: "반별로 구분하지 말고 랜덤으로 섞어서"): 대표 게임 차시(galleryVoteCandidates)에서
+   * 1~4반 대표 게임 전체를 한 목록으로. 차례는 학생마다 고정된 무작위(학번 씨앗), 반 표시는 뺀다.
+   */
+  galleryAllClasses?: boolean;
+  /**
    * 받은 피드백에 **쓴 사람(반·번호·이름)을 보인다** (37차 교사 결정: 욕설 막기).
    * 만든 사람은 그대로 익명이다. 기본(없음)은 지금까지처럼 "친구".
    */

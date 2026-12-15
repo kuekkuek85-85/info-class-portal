@@ -25,7 +25,7 @@ import {
 } from "@/lib/gallery";
 import { readStudentSession } from "@/lib/session";
 import { fixedSince } from "@/lib/vibe-fixed";
-import { candidatesOfClasses, otherClassKeys } from "@/lib/cross-class-candidates";
+import { candidatesOfClasses, CANDIDATE_CLASSES, otherClassKeys } from "@/lib/cross-class-candidates";
 import {
   DEFAULT_FEEDBACK_PROMPTS,
   TEACHER_AUTHOR_ID,
@@ -226,9 +226,14 @@ export async function GET(request: Request) {
      * 예외 하나 - 38차 ② 「다른 반 게임 도전」(scope=others): 후보 게임 차시에서만, 다른 반 대표 후보
      * 게임만 연다(12/11 교사 결정). 만든 사람은 그대로 익명이고 반 이름과 게임 이름만 보인다.
      */
+    // 39차 반대항전: 1~4반 대표 게임을 한 목록으로 (우리 반·다른 반 구분 없이)
+    const allClasses = session.activity?.galleryAllClasses === true && session.activity?.galleryVoteCandidates === true;
     const cross =
-      new URL(request.url).searchParams.get("scope") === "others" && session.activity?.galleryVoteCandidates === true;
-    const crossRows = cross ? await candidatesOfClasses(activityId, otherClassKeys(voteClassKey(session))) : [];
+      allClasses ||
+      (new URL(request.url).searchParams.get("scope") === "others" && session.activity?.galleryVoteCandidates === true);
+    const crossRows = cross
+      ? await candidatesOfClasses(activityId, allClasses ? CANDIDATE_CLASSES : otherClassKeys(voteClassKey(session)))
+      : [];
     const crossClassOf = new Map(crossRows.map((row) => [row.artifact.id, row.classKey]));
     const all = (
       cross ? crossRows.map((row) => row.artifact) : await listSessionArtifacts(session, activityId)
@@ -495,7 +500,9 @@ export async function GET(request: Request) {
           isMine: row.studentId === me.studentId,
           // 38차 다른 반 게임: 어느 반 후보인지 (만든 사람은 익명)
           // 우리 반 후보도 「1-3 후보」로 (12/11 교사: 반은 보이고 누구인지는 안 밝힌다)
-          ...(cross
+          ...(allClasses
+            ? {}
+            : cross
             ? { classLabel: `1-${crossClassOf.get(row.id) ?? ""}` }
             : candidateIds
               ? { classLabel: `1-${voteClassKey(session)}` }
@@ -508,7 +515,9 @@ export async function GET(request: Request) {
     const listed = showMore
       ? [
           ...ordered.filter((card) => card.assigned),
-          ...(noAssign
+          ...(allClasses
+            ? [...rest].sort((a, b) => shuffleKey(me.studentId, a.id) - shuffleKey(me.studentId, b.id) || a.id.localeCompare(b.id))
+            : noAssign
             ? [...rest].sort(
                 (a, b) =>
                   Number(b.fixed) - Number(a.fixed) ||
@@ -618,4 +627,14 @@ export async function GET(request: Request) {
       facets: assignedOnly ? [] : facetsFor(session, visible),
     });
   });
+}
+
+/** 39차: 학생마다 고정된 무작위 차례 (새로고침해도 같은 순서). 학번+작품 번호의 FNV-1a 해시 */
+function shuffleKey(studentId: string, cardId: string): number {
+  let h = 2166136261;
+  for (const ch of `${studentId}:${cardId}`) {
+    h ^= ch.charCodeAt(0);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
 }

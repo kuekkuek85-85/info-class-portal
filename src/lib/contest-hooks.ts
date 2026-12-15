@@ -78,6 +78,50 @@ export const CONTEST_HOOKS: Record<string, ContestHook> = {
     mobile: { fit: true },
     phone: "카드 터치로 플레이",
   },
+  // ---------------------------------------------------------------- 1-2
+  "game-upgrade__10201": {
+    title: "블럭",
+    // 게임 코드가 함수 안에 갇혀 있어(전역 변수 없음) 게임 오버 창과 그 창의 최종 점수 글자를 읽는다
+    score: {
+      kind: "watch",
+      over: "!document.getElementById('gameOverOverlay').classList.contains('hidden')",
+      score: "document.getElementById('finalScore').textContent.replace(/[^0-9]/g, '')",
+    },
+    mobile: {},
+    phone: "검토 전",
+  },
+  /*
+   * 체스는 점수가 없다. AI 대전이 끝나면(체크메이트·스테일메이트·50수·무승부 수락) 점수를 만든다:
+   * 체크메이트로 이기면 1000점 + (내 기물 - AI 기물 + 39) × 10. 기물 값 퀸9 룩5 비숍3 나이트3 폰1.
+   * 친구와 두기(pvp)는 기록하지 않는다.
+   */
+  "game-upgrade__10211": {
+    title: "체스",
+    score: {
+      kind: "watch",
+      over: "gameOver === true && gameMode === 'ai'",
+      score:
+        "(function(){var v={K:0,Q:9,R:5,B:3,N:3,P:1},m=0,a=0;for(var r=0;r<8;r++)for(var c=0;c<8;c++){var p=board[r][c];" +
+        "if(!p)continue;if(p[0]==='w')m+=v[p[1]];else a+=v[p[1]];}var k=findKing('b',board);" +
+        "var win=turn==='b'&&!hasLegalMoves('b',board)&&k&&isSquareAttacked(k,'w',board);" +
+        "return (win?1000:0)+Math.max(0,m-a+39)*10;})()",
+    },
+    mobile: {},
+    phone: "검토 전",
+  },
+  // ---------------------------------------------------------------- 1-3
+  "game-upgrade__10308": {
+    title: "똥피하기 업그레이드, 오리 사이 통과 게임",
+    score: { kind: "watch", over: 'gameState === "GAMEOVER"', score: "score" },
+    mobile: {},
+    phone: "검토 전",
+  },
+  "game-upgrade__10310": {
+    title: "테트리스 (해적판)",
+    score: { kind: "watch", over: "isGameOver === true", score: "score" },
+    mobile: {},
+    phone: "검토 전",
+  },
   // ---------------------------------------------------------------- 1-1
   "game-upgrade__10121": {
     title: "페널티킥게임",
