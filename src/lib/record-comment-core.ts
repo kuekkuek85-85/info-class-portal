@@ -156,7 +156,8 @@ export const MT_DOMAINS: { name: string; competency: string; activities: { name:
     activities: [
       { name: "감정 낱말 퀴즈", keys: ["word_quiz"] },
       { name: "감정 낱말로 내 경험 적기", keys: ["word1", "word2", "word3", "share_feel", "share_line"] },
-      { name: "애니메이션 속 감정 캐릭터 살펴보기", keys: ["io_me", "io_why", "io_line", "io_grow", "io_anxiety"] },
+      // 「인사이드 아웃 (다시) 떠올리기」 감상 단계(io_me·io_why·io_line·io_grow·io_anxiety)는
+      // 근거에서 뺀다 (2026-12-15 교사 요청, 1기·2기 공통). 매핑에 없는 칸은 근거가 되지 않는다.
       { name: "영화·예능 장면에서 내 마음 찾기", keys: ["scene_what", "scene_why", "scene_help", "scene_link", "scene_photo"] },
       { name: "AI의 감정 추측과 내 마음 비교하기", keys: ["draft", "lens", "verdict", "compare_hit", "compare_why"] },
       { name: "디자인 도구로 감정 캐릭터 만들기", keys: ["canva_prompt", "canva_url"] },
