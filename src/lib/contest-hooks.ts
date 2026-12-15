@@ -13,7 +13,8 @@
  * 휴대폰(mobile):
  *  · fit        - 캔버스를 화면 폭에 맞게 줄인다(비율 유지).
  *  · pointerFix - 캔버스를 줄였을 때 터치·클릭 좌표를 캔버스 좌표로 바로잡는다(좌표를 직접 계산하는 게임만).
- *  · buttons    - 손가락 화면(pointer: coarse)에서만 아래쪽에 키 버튼을 띄운다. PC 에서는 안 보인다. 누르는 동안 keydown, 떼면 keyup.
+ *  · buttons    - 터치 화면(pointer: coarse 또는 hover: none, 또는 터치만 있고 마우스 없음)에서만 아래쪽에 키 버튼을 띄운다.
+ *                 PC(마우스)에서는 안 보인다. 버튼이 많으면 두 줄로 접힌다. 누르는 동안 keydown, 떼면 keyup.
  */
 export type ContestScore =
   | {
@@ -87,8 +88,8 @@ export const CONTEST_HOOKS: Record<string, ContestHook> = {
       over: "!document.getElementById('gameOverOverlay').classList.contains('hidden')",
       score: "document.getElementById('finalScore').textContent.replace(/[^0-9]/g, '')",
     },
-    mobile: {},
-    phone: "검토 전",
+    mobile: { fit: true, buttons: [["점프", " ", "Space"], ["웅크리기", "Shift", "ShiftLeft"]] },
+    phone: "터치 버튼 추가(점프·웅크리기), 다시 하기는 화면 단추",
   },
   /*
    * 체스는 점수가 없다. AI 대전이 끝나면(체크메이트·스테일메이트·50수·무승부 수락) 점수를 만든다:
@@ -106,21 +107,24 @@ export const CONTEST_HOOKS: Record<string, ContestHook> = {
         "var win=turn==='b'&&!hasLegalMoves('b',board)&&k&&isSquareAttacked(k,'w',board);" +
         "return (win?1000:0)+Math.max(0,m-a+39)*10;})()",
     },
-    mobile: {},
-    phone: "검토 전",
+    mobile: { fit: true },
+    phone: "말 터치로 플레이",
   },
   // ---------------------------------------------------------------- 1-3
   "game-upgrade__10308": {
     title: "똥피하기 업그레이드, 오리 사이 통과 게임",
     score: { kind: "watch", over: 'gameState === "GAMEOVER"', score: "score" },
-    mobile: {},
-    phone: "검토 전",
+    mobile: { fit: true, buttons: [SPACE] },
+    phone: "터치 버튼 추가(스페이스), 화면 터치도 됨",
   },
   "game-upgrade__10310": {
     title: "테트리스 (해적판)",
     score: { kind: "watch", over: "isGameOver === true", score: "score" },
-    mobile: {},
-    phone: "검토 전",
+    mobile: {
+      fit: true,
+      buttons: [LEFT, RIGHT, DOWN, ["회전", "x", "KeyX"], ["바로", " ", "Space"]],
+    },
+    phone: "터치 버튼 추가(좌우·내리기·회전·바로 내리기)",
   },
   // ---------------------------------------------------------------- 1-1
   "game-upgrade__10121": {
@@ -149,11 +153,80 @@ export const CONTEST_HOOKS: Record<string, ContestHook> = {
   "game-upgrade__10113": {
     title: "농구게임",
     score: { kind: "watch", over: "gameOver === true", score: "score" },
-    mobile: { fit: true, buttons: [LEFT, RIGHT, SPACE] },
-    phone: "원래 슛 버튼 있음 + 좌우·스페이스 버튼 추가",
+    mobile: { fit: true, buttons: [LEFT, RIGHT, ["슛", " ", "Space"], ["막기", "e", "KeyE"]] },
+    phone: "원래 슛 버튼 있음 + 좌우·슛·막기 버튼 추가",
+  },
+  // ---------------------------------------------------------------- 점수를 원래 보내는 게임 (휴대폰 맞춤만)
+  "game-upgrade__10104": {
+    title: "똥싸는게임",
+    score: { kind: "native" },
+    mobile: { fit: true, buttons: [LEFT, RIGHT, ["똥", "d", "KeyD"], ["시작", " ", "Space"]] },
+    phone: "터치 버튼 추가(좌우·똥·시작)",
+  },
+  "game-upgrade__10103": {
+    title: "할리갈리 게임",
+    score: { kind: "native" },
+    mobile: { fit: true, buttons: [["종 치기", " ", "Space"]] },
+    phone: "터치 버튼 추가(종 치기)",
+  },
+  "game-upgrade__10119": {
+    title: "농구 게이",
+    score: { kind: "native" },
+    mobile: {
+      fit: true,
+      buttons: [
+        ["시작", "Enter", "Enter"],
+        ["◀", "a", "KeyA"],
+        ["▶", "d", "KeyD"],
+        ["점프", "w", "KeyW"],
+        ["드리블", "s", "KeyS"],
+        ["슛", "f", "KeyF"],
+        ["체력", "Shift", "ShiftLeft"],
+      ],
+    },
+    phone: "터치 버튼 추가(7개), 덩크처럼 두 키를 함께 누르는 기술은 어려움",
+  },
+  "game-upgrade__10208": {
+    title: "kdo야구게임",
+    score: { kind: "native" },
+    mobile: { fit: true, buttons: [["스윙", " ", "Space"]] },
+    phone: "터치 버튼 추가(스윙), 화면 터치(좌표 보정 원래 있음)",
+  },
+  "game-upgrade__10221": {
+    title: "스네이크2",
+    score: { kind: "native" },
+    mobile: { fit: true, buttons: [LEFT, UP, DOWN, RIGHT] },
+    phone: "터치 버튼 추가(방향)",
+  },
+  "game-upgrade__10226": {
+    title: "CYBER SLASH",
+    score: { kind: "native" },
+    mobile: {
+      fit: true,
+      pointerFix: true,
+      buttons: [["시작", " ", "Space"], ["레벨1", "1", "Digit1"], LEFT, RIGHT, ["점프", "ArrowUp", "ArrowUp"], ["대시", "e", "KeyE"], ["베기", "j", "KeyJ"]],
+    },
+    phone: "터치 버튼 추가(시작·레벨1·좌우·점프·대시·베기)",
+  },
+  "game-upgrade__10312": {
+    title: "친구들과함께하는 UNO",
+    score: { kind: "native" },
+    mobile: { fit: true },
+    phone: "카드 터치로 플레이",
+  },
+  "game-upgrade__10326": {
+    title: "계단",
+    score: { kind: "native" },
+    mobile: { fit: true, buttons: [LEFT, RIGHT, UP] },
+    phone: "터치 버튼 추가(◀ ▶ ▲)",
+  },
+  "game-upgrade__10327": {
+    title: "안보이는 계단",
+    score: { kind: "native" },
+    mobile: { fit: true, buttons: [["오르기", "a", "KeyA"], ["방향 바꾸기", "d", "KeyD"], ["엘리베이터", "e", "KeyE"]] },
+    phone: "터치 버튼 추가(오르기·방향 바꾸기·엘리베이터)",
   },
 };
-
 /** 감시 스크립트. 식은 try 안에서만 돌고, 점수는 0 이상 정수로 맞춘다 */
 export function watchScript(over: string, score: string, track = false): string {
   return (
@@ -171,7 +244,7 @@ export function watchScript(over: string, score: string, track = false): string 
 
 /** 캔버스를 화면 폭에 맞춘다 (비율 유지). 터치 기기에서만 - PC 화면은 원래 그대로 */
 export const FIT_STYLE =
-  "<style>/* 반대항전 휴대폰 (교사 추가) - 터치 기기에서만 */@media (pointer: coarse){html,body{max-width:100%;overflow-x:hidden}" +
+  "<style>/* 반대항전 휴대폰 (교사 추가) - 터치 기기에서만 */@media (pointer: coarse), (hover: none){html,body{max-width:100%;overflow-x:hidden}" +
   "div,section,main,header,footer{max-width:100vw!important;box-sizing:border-box}" +
   "canvas{max-width:100%!important;max-width:min(100%,100vw)!important;height:auto!important;touch-action:none}}</style>";
 
@@ -199,8 +272,8 @@ const KEY_CODES: Record<string, number> = {
 };
 function keyCodeOf(code: string): number {
   if (KEY_CODES[code]) return KEY_CODES[code];
-  const m = code.match(/^Key([A-Z])$/);
-  return m ? m[1].charCodeAt(0) : 0;
+  const m = code.match(/^(?:Key([A-Z])|Digit(\d))$/);
+  return m ? (m[1] ?? m[2]).charCodeAt(0) : 0;
 }
 
 /** 손가락 화면에서만 아래쪽에 키 버튼 줄을 띄운다. 누르는 동안 keydown, 떼면 keyup (document 로 보낸다) */
@@ -208,17 +281,17 @@ export function buttonsScript(buttons: readonly TouchKey[]): string {
   const data = JSON.stringify(buttons.map(([label, key, code]) => [label, key, code, keyCodeOf(code)]));
   return (
     "<script>/* 반대항전 터치 버튼 (교사 추가) */(function(){" +
-    "if(!(window.matchMedia&&matchMedia('(pointer: coarse)').matches))return;" +
+    "var mm=function(q){return !!(window.matchMedia&&matchMedia(q).matches);};if(!(mm('(pointer: coarse)')||mm('(hover: none)')||(navigator.maxTouchPoints>0&&!mm('(pointer: fine)'))))return;" +
     `var B=${data};function go(){var bar=document.createElement('div');` +
-    "bar.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:2147483647;display:flex;justify-content:center;gap:8px;padding:8px;background:rgba(0,0,0,.35);touch-action:none;user-select:none;-webkit-user-select:none';" +
+    "bar.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:2147483647;display:flex;flex-wrap:wrap;justify-content:center;gap:6px;padding:6px;background:rgba(0,0,0,.35);touch-action:none;user-select:none;-webkit-user-select:none';" +
     "B.forEach(function(b){var el=document.createElement('button');el.type='button';el.textContent=b[0];" +
-    "el.style.cssText='min-width:56px;height:56px;padding:0 10px;font-size:20px;font-weight:700;border-radius:12px;border:none;background:rgba(255,255,255,.92);color:#111';" +
+    "el.style.cssText='min-width:52px;height:52px;padding:0 10px;font-size:18px;font-weight:700;border-radius:12px;border:none;background:rgba(255,255,255,.92);color:#111';" +
     "var down=false;function send(t){var ev=new KeyboardEvent(t,{key:b[1],code:b[2],bubbles:true,cancelable:true});" +
     "try{Object.defineProperty(ev,'keyCode',{get:function(){return b[3];}});Object.defineProperty(ev,'which',{get:function(){return b[3];}});}catch(e){}" +
     "document.dispatchEvent(ev);}" +
     "el.addEventListener('pointerdown',function(e){e.preventDefault();down=true;send('keydown');});" +
     "['pointerup','pointercancel','pointerleave'].forEach(function(t){el.addEventListener(t,function(e){e.preventDefault();if(down){down=false;send('keyup');}});});" +
-    "bar.appendChild(el);});document.body.appendChild(bar);document.body.style.paddingBottom='84px';}" +
+    "bar.appendChild(el);});document.body.appendChild(bar);document.body.style.paddingBottom=(bar.offsetHeight+8)+'px';}" +
     "if(document.body)go();else document.addEventListener('DOMContentLoaded',go);})();</script>"
   );
 }

@@ -47,6 +47,12 @@ db.settings({ ignoreUndefinedProperties: true });
 
 const LESSON_NO = 39;
 const FORCE = process.argv.includes("--force");
+/**
+ * 휴대폰 수업(12/17 목·12/18 금)용: --phone 이면 안내에 휴대폰 조작 한 줄을 더한다. PC 수업(12/16)에는 붙이지 않는다.
+ * 터치 버튼은 터치 화면에서만 뜬다(contest-hooks.ts). 휴대폰 날 세션을 연 뒤 seed-lesson39.ts --phone 으로 맞춘다.
+ */
+const PHONE = process.argv.includes("--phone");
+export const PHONE_INTRO_39 = "휴대폰에서는 게임 화면 밑에 생기는 ◀ ▶ 같은 버튼을 눌러 조작해요.";
 const ACTIVITY_ID = "game-upgrade";
 
 const Q = (q: Partial<WorksheetQuestion> & Pick<WorksheetQuestion, "key" | "phase" | "label" | "kind">): WorksheetQuestion =>
@@ -122,7 +128,7 @@ export const PLAN_39: Omit<LessonPlan, "id" | "createdAt" | "updatedAt"> = {
     galleryAnswerKeys: ["gu36_title", "gu36_howto", "gu36_html"],
     galleryAnswerLabels: { gu36_title: "게임", gu36_howto: "소개", gu36_html: "해 보기" },
     // 12/16 교사: 오늘은 PC 수업이라 휴대폰 안내 문장은 뺀다 (휴대폰 수업 날 따로 넣는다)
-    galleryIntro: "게임이 끝나면 점수가 저절로 올라가요.",
+    galleryIntro: PHONE ? `게임이 끝나면 점수가 저절로 올라가요.\n${PHONE_INTRO_39}` : "게임이 끝나면 점수가 저절로 올라가요.",
     feedbackShowAuthor: false,
     feedbackNotice: "피드백은 이름 없이 전달돼요.",
     feedbackPrompts: {
