@@ -1,5 +1,14 @@
 import { listFeedbacksFor, studentNameMap } from "@/lib/db";
-import { isTeacherSeat, rankClasses, seatClass, type ClassRankRow } from "@/lib/class-rank";
+import {
+  isTeacherSeat,
+  personalPoints,
+  rankClasses,
+  seatClass,
+  withPlaces,
+  type ClassRankRow,
+  type ContestGame,
+  type ContestRecord,
+} from "@/lib/class-rank";
 import { TEACHER_AUTHOR_ID } from "@/lib/types";
 
 /**
@@ -28,7 +37,8 @@ function seatNumber(studentId: string): number {
   return Number(studentId.slice(-2));
 }
 
-export async function classLeaderboard(games: { artifactId: string; ownerId: string }[]): Promise<ClassRankRow[]> {
+/** 1~4반 대표 게임의 점수 기록 (교사 본 좌석·테스트 좌석·임시 학생 제외, 30번은 그 반으로) */
+async function contestRecords(games: ContestGame[]) {
   const rows = (await listFeedbacksFor(games.map((g) => g.artifactId))).filter(
     (row) =>
       typeof row.practiceBest === "number" &&
@@ -36,7 +46,7 @@ export async function classLeaderboard(games: { artifactId: string; ownerId: str
       seatNumber(row.authorId) < 90,
   );
   const names = await studentNameMap(rows.map((row) => row.authorId));
-  const records = rows.flatMap((row) => {
+  const records: ContestRecord[] = rows.flatMap((row) => {
     // 12/16 교사 "다 보여주세요": 30번(교사 임시 좌석) 기록도 그 반 기록으로 넣는다
     if (isTeacherSeat(row.authorId)) {
       return [{ artifactId: row.artifactId, authorId: row.authorId, score: row.practiceBest ?? 0, classNo: seatClass(row.authorId) }];
@@ -46,9 +56,31 @@ export async function classLeaderboard(games: { artifactId: string; ownerId: str
       ? [{ artifactId: row.artifactId, authorId: row.authorId, score: row.practiceBest ?? 0, classNo: Number(student.classNo) }]
       : [];
   });
+  return { records, names };
+}
+
+/** 반대항 순위판 = 학급 총합(그 반 개인점수의 합) */
+export async function classLeaderboard(games: ContestGame[]): Promise<ClassRankRow[]> {
+  const { records } = await contestRecords(games);
   return rankClasses(games, records);
 }
 
+/**
+ * 반대항전 전체 순위 (시상·학생 내 점수). personal 은 30번(선생님)을 뺀 개인 순위(동점 같은 순위, place).
+ */
+export async function contestStandings(games: ContestGame[]) {
+  const { records, names } = await contestRecords(games);
+  const personal = withPlaces(
+    personalPoints(games, records)
+      .filter((row) => !isTeacherSeat(row.authorId))
+      .map((row) => ({ ...row, name: displayNameOf(names.get(row.authorId)) })),
+  );
+  return { classes: rankClasses(games, records), personal };
+}
+
+function displayNameOf(student: { name?: string } | undefined): string {
+  return student?.name ?? "";
+}
 export async function practiceLeaderboard(
   artifactId: string,
   ownerId: string,

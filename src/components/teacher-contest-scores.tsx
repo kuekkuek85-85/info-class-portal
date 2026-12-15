@@ -19,7 +19,7 @@ type Row = {
   at: number;
   excluded: string;
 };
-type ClassRow = { classNo: number; points: number; firsts: number; games: number };
+type ClassRow = { classNo: number; points: number; firsts: number; players: number };
 type Data = { records: Row[]; games: { classNo: number; title: string }[]; classes: ClassRow[] };
 
 function timeOf(at: number): string {

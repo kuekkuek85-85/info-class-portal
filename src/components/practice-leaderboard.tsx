@@ -44,10 +44,11 @@ export function PracticeLeaderboard({
  * 반대항전 반별 순위 (12/16). 대표 게임마다 반별 최고 기록 순위를 점수(1위 4점 ~ 4위 1점)로 더한다.
  * 30초마다 다시 읽는다(반 이름·점수만 오는 작은 응답).
  */
-type ClassRow = { classNo: number; points: number; firsts: number; games: number };
+type ClassRow = { classNo: number; points: number; firsts: number; players: number };
 export function ClassRankBoard({ refreshKey = 0 }: { refreshKey?: number }) {
   const [rows, setRows] = useState<ClassRow[] | null>(null);
   const [games, setGames] = useState(0);
+  const [me, setMe] = useState<{ points: number; place: number; of: number } | null>(null);
   const [tick, setTick] = useState(0);
   useEffect(() => {
     const id = window.setInterval(() => setTick((n) => n + 1), 30_000);
@@ -61,6 +62,7 @@ export function ClassRankBoard({ refreshKey = 0 }: { refreshKey?: number }) {
         if (alive && result.ok) {
           setRows(result.classes ?? []);
           setGames(result.games ?? 0);
+          setMe(result.me ?? null);
         }
       })
       .catch(() => undefined);
@@ -69,23 +71,28 @@ export function ClassRankBoard({ refreshKey = 0 }: { refreshKey?: number }) {
     };
   }, [refreshKey, tick]);
   if (!rows) return null;
+  // 동점 반은 같은 메달
   const medal = ["🥇", "🥈", "🥉", "4️⃣"];
+  const placeOf = (points: number) => rows.filter((r) => r.points > points).length;
   return (
     <div className="flex flex-col gap-2 rounded-lg border-2 border-ink bg-lime p-3">
       <p className="t-body-lg font-bold">🏁 반대항전 순위</p>
       <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {rows.map((row, index) => (
+        {rows.map((row) => (
           <li key={row.classNo} className="rounded-lg border-2 border-ink bg-canvas px-2 py-1 text-center">
             <p className="t-body font-bold">
-              {medal[index] ?? ""} 1-{row.classNo}
+              {medal[placeOf(row.points)] ?? ""} 1-{row.classNo}
             </p>
             <p className="t-body-sm">{row.points}점</p>
-            <p className="t-caption">1위 게임 {row.firsts}개</p>
+            <p className="t-caption">1등 게임 {row.firsts}개</p>
           </li>
         ))}
       </ol>
+      <p className="t-body-sm font-bold">
+        {me ? `내 개인점수 ${me.points}점 · 전체 ${me.place}등 / ${me.of}명` : "내 개인점수: 아직 없어요 (게임마다 10등 안에 들면 점수가 생겨요)"}
+      </p>
       <p className="t-caption">
-        대표 게임 {games}개마다 반별 최고 기록으로 순위를 매겨 1위 반 4점, 2위 3점, 3위 2점, 4위 1점을 더해요.
+        대표 게임 {games}개마다 1~4반 전체 순위로 1등 10점 ~ 10등 1점을 받아요. 우리 반 모두의 점수를 더해 겨뤄요.
       </p>
     </div>
   );

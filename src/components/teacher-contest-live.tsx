@@ -128,8 +128,8 @@ export function TeacherContestLive({ sessionId }: { sessionId: string }) {
             <thead className="sticky top-0 bg-surface text-left">
               <tr>
                 <th className="px-1">반</th>
-                <th className="px-1 text-right">반대항 점수</th>
-                <th className="px-1 text-right">1위 게임</th>
+                <th className="px-1 text-right">학급 총합</th>
+                <th className="px-1 text-right">1등 게임</th>
                 <th className="px-1 text-right">참여 학생</th>
                 <th className="px-1 text-right">지금 하는 학생</th>
               </tr>

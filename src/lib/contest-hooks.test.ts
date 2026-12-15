@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { CONTEST_HOOKS, contestAnswers, withContestHook } from "./contest-hooks.ts";
-import { isTeacherSeat, rankClasses, seatClass } from "./class-rank.ts";
+import { isTeacherSeat, personalPoints, rankClasses, seatClass, withPlaces } from "./class-rank.ts";
 
 test("30번은 교사 임시 좌석, 반은 학번 가운데 두 자리", () => {
   assert.equal(isTeacherSeat("10430"), true);
@@ -51,25 +51,38 @@ test("모든 편집은 휴대폰 판단 글이 있다", () => {
   }
 });
 
-test("반별 순위: 게임마다 반 최고 기록 순위를 4-3-2-1 점으로, 만든 학생 기록은 뺀다", () => {
+test("개인점수: 게임마다 순위 10-9-...-1 점, 동점 같은 순위, 만든 학생 제외. 학급 총합 = 개인점수 합", () => {
   const games = [
     { artifactId: "a", ownerId: "10101" },
     { artifactId: "b", ownerId: "10201" },
   ];
   const records = [
     { artifactId: "a", authorId: "10101", score: 999, classNo: 1 }, // 만든 학생 - 뺀다
-    { artifactId: "a", authorId: "10102", score: 10, classNo: 1 },
-    { artifactId: "a", authorId: "10202", score: 30, classNo: 2 },
-    { artifactId: "a", authorId: "10302", score: 30, classNo: 3 }, // 2반과 동점
-    { artifactId: "b", authorId: "10402", score: 5, classNo: 4 },
-    { artifactId: "b", authorId: "10103", score: 1, classNo: 1 },
+    { artifactId: "a", authorId: "10102", score: 10, classNo: 1 }, // 3등 8점
+    { artifactId: "a", authorId: "10202", score: 30, classNo: 2 }, // 공동 1등 10점
+    { artifactId: "a", authorId: "10302", score: 30, classNo: 3 }, // 공동 1등 10점
+    { artifactId: "b", authorId: "10402", score: 5, classNo: 4 }, // 1등 10점
+    { artifactId: "b", authorId: "10102", score: 1, classNo: 1 }, // 2등 9점
   ];
-  const rows = rankClasses(games, records);
-  const by = Object.fromEntries(rows.map((r) => [r.classNo, r]));
-  assert.equal(by[2].points, 4);
-  assert.equal(by[3].points, 4);
-  assert.equal(by[1].points, 3 + 3);
-  assert.equal(by[4].points, 4);
-  assert.equal(rows[0].classNo, 1);
-  assert.equal(by[1].games, 2);
+  const personal = personalPoints(games, records);
+  const by = Object.fromEntries(personal.map((r) => [r.authorId, r]));
+  assert.equal(by["10101"], undefined);
+  assert.equal(by["10102"].points, 8 + 9);
+  assert.equal(by["10202"].points, 10);
+  assert.equal(by["10302"].points, 10);
+  const places = withPlaces(personal);
+  assert.deepEqual(places.map((r) => [r.authorId, r.place]), [["10102", 1], ["10202", 2], ["10302", 2], ["10402", 2]]);
+  const classes = Object.fromEntries(rankClasses(games, records).map((r) => [r.classNo, r]));
+  assert.equal(classes[1].points, 17);
+  assert.equal(classes[2].points, 10);
+  assert.equal(classes[2].firsts, 1);
+  assert.equal(classes[4].firsts, 1);
+});
+
+test("11등부터는 0점", () => {
+  const games = [{ artifactId: "a", ownerId: "x" }];
+  const records = Array.from({ length: 12 }, (_, i) => ({ artifactId: "a", authorId: `1010${i}`, score: 100 - i, classNo: 1 }));
+  const personal = personalPoints(games, records);
+  assert.equal(personal.find((r) => r.authorId === "10109")?.points, 1);
+  assert.equal(personal.find((r) => r.authorId === "101010")?.points, 0);
 });

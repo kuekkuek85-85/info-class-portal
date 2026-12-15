@@ -73,7 +73,7 @@ export async function GET(request: Request) {
       };
     });
 
-    // 반별 - 반대항 점수 + 참여 학생 수(대표 게임을 하나라도 연 학생)
+    // 반별 - 학급 총합 + 참여 학생 수(대표 게임을 하나라도 연 학생)
     const ranking = await classLeaderboard(candidates.map((row) => ({ artifactId: row.artifact.id, ownerId: row.artifact.studentId })));
     const classes = ranking.map((row) => {
       const players = new Set(rows.filter((r) => classOf(r.authorId) === row.classNo && Number(r.authorId.slice(-2)) < 90).map((r) => r.authorId));
