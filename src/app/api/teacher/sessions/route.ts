@@ -7,6 +7,7 @@ import {
   getSession,
   invalidateSessionCache,
   listAllSessions,
+  getArtifact,
   listAttendance,
   listQuizAnswers,
   listRoster,
@@ -321,7 +322,22 @@ export async function PATCH(request: Request) {
        * 맨 앞에 세운다. 이들은 절반 수에 더하지 않고 앞에 붙는다(먼저 순서를 받게).
        */
       const first = shuffled.filter((sid) => (session.presentFirstIds ?? []).includes(sid));
-      const rest = shuffled.filter((sid) => !first.includes(sid));
+      let rest = shuffled.filter((sid) => !first.includes(sid));
+      /*
+       * 「내 앱 최종 확인」을 켠 세션(appLinkConfirm)은 [맞아요](app_confirm=ok) 학생을 먼저,
+       * 새 링크·미응답 학생을 뒤에 세운다(각 묶음 안은 위에서 섞인 순서 그대로). 12/15 교사 요청.
+       */
+      const actId = session.activity?.activityId;
+      if (session.appLinkConfirm && actId) {
+        const confirmed = new Set<string>();
+        await Promise.all(
+          rest.map(async (sid) => {
+            const art = await getArtifact(actId, sid);
+            if (String(art?.answers?.app_confirm ?? "") === "ok") confirmed.add(sid);
+          }),
+        );
+        rest = [...rest.filter((sid) => confirmed.has(sid)), ...rest.filter((sid) => !confirmed.has(sid))];
+      }
       const presenters = [...first, ...rest.slice(0, Math.max(0, half - first.length))]
         .map((sid) => ({ studentId: sid, name: nameOf.get(sid) ?? sid }));
       await updateSession(body.id, { presenters, presenterIndex: -1 });
