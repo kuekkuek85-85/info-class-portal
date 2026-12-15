@@ -866,7 +866,13 @@ function DetailModal({
             onScore={practice ? gotScore : undefined}
             onLaunch={practice && !work.isMine && !work.myPlayed ? markPlayed : undefined}
             playNote={
-              practice ? (work.isMine || noFeedback ? "게임 후 이 탭으로 돌아와요" : "게임 후 이 탭으로 돌아와 피드백 쓰기") : undefined
+              practice
+                ? noFeedback
+                  ? "게임이 끝나면 점수가 저절로 올라가요"
+                  : work.isMine
+                    ? "게임 후 이 탭으로 돌아와요"
+                    : "게임 후 이 탭으로 돌아와 피드백 쓰기"
+                : undefined
             }
           />
 
@@ -876,7 +882,9 @@ function DetailModal({
                 ? noFeedback
                   ? "이 게임은 아직 점수가 안 와요. 끝까지 하면 점수가 저절로 저장돼요."
                   : "이 게임은 아직 점수가 안 와요. 끝까지 해도 「점수 전송 확인」이 안 뜨면 오류 칸에 적어 주세요."
-                : `이 게임 내 최고 기록: ${best.toLocaleString()}점 (연습 기록, 자동 저장돼요)`}
+                : noFeedback
+                  ? `내 최고 기록: ${best.toLocaleString()}점 (자동 저장돼요)`
+                  : `이 게임 내 최고 기록: ${best.toLocaleString()}점 (연습 기록, 자동 저장돼요)`}
             </p>
           )}
           {practice && !work.isMine && <PracticeLeaderboard artifactId={work.id} refreshKey={boardKey} />}
