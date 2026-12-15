@@ -203,6 +203,8 @@ export async function PATCH(request: Request) {
       quizRevealed?: boolean;
       // 라이브 발표 진행 제어
       drawPresenters?: boolean;
+      /** 추가 추첨 인원 (지금 순서 뒤에 붙인다) */
+      appendPresenters?: number;
       setPresenterIndex?: number;
       clearPresenters?: boolean;
     }>(request);
@@ -341,6 +343,40 @@ export async function PATCH(request: Request) {
       const presenters = [...first, ...rest.slice(0, Math.max(0, half - first.length))]
         .map((sid) => ({ studentId: sid, name: nameOf.get(sid) ?? sid }));
       await updateSession(body.id, { presenters, presenterIndex: -1 });
+      invalidateSessionCache(body.id);
+    }
+    /*
+     * 추가 추첨 (12/15): 지금 순서는 그대로 두고, 아직 순서에 없는 접속 학생 중 N명을 맨 뒤에 붙인다.
+     * 다음 시간 고정(presentExcludeIds) 제외, [맞아요] 먼저 규칙은 [추첨]과 같다. 중복 없음.
+     */
+    if (typeof body.appendPresenters === "number" && body.appendPresenters > 0) {
+      const n = Math.min(Math.trunc(body.appendPresenters), 30);
+      const [attendance, roster] = await Promise.all([listAttendance(body.id), listRoster(session)]);
+      const nameOf = new Map(roster.map((s) => [s.studentId, s.name]));
+      const excluded = new Set(session.presentExcludeIds ?? []);
+      const current = session.presenters ?? [];
+      const inList = new Set(current.map((p) => p.studentId));
+      let pool = attendance
+        .map((a) => a.studentId)
+        .filter((sid) => !excluded.has(sid) && !inList.has(sid));
+      for (let i = pool.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [pool[i], pool[j]] = [pool[j], pool[i]];
+      }
+      const actId = session.activity?.activityId;
+      if (session.appLinkConfirm && actId) {
+        const confirmed = new Set<string>();
+        await Promise.all(
+          pool.map(async (sid) => {
+            const art = await getArtifact(actId, sid);
+            if (String(art?.answers?.app_confirm ?? "") === "ok") confirmed.add(sid);
+          }),
+        );
+        pool = [...pool.filter((sid) => confirmed.has(sid)), ...pool.filter((sid) => !confirmed.has(sid))];
+      }
+      if (pool.length === 0) return fail("invalid_input", "더 뽑을 학생이 없습니다.");
+      const added = pool.slice(0, n).map((sid) => ({ studentId: sid, name: nameOf.get(sid) ?? sid }));
+      await updateSession(body.id, { presenters: [...current, ...added] });
       invalidateSessionCache(body.id);
     }
     if (typeof body.setPresenterIndex === "number") {

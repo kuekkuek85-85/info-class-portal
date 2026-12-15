@@ -1301,6 +1301,19 @@ function Dashboard() {
                       </button>
                       <button
                         type="button"
+                        onClick={() => {
+                          const raw = window.prompt("지금 순서 뒤에 몇 명을 더 뽑을까요?", "3");
+                          const n = Number(raw);
+                          if (raw !== null && Number.isFinite(n) && n > 0) {
+                            void patchSession({ appendPresenters: Math.trunc(n) });
+                          }
+                        }}
+                        className="pill pill-secondary"
+                      >
+                        ➕ 추가 추첨
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => patchSession({ clearPresenters: true })}
                         className="pill pill-secondary"
                       >
