@@ -5,7 +5,7 @@ import {
   summarizeInfoPerformance, buildCommentPrompt, INFO_COMMENT_MAX, analyzeMakecode, scoreExcellence,
   pickExcellent, EXCELLENT_MAX, EXCELLENT_MIN, easyWords, quoteProjectTopic,
   isSensitiveSubject, isTeacherOrTestSeat, summarizeMtDomains, summarizeHaiStages, pickHaiAppName, ELECTIVE_COMMENT_MAX,
-  styleIssues, MT_TEACHER_EXAMPLE,
+  styleIssues, MT_STYLE_EXAMPLE, mergesActivities,
 } from "./record-comment-core.ts";
 
 test("정보: 수행평가2(33~35차)까지 포함, 36차 제외", () => {
@@ -246,18 +246,53 @@ test("공통 문체 규칙은 세 과목 프롬프트 모두에, 교사 예시�
     assert.match(p, /같은 끝맺음 서술어/);
     assert.match(p, /작은따옴표/);
   }
-  assert.ok(mt.includes(MT_TEACHER_EXAMPLE));
+  assert.ok(mt.includes(MT_STYLE_EXAMPLE));
   assert.match(mt, /내용\(활동·작품\)은 절대 옮기지 말고/);
-  assert.ok(!hai.includes(MT_TEACHER_EXAMPLE) && !info.includes(MT_TEACHER_EXAMPLE));
+  assert.ok(!hai.includes(MT_STYLE_EXAMPLE) && !info.includes(MT_STYLE_EXAMPLE));
 });
 test("styleIssues: 같은 끝맺음 반복·나열식·대시를 잡고, 다양한 끝맺음은 통과", () => {
-  // 교사 고친 본은 '기름'이 두 번이라 끝맺음 반복으로 잡힌다(나열식은 아님)
-  const teacher = styleIssues(MT_TEACHER_EXAMPLE);
-  assert.equal(teacher.length, 1);
-  assert.match(teacher[0], /기름/);
+  // 문체 예시는 엄한 기준(주제선택)도 통과해야 한다
+  assert.deepEqual(styleIssues(MT_STYLE_EXAMPLE, { strict: true }), []);
+  // 교사가 지적한 2차 생성 결과: 두 활동을 한 목적어로 묶고, 문장이 길다
+  const merged = "디자인 도구로 감정 캐릭터를 표현하고 학교 감정 지도와 상황별 감정 조절 전략을 세우는 활동에 성실히 참여하며 자기 감정을 알아차리고 표현하는 힘을 기름.";
+  const m = styleIssues(merged, { strict: true });
+  assert.ok(m.some((s) => s.includes("묶었다")));
+  assert.ok(m.some((s) => s.includes("문장이 길다")));
+  // 느슨한 기준(정보·진로탐색)에서는 이 문장이 걸리지 않는다
+  assert.deepEqual(styleIssues(merged), []);
   const good = "감정 지도를 그려 감정 조절 전략을 세움. '관계 덕목 캘리그래피'를 만들며 공감하는 법을 배움. 상벌점 규칙을 함께 정하며 공동체 의식을 형성함. 실패를 노래로 바꾸며 회복탄력성을 키움.";
   assert.deepEqual(styleIssues(good), []);
   const listy = "감정을 표현하고, 지도를 그리고, 전략을 세우며, 친구와 나누고 돌아보며 성실히 참여함. 규칙을 정함.";
   assert.ok(styleIssues(listy).some((s) => s.includes("연결어미")));
   assert.ok(styleIssues("규칙을 정함 \u2014 잘함.").some((s) => s.includes("대시")));
+});
+test("mergesActivities: 서로 다른 활동을 '와/과'로 묶으면 잡고, 한 활동 안의 '와/과'는 통과", () => {
+  assert.ok(mergesActivities("학교 감정 지도와 상황별 감정 조절 전략을 구체적으로 세우며 다스리는 법을 배움."));
+  assert.ok(!mergesActivities("학교 상점과 벌점 규칙을 직접 구상하며 공동체 의식을 형성함."));
+  assert.ok(!mergesActivities("갈등 상황에서 양쪽 입장과 바람을 나누어 분석함."));
+  // 꾸밈꼴('알아차리고 표현하는')은 엄한 기준의 연결어미로 세지 않는다
+  assert.deepEqual(styleIssues("디자인 도구로 감정 캐릭터를 제작하며 자기 감정을 알아차리고 표현하는 힘을 기름.", { strict: true }), []);
+  assert.ok(styleIssues("학교 감정 지도를 그리고 자신의 강점을 탐색하며 자기 이해를 넓힘.", { strict: true }).length > 0);
+});
+test("주제선택 요약: 영역마다 활동 2개까지, 의견형 답 있는 활동이 대표, 끝맺음 후보는 학번마다 순서가 다르다", () => {
+  const rec = (filled: { key: string; kind: string; len: number }[], shared: { key: string; value: string }[] = []) => ({
+    lessonNo: 1, title: "t", activityLabels: [], written: true, reflectionAnswers: [], worksheetAnswers: [], filled, shared,
+  });
+  const records = [rec(
+    [
+      { key: "map_most", kind: "text", len: 200 },
+      { key: "map_strategy", kind: "long", len: 150 },
+      { key: "heal_color", kind: "text", len: 100 },
+      { key: "strength_kw", kind: "text", len: 10 },
+    ],
+    [{ key: "strength_kw", value: "끈기" }],
+  )];
+  const a = summarizeMtDomains(records, { seed: "10101" });
+  const selfActs = a.split("\n").filter((l) => l.startsWith("  - "));
+  assert.equal(selfActs.length, 2);
+  assert.match(selfActs[0], /나의 강점 찾기.*\[대표 활동\]/);
+  assert.match(a, /학생 의견: 끈기/);
+  const endingLine = (s: string) => s.split("\n").at(-1);
+  assert.match(endingLine(a) ?? "", /끝맺음 후보/);
+  assert.notEqual(endingLine(a), endingLine(summarizeMtDomains(records, { seed: "10202" })));
 });

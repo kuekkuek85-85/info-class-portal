@@ -301,6 +301,7 @@ export async function POST(request: Request) {
       const records = recordsByStudent.get(entry.studentId) ?? [];
       const { text, source, noData } = await generateComment(scope, records, excellentOf(entry.studentId), {
         deadline: startedAt + DEADLINE_MS,
+        seed: entry.studentId,
       });
       // 빈 문구는 저장하지 않는다 — 빈 초안이 교사의 기존 글을 덮지 않게.
       // 기록이 있는데 비었다면 AI 호출 실패(시간 초과·네트워크 등)이므로 "오류"로 알린다

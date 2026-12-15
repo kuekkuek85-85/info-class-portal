@@ -291,7 +291,8 @@ export async function generateComment(
   /** 정보 과목 우수 학생이면 5문장 근거 (교사 체크 또는 자동 추천) */
   excellent?: { reasons: string[] },
   /** deadline: 이 시각(ms)까지 끝내야 한다 (문체 재생성 여부를 가른다) */
-  opts?: { deadline?: number },
+  /** seed: 학번. 학생마다 대표 활동·끝맺음 순서를 갈라 주는 데만 쓰고 AI 로는 보내지 않는다 */
+  opts?: { deadline?: number; seed?: string },
 ): Promise<{ text: string; source: "ai" | "fallback"; noData?: boolean }> {
   if (records.length === 0 || records.every((r) => !r.written)) {
     return { text: "", source: "fallback" };
@@ -304,7 +305,7 @@ export async function generateComment(
     scope.kind === "info"
       ? summarizeInfoPerformance(records, excellent)
       : scope.kind === "mt"
-        ? summarizeMtDomains(records)
+        ? summarizeMtDomains(records, { seed: opts?.seed })
         : summarizeHaiStages(records);
   // 근거가 하나도 없으면 문구를 만들지 않는다 (라우트가 '자료 부족' 으로 표시)
   if (!summary) return { text: "", source: "fallback", noData: true };
@@ -317,14 +318,16 @@ export async function generateComment(
   if (first) {
     // 문체 검사(같은 끝맺음 반복·나열식·대시)에 걸리면 한 번만 다시 만든다.
     // 일괄 생성 한도(maxDuration)를 넘지 않게, 남은 시간이 한 번 호출분보다 적으면 다시 만들지 않는다.
-    const issues = styleIssues(first);
+    // 주제선택은 짧은 문장 기준(연결어미 하나·90자·활동 묶기 금지)으로 더 엄하게 본다
+    const strict = scope.kind === "mt";
+    const issues = styleIssues(first, { strict });
     const roomLeft = opts?.deadline === undefined || opts.deadline - Date.now() > TIMEOUT_MS;
     if (issues.length > 0 && roomLeft) {
       const retry = await callGemini(
         `${prompt}\n\n[다시 쓰기] 앞서 쓴 글에 문제가 있었다: ${issues.join(" / ")}. 이 점을 고쳐 처음부터 다시 쓴다.`,
       );
       const second = retry !== null ? capComment(retry, max) : "";
-      if (second && styleIssues(second).length < issues.length) return { text: second, source: "ai" };
+      if (second && styleIssues(second, { strict }).length < issues.length) return { text: second, source: "ai" };
     }
     return { text: first, source: "ai" };
   }
