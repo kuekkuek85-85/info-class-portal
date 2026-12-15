@@ -91,7 +91,8 @@ async function main(): Promise<void> {
     phaseLabels: p.phaseLabels ?? {},
     presentationPhase: p.presentationPhase,
     presentPrimary: p.presentPrimary,
-    focusExempt: p.focusExempt ?? [],
+    // 휴대폰 수업(12/17): 체크인 뒤 기다리는 동안 화면이 꺼져도 이탈로 세지 않게 mood 를 더한다
+    focusExempt: Array.from(new Set([...((p.focusExempt as string[] | undefined) ?? []), "mood"])),
   };
 
   const ref = db.collection("classSessions").doc(SESSION_ID);

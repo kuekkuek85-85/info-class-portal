@@ -250,7 +250,7 @@ const plan = {
   },
   presentationPhase: "grill",
   presentPrimary: "app",
-  focusExempt: ["build", "grill", "worksheet"],
+  focusExempt: ["mood", "build", "grill", "worksheet"],
   activity: {
     activityId: "hai-2026-1기",
     places: [],

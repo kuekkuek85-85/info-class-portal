@@ -138,8 +138,9 @@ export function LinkPromptModal({ sessionId, studentId, promptIds, confirmAll }:
   if (!targeted || !open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="relative flex w-full max-w-md flex-col gap-4 rounded-xl border-2 border-ink bg-canvas p-5 shadow-xl">
+    // 휴대폰에서 자판이 올라와 화면이 낮아져도 위가 잘리지 않게: items-start + my-auto + 바깥 스크롤
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 p-4">
+      <div className="relative my-auto flex w-full max-w-md flex-col gap-4 rounded-xl border-2 border-ink bg-canvas p-5 shadow-xl">
         <button
           type="button"
           onClick={dismiss}
