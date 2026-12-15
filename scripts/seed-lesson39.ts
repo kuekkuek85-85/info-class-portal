@@ -8,7 +8,7 @@
  * 활동 통은 36~38차와 같은 game-upgrade - 대표 게임(37차 투표 결과)과 게임 코드를 그대로 쓴다.
  *
  * ## 흐름 (네 반 모두 같음, 되돌아가기 off)
- *   대기(마음 체크인 + 파이썬 타자 도우미 링크)
+ *   대기(마음 체크인만, 12/16 교사: 파이썬 타자 링크 제거)
  *   → ① 반대항전 대표 게임 (gallery): 1~4반 대표 게임 전체를 한 목록으로, 학생마다 고정된 무작위 차례
  *      (12/16 교사 "반별로 구분하지 말고 랜덤으로 섞어서", galleryAllClasses). 반 표시 없음, 맨 위에 반대항전 순위판
  *   → ② 마무리 성찰
@@ -16,7 +16,7 @@
  * 점수: 대표 게임은 포털이 교사 편집본(src/lib/contest-hooks.ts, 학생 원본 그대로)으로 내보내 게임이 끝나면
  * 점수가 저절로 올라간다(연습 기록 practiceBest, 사람마다 최고 기록). 반별 순위는 게임마다 반 최고 기록 순위를
  * 1위 4점 ~ 4위 1점으로 더한다(class-rank.ts). 만든 학생 기록은 그 게임에서 빠진다.
- * 대기 = 파이썬 타자 링크. 성찰 보상 게임(rewardGame)은 두지 않는다 - 수업 자체가 게임이다.
+ * 대기 = 마음 체크인만(타자 링크 없음). 성찰 보상 게임(rewardGame)은 두지 않는다 - 수업 자체가 게임이다.
  */
 
 import { cert, initializeApp } from "firebase-admin/app";
@@ -78,13 +78,9 @@ export const PLAN_39: Omit<LessonPlan, "id" | "createdAt" | "updatedAt"> = {
   moodCheckEnabled: true,
   hideDoneButton: true,
 
-  game: {
-    heading: "기다리는 동안 - 파이썬 타자 연습",
-    body:
-      "수업이 시작되길 기다리는 동안 파이썬 타자 연습을 해 봐요.\n" +
-      "아래 단추로 새 탭에서 열려요. 수업이 시작되면 돌아오세요.",
-    url: "link:https://python-typing-helper.vercel.app/",
-  },
+  // 12/16 교사: "오늘 세션부터는 대기할 때 파이썬 타자 게임 하이퍼링크는 제거". url 이 비면 학생 화면은
+  // 마음 체크인 뒤 「잠시만 기다려 주세요」만 뜬다 (lesson/page.tsx)
+  game: { heading: "", body: "", url: "" },
   gameExplainer: empty(),
   progress: empty(),
   assessment: empty(),
