@@ -1,5 +1,5 @@
 import { listFeedbacksFor, studentNameMap } from "@/lib/db";
-import { rankClasses, type ClassRankRow } from "@/lib/class-rank";
+import { isTeacherSeat, rankClasses, seatClass, type ClassRankRow } from "@/lib/class-rank";
 import { TEACHER_AUTHOR_ID } from "@/lib/types";
 
 /**
@@ -33,11 +33,14 @@ export async function classLeaderboard(games: { artifactId: string; ownerId: str
     (row) =>
       typeof row.practiceBest === "number" &&
       row.authorId !== TEACHER_AUTHOR_ID &&
-      seatNumber(row.authorId) !== 30 &&
       seatNumber(row.authorId) < 90,
   );
   const names = await studentNameMap(rows.map((row) => row.authorId));
   const records = rows.flatMap((row) => {
+    // 12/16 교사 "다 보여주세요": 30번(교사 임시 좌석) 기록도 그 반 기록으로 넣는다
+    if (isTeacherSeat(row.authorId)) {
+      return [{ artifactId: row.artifactId, authorId: row.authorId, score: row.practiceBest ?? 0, classNo: seatClass(row.authorId) }];
+    }
     const student = names.get(row.authorId);
     return student && !student.temporary
       ? [{ artifactId: row.artifactId, authorId: row.authorId, score: row.practiceBest ?? 0, classNo: Number(student.classNo) }]
@@ -58,12 +61,12 @@ export async function practiceLeaderboard(
       typeof row.practiceBest === "number" &&
       row.authorId !== ownerId &&
       row.authorId !== TEACHER_AUTHOR_ID &&
-      seatNumber(row.authorId) !== 30 &&
       seatNumber(row.authorId) < 90,
   );
   const names = await studentNameMap(rows.map((row) => row.authorId));
   const ranked = rows
     .filter((row) => {
+      if (isTeacherSeat(row.authorId)) return true;
       const student = names.get(row.authorId);
       return student && !student.temporary;
     })
@@ -74,6 +77,9 @@ export async function practiceLeaderboard(
         a.authorId.localeCompare(b.authorId),
     );
   const top = ranked.slice(0, topN).map((row, index) => {
+    if (isTeacherSeat(row.authorId)) {
+      return { rank: index + 1, label: `1-${seatClass(row.authorId)} 선생님`, score: row.practiceBest ?? 0 };
+    }
     const student = names.get(row.authorId)!;
     return { rank: index + 1, label: `1-${student.classNo} ${student.name}`, score: row.practiceBest ?? 0 };
   });

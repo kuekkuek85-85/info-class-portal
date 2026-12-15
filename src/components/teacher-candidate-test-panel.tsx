@@ -53,7 +53,11 @@ function FeedbackText({ fb }: { fb: Feedback }) {
   );
 }
 
-export function TeacherCandidateTestPanel({ sessionId }: { sessionId: string }) {
+/*
+ * contest (39차 반대항전, galleryNoFeedback): 피드백이 없는 차시라 승인 피드·「승인 후 공개」·피드백 수·점수 전송 확인 표시를 숨기고
+ * 이 반 대표 게임 ▶ 실행 확인만 남긴다 (12/16 교사).
+ */
+export function TeacherCandidateTestPanel({ sessionId, contest = false }: { sessionId: string; contest?: boolean }) {
   const { data, error, reload } = usePolled<Data>(`/api/teacher/candidates?sessionId=${sessionId}`, 15_000);
   const [openId, setOpenId] = useState<string | null>(null);
   const [inline, setInline] = useState<{ id: string; html: string; title: string } | null>(null);
@@ -105,14 +109,16 @@ export function TeacherCandidateTestPanel({ sessionId }: { sessionId: string }) 
   return (
     <section className="card flex flex-col gap-3">
       {/* 맨 위는 피드백 리스트만: 1~3반 피드백 승인/거절 (세션과 상관없이, 12/11 교사 결정) */}
-      <CandidateFeed />
+      {!contest && <CandidateFeed />}
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="t-body font-bold">
-          대표 게임 시험·고치기 {data ? `· 대표 게임 ${list.length}개 · 점수 전송 확인 ${scoreOk}개` : ""}
+          {contest
+            ? `이 반 대표 게임 실행 확인${data ? ` · ${list.length}개` : ""}`
+            : `대표 게임 시험·고치기 ${data ? `· 대표 게임 ${list.length}개 · 점수 전송 확인 ${scoreOk}개` : ""}`}
         </h2>
         <div className="flex flex-wrap items-center gap-2">
-          {data && (
+          {data && !contest && (
             <label className="flex items-center gap-1 t-body-sm">
               <input
                 type="checkbox"
@@ -133,7 +139,7 @@ export function TeacherCandidateTestPanel({ sessionId }: { sessionId: string }) 
 
       <details className="flex flex-col gap-2">
       <summary className="cursor-pointer t-body-sm font-semibold">
-        이 반 대표 게임별 현황 (피드백 수 · 점수 전송 · 고친 횟수 · ▶ 실행) 펼치기
+        {contest ? "이 반 대표 게임 ▶ 실행 펼치기" : "이 반 대표 게임별 현황 (피드백 수 · 점수 전송 · 고친 횟수 · ▶ 실행) 펼치기"}
       </summary>
       {data && list.length === 0 && <p className="t-body-sm">이 반은 아직 대표 게임이 정해지지 않았어요 (37차 투표 마감 필요).</p>}
       <ul className="mt-2 flex flex-col gap-2">
@@ -147,6 +153,12 @@ export function TeacherCandidateTestPanel({ sessionId }: { sessionId: string }) 
                   <p className="t-body font-semibold">
                     {rankLabel(row.rank, row.joint)} · {row.title}
                   </p>
+                  {contest ? (
+                    <p className="t-caption">
+                      {row.studentId} {row.author}
+                      {!row.hasHtml && <span className="rounded bg-coral px-1"> 게임 코드 없음</span>}
+                    </p>
+                  ) : (
                   <p className="t-caption">
                     {row.studentId} {row.author} · 받은 피드백 {shown}개 · 오늘 고친 횟수 {row.fixesToday}회
                     {records.length > 0 && <> · 연습 최고 {Math.max(...records).toLocaleString()}점</>} ·{" "}
@@ -155,8 +167,10 @@ export function TeacherCandidateTestPanel({ sessionId }: { sessionId: string }) 
                     </span>
                     {!row.hasHtml && <span className="rounded bg-coral px-1"> 게임 코드 없음</span>}
                   </p>
+                  )}
                 </div>
                 <div className="flex gap-2">
+                  {!contest && (
                   <button
                     type="button"
                     onClick={() => setOpenId(openId === row.artifactId ? null : row.artifactId)}
@@ -164,6 +178,7 @@ export function TeacherCandidateTestPanel({ sessionId }: { sessionId: string }) 
                   >
                     {openId === row.artifactId ? "피드백 접기" : "피드백 보기"}
                   </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => play(row)}

@@ -2,7 +2,16 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { CONTEST_HOOKS, contestAnswers, withContestHook } from "./contest-hooks.ts";
-import { rankClasses } from "./class-rank.ts";
+import { isTeacherSeat, rankClasses, seatClass } from "./class-rank.ts";
+
+test("30번은 교사 임시 좌석, 반은 학번 가운데 두 자리", () => {
+  assert.equal(isTeacherSeat("10430"), true);
+  assert.equal(isTeacherSeat("10130"), true);
+  assert.equal(isTeacherSeat("10431"), false);
+  assert.equal(isTeacherSeat("10490"), false);
+  assert.equal(seatClass("10430"), 4);
+  assert.equal(seatClass("10230"), 2);
+});
 
 const GAME = "<html><body><canvas></canvas></body></html>";
 

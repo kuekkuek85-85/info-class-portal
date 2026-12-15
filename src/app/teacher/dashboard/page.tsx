@@ -109,6 +109,7 @@ interface SessionRow {
     galleryVoteCandidates?: boolean;
     /** 39차 반대항전 - 교사 점수표를 띄운다 */
     galleryAllClasses?: boolean;
+    galleryNoFeedback?: boolean;
     /*
       검토 패널이 문서 유형(기사/논설문)을 판별하고 논설문 섹션 순서를 그리는 데
       쓰는 필드까지 함께 받는다 (teacher-review-panel 의 ReviewWorksheetItem).
@@ -1481,10 +1482,13 @@ function Dashboard() {
             )}
 
           {/* 대표 후보 게임 시험·고치기(38차) - 피드백 수·점수 전송·오늘 고친 횟수·▶ 실행 */}
-          {session.activity?.galleryVoteCandidates && <TeacherCandidateTestPanel sessionId={session.id} />}
-
-          {/* 39차 반대항전 점수표 - 학생별 게임별 최고 기록, CSV 내려받기 */}
+          {/* 39차 반대항전 점수표 - 학생별 게임별 최고 기록, CSV 내려받기 (맨 위) */}
           {session.activity?.galleryAllClasses && <TeacherContestScores />}
+
+          {/* 39차(피드백 없음)는 승인 피드·피드백 수 없이 이 반 대표 게임 실행 확인만 */}
+          {session.activity?.galleryVoteCandidates && (
+            <TeacherCandidateTestPanel sessionId={session.id} contest={session.activity?.galleryNoFeedback === true} />
+          )}
 
           {/*
             직업 집계는 여기 두지 않는다.

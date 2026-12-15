@@ -38,3 +38,11 @@ export function rankClasses(
   return [...table.values()].sort((a, b) => b.points - a.points || b.firsts - a.firsts || a.classNo - b.classNo);
 }
 
+/** 30번 = 교사 임시 좌석 (10130·10230·10330·10430). 12/16 교사 결정으로 순위에 넣고 「선생님」으로 보인다 */
+export function isTeacherSeat(studentId: string): boolean {
+  return /^1\d\d30$/.test(studentId);
+}
+/** 학번 10430 → 4반 */
+export function seatClass(studentId: string): number {
+  return Number(studentId.slice(1, 3));
+}
