@@ -136,7 +136,7 @@ async function main(): Promise<void> {
   console.log(`  수업 코드  ${back.code} · 같은 코드 쓰는 진행 중 세션 ${clash.length ? clash.join(", ") + " <- 문제" : "없음"}`);
   console.log(`  상태 ${back.status} · 단계 ${back.phase} · 되돌아가기 ${back.freeNavigation ? "켬" : "끔"}`);
   console.log(`  단계 순서  ${(back.phaseOrder as string[]).join(" → ")} · 발표 단계 ${back.presentationPhase} · 자료 ${back.presentPrimary}`);
-  console.log(`  긴 대쉬  ${/[—–]/.test(String(dumped)) ? "있음 <- 문제" : "없음"} · 캔바 링크 ${/"linkUrl"|brand\/join/.test(dumped) ? "있음 <- 확인" : "없음"}`);
+  console.log(`  긴 대쉬  ${new RegExp("[" + String.fromCharCode(0x2014, 0x2013) + "]").test(String(dumped)) ? "있음 <- 문제" : "없음"} · 캔바 링크 ${/"linkUrl"|brand\/join/.test(dumped) ? "있음 <- 확인" : "없음"}`);
   process.exit(0);
 }
 

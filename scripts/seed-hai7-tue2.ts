@@ -261,7 +261,7 @@ const plan = {
 
 async function main(): Promise<void> {
   const dump = JSON.stringify(plan);
-  if (/[—–]/.test(dump)) {
+  if (new RegExp("[" + String.fromCharCode(0x2014, 0x2013) + "]").test(dump)) {
     console.error("✗ 긴 대쉬가 남아 있습니다.");
     process.exit(1);
   }
