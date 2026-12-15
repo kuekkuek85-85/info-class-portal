@@ -121,7 +121,8 @@ export const PLAN_39: Omit<LessonPlan, "id" | "createdAt" | "updatedAt"> = {
     galleryNumberKey: "gu36_title",
     galleryAnswerKeys: ["gu36_title", "gu36_howto", "gu36_html"],
     galleryAnswerLabels: { gu36_title: "게임", gu36_howto: "소개", gu36_html: "해 보기" },
-    galleryIntro: "게임이 끝나면 점수가 저절로 올라가요. 내 최고 기록이 우리 반 점수가 돼요.",
+    // 12/16 교사: 오늘은 PC 수업이라 휴대폰 안내 문장은 뺀다 (휴대폰 수업 날 따로 넣는다)
+    galleryIntro: "게임이 끝나면 점수가 저절로 올라가요.",
     feedbackShowAuthor: false,
     feedbackNotice: "피드백은 이름 없이 전달돼요.",
     feedbackPrompts: {
