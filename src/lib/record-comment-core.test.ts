@@ -5,6 +5,7 @@ import {
   summarizeInfoPerformance, buildCommentPrompt, INFO_COMMENT_MAX, analyzeMakecode, scoreExcellence,
   pickExcellent, EXCELLENT_MAX, EXCELLENT_MIN, easyWords, quoteProjectTopic,
   isSensitiveSubject, isTeacherOrTestSeat, summarizeMtDomains, summarizeHaiStages, pickHaiAppName, ELECTIVE_COMMENT_MAX,
+  styleIssues, MT_TEACHER_EXAMPLE,
 } from "./record-comment-core.ts";
 
 test("정보: 수행평가2(33~35차)까지 포함, 36차 제외", () => {
@@ -235,4 +236,28 @@ test("선택과목 프롬프트 형식: 주제선택은 영역 형식 + 민감 �
   const hai = buildCommentPrompt("진로탐색 목 2기", "[앱 주제] 'x'", false, "", "hai-stage");
   assert.match(hai, /\[진로탐색 형식\]/);
   assert.equal(ELECTIVE_COMMENT_MAX, 450);
+});
+test("공통 문체 규칙은 세 과목 프롬프트 모두에, 교사 예시는 주제선택에만", () => {
+  const mt = buildCommentPrompt("주제선택 화 1기", "요약", true, "", "mt-domain");
+  const hai = buildCommentPrompt("진로탐색 화 1기", "요약", false, "", "hai-stage");
+  const info = buildCommentPrompt("정보 1반", "요약", false, "", "info-pa");
+  for (const p of [mt, hai, info]) {
+    assert.match(p, /\[문장 다듬기\]/);
+    assert.match(p, /같은 끝맺음 서술어/);
+    assert.match(p, /작은따옴표/);
+  }
+  assert.ok(mt.includes(MT_TEACHER_EXAMPLE));
+  assert.match(mt, /내용\(활동·작품\)은 절대 옮기지 말고/);
+  assert.ok(!hai.includes(MT_TEACHER_EXAMPLE) && !info.includes(MT_TEACHER_EXAMPLE));
+});
+test("styleIssues: 같은 끝맺음 반복·나열식·대시를 잡고, 다양한 끝맺음은 통과", () => {
+  // 교사 고친 본은 '기름'이 두 번이라 끝맺음 반복으로 잡힌다(나열식은 아님)
+  const teacher = styleIssues(MT_TEACHER_EXAMPLE);
+  assert.equal(teacher.length, 1);
+  assert.match(teacher[0], /기름/);
+  const good = "감정 지도를 그려 감정 조절 전략을 세움. '관계 덕목 캘리그래피'를 만들며 공감하는 법을 배움. 상벌점 규칙을 함께 정하며 공동체 의식을 형성함. 실패를 노래로 바꾸며 회복탄력성을 키움.";
+  assert.deepEqual(styleIssues(good), []);
+  const listy = "감정을 표현하고, 지도를 그리고, 전략을 세우며, 친구와 나누고 돌아보며 성실히 참여함. 규칙을 정함.";
+  assert.ok(styleIssues(listy).some((s) => s.includes("연결어미")));
+  assert.ok(styleIssues("규칙을 정함 \u2014 잘함.").some((s) => s.includes("대시")));
 });

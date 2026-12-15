@@ -33,6 +33,12 @@ import type { ClassNo, RecordComment } from "@/lib/types";
 /** 일괄 생성은 학생 수에 따라 80~180초쯤 걸린다 (Gemini 호출 × 학생 수) */
 export const maxDuration = 300;
 
+/**
+ * 문체 재생성은 (지금 + 한 번 호출 45초)가 요청 시작 뒤 200초 안일 때만 한다.
+ * 뒤 묶음의 첫 생성이 maxDuration(300초)에 걸리지 않도록 넉넉히 남긴다.
+ */
+const DEADLINE_MS = 200_000;
+
 /** 한 번에 Gemini 를 부르는 학생 수 */
 const CONCURRENCY = 4;
 /** 한 요청에서 만들 수 있는 학생 수 상한 (과목 하나 = 한 반 정도) */
@@ -166,6 +172,7 @@ export async function POST(request: Request) {
     const me = await requireTeacher();
     if (!isTeacher(me)) return me;
 
+    const startedAt = Date.now();
     const body = await readJson<PostBody>(request);
     if (!body || typeof body !== "object") return fail("invalid_input", "요청 본문이 올바르지 않습니다.");
 
@@ -292,7 +299,9 @@ export async function POST(request: Request) {
 
     const one = async (entry: RosterEntry): Promise<Result> => {
       const records = recordsByStudent.get(entry.studentId) ?? [];
-      const { text, source, noData } = await generateComment(scope, records, excellentOf(entry.studentId));
+      const { text, source, noData } = await generateComment(scope, records, excellentOf(entry.studentId), {
+        deadline: startedAt + DEADLINE_MS,
+      });
       // 빈 문구는 저장하지 않는다 — 빈 초안이 교사의 기존 글을 덮지 않게.
       // 기록이 있는데 비었다면 AI 호출 실패(시간 초과·네트워크 등)이므로 "오류"로 알린다
       if (text === "") {

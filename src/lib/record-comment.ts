@@ -11,6 +11,7 @@ import {
   INFO_COMMENT_MAX,
   isSensitiveSubject,
   MT_SHAREABLE_KEYS,
+  styleIssues,
   summarizeHaiStages,
   summarizeInfoPerformance,
   summarizeMtDomains,
@@ -289,6 +290,8 @@ export async function generateComment(
   records: StudentSessionRecord[],
   /** 정보 과목 우수 학생이면 5문장 근거 (교사 체크 또는 자동 추천) */
   excellent?: { reasons: string[] },
+  /** deadline: 이 시각(ms)까지 끝내야 한다 (문체 재생성 여부를 가른다) */
+  opts?: { deadline?: number },
 ): Promise<{ text: string; source: "ai" | "fallback"; noData?: boolean }> {
   if (records.length === 0 || records.every((r) => !r.written)) {
     return { text: "", source: "fallback" };
@@ -306,11 +309,24 @@ export async function generateComment(
   // 근거가 하나도 없으면 문구를 만들지 않는다 (라우트가 '자료 부족' 으로 표시)
   if (!summary) return { text: "", source: "fallback", noData: true };
   const format = scope.kind === "info" ? "info-pa" : scope.kind === "mt" ? "mt-domain" : "hai-stage";
-  const comment = await callGemini(buildCommentPrompt(scope.label, summary, sensitive, loadGuidelines(), format));
+  const max = scope.kind === "info" ? INFO_COMMENT_MAX : ELECTIVE_COMMENT_MAX;
+  const prompt = buildCommentPrompt(scope.label, summary, sensitive, loadGuidelines(), format);
+  const comment = await callGemini(prompt);
+  const first = comment !== null ? capComment(comment, max) : "";
 
-  if (comment !== null) {
-    const text = capComment(comment, scope.kind === "info" ? INFO_COMMENT_MAX : ELECTIVE_COMMENT_MAX);
-    if (text) return { text, source: "ai" };
+  if (first) {
+    // 문체 검사(같은 끝맺음 반복·나열식·대시)에 걸리면 한 번만 다시 만든다.
+    // 일괄 생성 한도(maxDuration)를 넘지 않게, 남은 시간이 한 번 호출분보다 적으면 다시 만들지 않는다.
+    const issues = styleIssues(first);
+    const roomLeft = opts?.deadline === undefined || opts.deadline - Date.now() > TIMEOUT_MS;
+    if (issues.length > 0 && roomLeft) {
+      const retry = await callGemini(
+        `${prompt}\n\n[다시 쓰기] 앞서 쓴 글에 문제가 있었다: ${issues.join(" / ")}. 이 점을 고쳐 처음부터 다시 쓴다.`,
+      );
+      const second = retry !== null ? capComment(retry, max) : "";
+      if (second && styleIssues(second).length < issues.length) return { text: second, source: "ai" };
+    }
+    return { text: first, source: "ai" };
   }
   // AI 실패는 과목과 상관없이 빈 문구 → 라우트가 "오류(다시 시도)"로 알린다.
   // 예전에는 주제선택만 "수업 활동에 성실히 참여함." 을 초안으로 저장해서, 기록이 있는 학생도
