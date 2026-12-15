@@ -34,8 +34,8 @@ import { answersOf, type Artifact, type ClassSession, type Reflection } from "./
  *
  * ## 실패해도 교사는 빈칸만 본다
  *
- * Gemini 가 실패하면 예외를 던지지 않고 폴백으로 내려간다. 일반 과목은 빈 문구(교사가
- * 직접 씀), 민감 과목은 활동 사실 템플릿. 자료가 없으면 아예 부르지 않는다 — 없는
+ * Gemini 가 실패하면 예외를 던지지 않고 빈 문구를 돌려준다(라우트가 "오류, 다시 시도"로
+ * 알리고 저장하지 않는다). 과목 구분 없이 같다. 자료가 없으면 아예 부르지 않는다 - 없는
  * 활동을 지어내지 않게 하려는 것이다.
  */
 
@@ -48,7 +48,9 @@ import { answersOf, type Artifact, type ClassSession, type Reflection } from "./
  * 학생이 거의 매번 걸려 "오류"로 떨어졌다. 일괄 상한(route.ts maxDuration 300초)에 비하면
  * 여유가 크다 — 느린 학생은 소수이고 대부분 몇 초 안에 끝난다.
  */
-const TIMEOUT_MS = 25_000;
+// 2026-12-16: 주제선택 4영역 형식은 응답이 9~24초 걸려(4명 동시) 25초에 자주 걸렸다 → 45초.
+// 학생 22명이면 6묶음 x 45초 = 270초로 maxDuration(300초) 안에 든다.
+const TIMEOUT_MS = 45_000;
 const MODEL = process.env.GEMINI_MODEL || "gemini-flash-latest";
 
 /**
@@ -71,8 +73,6 @@ const NON_ANSWER_KINDS: ReadonlySet<string> = new Set(["note", "echo", "teacher_
 const MAX_LABELS = 4;
 const MAX_LABEL_CHARS = 30;
 
-/** 민감 과목에서 Gemini 가 실패했을 때 대신 나가는 활동 사실 문구 */
-const SENSITIVE_FALLBACK = "수업 활동에 성실히 참여함.";
 
 function shortLabel(label: string): string {
   const t = label.trim().replace(/\s+/g, " ");
@@ -312,5 +312,8 @@ export async function generateComment(
     const text = capComment(comment, scope.kind === "info" ? INFO_COMMENT_MAX : ELECTIVE_COMMENT_MAX);
     if (text) return { text, source: "ai" };
   }
-  return { text: sensitive ? SENSITIVE_FALLBACK : "", source: "fallback" };
+  // AI 실패는 과목과 상관없이 빈 문구 → 라우트가 "오류(다시 시도)"로 알린다.
+  // 예전에는 주제선택만 "수업 활동에 성실히 참여함." 을 초안으로 저장해서, 기록이 있는 학생도
+  // 근거 없는 학생처럼 보였다 (2026-12-16 화1기 5명).
+  return { text: "", source: "fallback" };
 }

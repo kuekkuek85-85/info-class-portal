@@ -410,7 +410,7 @@ export function RecordCommentPanel() {
   function statusCell(row: Row) {
     const note = notes[rowKey(row.subjectKey, row.studentId)];
     if (note === "자료부족") return <span className="text-muted">자료 부족</span>;
-    if (note === "오류") return <span className="font-semibold">오류 — 다시 시도</span>;
+    if (note === "오류") return <span className="font-semibold">오류 - 다시 시도</span>;
     if (isDirty(row)) return <span className="font-semibold">수정 중 (저장 전)</span>;
     if (row.status === "edited") return <span className="font-semibold">교사수정</span>;
     if (row.status === "draft") return <span>AI초안</span>;
