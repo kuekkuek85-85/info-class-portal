@@ -819,7 +819,8 @@ function DetailModal({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ artifactId: work.id, played: true }),
     }).catch(() => null);
-    if (response?.ok) onSaved();
+    // 처음 연 때만 목록을 다시 읽는다 (39차는 열 때마다 알리므로 매번 다시 읽지 않게)
+    if (response?.ok && !work.myPlayed) onSaved();
   }
   function gotScore(score: number) {
     setBest((prev) => {
@@ -864,7 +865,8 @@ function DetailModal({
             worksheet={worksheet}
             hideQuestionLabels={hideLabels}
             onScore={practice ? gotScore : undefined}
-            onLaunch={practice && !work.isMine && !work.myPlayed ? markPlayed : undefined}
+            // 39차 실시간 현황(noFeedback): 열 때마다 알린다 (교사 대시보드 「지금 하는 게임」)
+            onLaunch={practice && !work.isMine && (noFeedback || !work.myPlayed) ? markPlayed : undefined}
             playNote={
               practice
                 ? noFeedback

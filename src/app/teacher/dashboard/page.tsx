@@ -10,6 +10,7 @@ import { ClassPollTeacherPanel } from "@/components/class-poll-teacher-panel";
 import { RulesCompilePanel } from "@/components/rules-compile-panel";
 import { TeacherArtifactPanel } from "@/components/teacher-artifact-panel";
 import { TeacherCandidateTestPanel } from "@/components/teacher-candidate-test-panel";
+import { TeacherContestLive } from "@/components/teacher-contest-live";
 import { TeacherContestScores } from "@/components/teacher-contest-scores";
 import { TeacherGameVotePanel } from "@/components/teacher-game-vote-panel";
 import { TeacherQuizPanel } from "@/components/teacher-quiz-panel";
@@ -1483,6 +1484,7 @@ function Dashboard() {
 
           {/* 대표 후보 게임 시험·고치기(38차) - 피드백 수·점수 전송·오늘 고친 횟수·▶ 실행 */}
           {/* 39차 반대항전 점수표 - 학생별 게임별 최고 기록, CSV 내려받기 (맨 위) */}
+          {session.activity?.galleryAllClasses && <TeacherContestLive sessionId={session.id} />}
           {session.activity?.galleryAllClasses && <TeacherContestScores />}
 
           {/* 39차(피드백 없음)는 승인 피드·피드백 수 없이 이 반 대표 게임 실행 확인만 */}

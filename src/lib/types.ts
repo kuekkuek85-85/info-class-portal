@@ -2708,6 +2708,13 @@ export interface ArtifactFeedback {
   question: string;
   /** 38차 「좋았던 점」 (feedbackPrompts.good 이 있는 차시만) */
   good?: string;
+  /** 39차 실시간 현황: 마지막으로 게임을 연 시각 */
+  openedAt?: number;
+  /** 39차 실시간 현황: 점수가 온 판 수 */
+  plays?: number;
+  /** 39차 실시간 현황: 마지막 판 점수와 시각 */
+  lastScore?: number;
+  lastScoreAt?: number;
   /**
    * 38차 연습 기록: 피드백을 낼 때 그 학생이 이 게임에서 낸 최고 점수(게임이 보낸 점수 신호).
    * 39차 대회 기록과 섞이지 않게 이름부터 「연습」이다. 순위판에 쓰지 않는다.

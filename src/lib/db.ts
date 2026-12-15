@@ -1300,7 +1300,8 @@ export async function upsertFeedback(
 
 /**
  * 「해봄」 표시 (38차 피드백 13): 친구 게임을 연 순간 그 작품의 내 피드백 문서에 playedAt 을 적는다.
- * 글·승인·updatedAt 은 건드리지 않는다(교사 피드 차례가 안 흔들리게). 처음 연 시각만 남긴다.
+ * 글·승인·updatedAt 은 건드리지 않는다(교사 피드 차례가 안 흔들리게). playedAt 은 처음 연 시각.
+ * 39차 실시간 현황(12/16 교사): 열 때마다 openedAt(마지막으로 연 시각)도 적는다. 문서 하나를 덮어써서 쓰기가 늘지 않는다.
  */
 export async function markPlayed(
   input: Pick<ArtifactFeedback, "artifactId" | "authorId" | "ownerId" | "classNo">,
@@ -1308,12 +1309,11 @@ export async function markPlayed(
   const id = feedbackId(input.artifactId, input.authorId);
   const ref = db().collection(COLLECTIONS.artifactFeedbacks).doc(id);
   const existing = await ref.get();
-  if (existing.exists && existing.data()?.playedAt) return;
   const now = Date.now();
   await ref.set(
     existing.exists
-      ? { playedAt: now }
-      : { ...input, createdAt: now, updatedAt: now, playedAt: now },
+      ? { openedAt: now, ...(existing.data()?.playedAt ? {} : { playedAt: now }) }
+      : { ...input, createdAt: now, updatedAt: now, playedAt: now, openedAt: now },
     { merge: true },
   );
 }
@@ -1333,16 +1333,22 @@ export async function recordPracticeBest(
     const existing = await tx.get(ref);
     const data = existing.data();
     const prev = typeof data?.practiceBest === "number" ? data.practiceBest : -1;
-    if (existing.exists && prev >= score) return prev;
     const now = Date.now();
+    // 39차 실시간 현황: 판마다 판수·최근 점수·최근 시각을 같은 문서에 (최고 기록은 더 클 때만)
+    const plays = (typeof data?.plays === "number" ? data.plays : 0) + 1;
+    const live = { plays, lastScore: score, lastScoreAt: now };
     tx.set(
       ref,
       existing.exists
-        ? { practiceBest: score, practiceAt: now, ...(data?.playedAt ? {} : { playedAt: now }) }
-        : { ...input, createdAt: now, updatedAt: now, playedAt: now, practiceBest: score, practiceAt: now },
+        ? {
+            ...live,
+            ...(score > prev ? { practiceBest: score, practiceAt: now } : {}),
+            ...(data?.playedAt ? {} : { playedAt: now }),
+          }
+        : { ...input, createdAt: now, updatedAt: now, playedAt: now, practiceBest: score, practiceAt: now, ...live },
       { merge: true },
     );
-    return score;
+    return Math.max(prev, score);
   });
 }
 
