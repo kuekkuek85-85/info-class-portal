@@ -2,7 +2,7 @@ import { fail, guard, ok } from "@/lib/api";
 import { getArtifact, getSession, listSessionArtifacts } from "@/lib/db";
 import { candidatesOfClasses, CANDIDATE_CLASSES } from "@/lib/cross-class-candidates";
 import { activityIdFor, findByPublicId, isVisible } from "@/lib/gallery";
-import { contestStandings, practiceLeaderboard } from "@/lib/practice-leaderboard";
+import { classLeaderboard, practiceLeaderboard } from "@/lib/practice-leaderboard";
 import { readStudentSession } from "@/lib/session";
 
 /**
@@ -30,14 +30,8 @@ export async function GET(request: Request) {
         artifactId: row.artifact.id,
         ownerId: row.artifact.studentId,
       }));
-      // 12/16 기본안: 반 순위 = 학급 총합, 내 개인점수와 전체 순위(선생님 제외)만 함께
-      const { classes, personal } = await contestStandings(games);
-      const mine = personal.find((row) => row.authorId === me.studentId);
-      return ok({
-        classes,
-        games: games.length,
-        me: mine ? { points: mine.points, place: mine.place, of: personal.length } : null,
-      });
+      // 12/16 기본안: 반 순위 = 학급 총합. 개인 상은 게임별 3등까지라 학생에게는 게임 창 순위로만 보인다
+      return ok({ classes: await classLeaderboard(games), games: games.length });
     }
     if (params.get("mine") === "1") {
       const mine = await getArtifact(activityId, me.studentId);

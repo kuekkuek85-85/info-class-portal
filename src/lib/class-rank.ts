@@ -9,10 +9,10 @@
  * 기본안이라 배점은 아래 상수로 바꾼다.
  */
 export const POINTS_BY_RANK = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
-/** 개인 시상 인원 (동점이면 더 받을 수 있다) */
-export const AWARD_TOP_N = 10;
+/** 개인 시상: 게임마다 이 등수까지 (12/16 교사 결정 "게임별 3등까지", 동점이면 함께) */
+export const AWARD_PLACES = 3;
 
-export type ContestRecord = { artifactId: string; authorId: string; score: number; classNo: number };
+export type ContestRecord = { artifactId: string; authorId: string; score: number; classNo: number; at?: number };
 export type ContestGame = { artifactId: string; ownerId: string };
 
 export interface PersonalRow {

@@ -1,7 +1,9 @@
 import { listFeedbacksFor, studentNameMap } from "@/lib/db";
 import {
+  AWARD_PLACES,
   isTeacherSeat,
   personalPoints,
+  rankInGame,
   rankClasses,
   seatClass,
   withPlaces,
@@ -49,11 +51,11 @@ async function contestRecords(games: ContestGame[]) {
   const records: ContestRecord[] = rows.flatMap((row) => {
     // 12/16 교사 "다 보여주세요": 30번(교사 임시 좌석) 기록도 그 반 기록으로 넣는다
     if (isTeacherSeat(row.authorId)) {
-      return [{ artifactId: row.artifactId, authorId: row.authorId, score: row.practiceBest ?? 0, classNo: seatClass(row.authorId) }];
+      return [{ artifactId: row.artifactId, authorId: row.authorId, score: row.practiceBest ?? 0, classNo: seatClass(row.authorId), at: row.practiceAt ?? 0 }];
     }
     const student = names.get(row.authorId);
     return student && !student.temporary
-      ? [{ artifactId: row.artifactId, authorId: row.authorId, score: row.practiceBest ?? 0, classNo: Number(student.classNo) }]
+      ? [{ artifactId: row.artifactId, authorId: row.authorId, score: row.practiceBest ?? 0, classNo: Number(student.classNo), at: row.practiceAt ?? 0 }]
       : [];
   });
   return { records, names };
@@ -76,6 +78,32 @@ export async function contestStandings(games: ContestGame[]) {
       .map((row) => ({ ...row, name: displayNameOf(names.get(row.authorId)) })),
   );
   return { classes: rankClasses(games, records), personal };
+}
+
+/**
+ * 개인 시상 (12/16 교사 결정: "게임별 3등까지"). 게임마다 순위 AWARD_PLACES 등 안(동점이면 함께).
+ * 만든 학생 본인·30번 선생님·90번 이상 테스트 좌석·임시 학생은 뺀다. 학급 총합 규칙과는 따로다.
+ */
+export async function gameAwards(games: ContestGame[], places = AWARD_PLACES) {
+  const { records, names } = await contestRecords(games);
+  const students = records.filter((r) => !isTeacherSeat(r.authorId));
+  return games.map((game) => {
+    const ranked = rankInGame(game, students);
+    return {
+      artifactId: game.artifactId,
+      winners: ranked
+        .filter((x) => x.rank <= places)
+        .map((x) => ({
+          rank: x.rank,
+          tied: ranked.filter((y) => y.rank === x.rank).length > 1,
+          studentId: x.record.authorId,
+          name: displayNameOf(names.get(x.record.authorId)),
+          classNo: x.record.classNo,
+          score: x.record.score,
+          at: x.record.at ?? 0,
+        })),
+    };
+  });
 }
 
 function displayNameOf(student: { name?: string } | undefined): string {

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { CONTEST_HOOKS, contestAnswers, withContestHook } from "./contest-hooks.ts";
-import { isTeacherSeat, personalPoints, rankClasses, seatClass, withPlaces } from "./class-rank.ts";
+import { AWARD_PLACES, isTeacherSeat, personalPoints, rankClasses, rankInGame, seatClass, withPlaces } from "./class-rank.ts";
 
 test("30번은 교사 임시 좌석, 반은 학번 가운데 두 자리", () => {
   assert.equal(isTeacherSeat("10430"), true);
@@ -85,4 +85,16 @@ test("11등부터는 0점", () => {
   const personal = personalPoints(games, records);
   assert.equal(personal.find((r) => r.authorId === "10109")?.points, 1);
   assert.equal(personal.find((r) => r.authorId === "101010")?.points, 0);
+});
+test("게임별 시상: 3등까지, 동점은 함께 (만든 학생 제외)", () => {
+  const game = { artifactId: "a", ownerId: "10101" };
+  const records = [
+    { artifactId: "a", authorId: "10101", score: 99, classNo: 1 },
+    { artifactId: "a", authorId: "10102", score: 50, classNo: 1 },
+    { artifactId: "a", authorId: "10202", score: 40, classNo: 2 },
+    { artifactId: "a", authorId: "10302", score: 40, classNo: 3 },
+    { artifactId: "a", authorId: "10402", score: 30, classNo: 4 },
+  ];
+  const winners = rankInGame(game, records).filter((x) => x.rank <= AWARD_PLACES);
+  assert.deepEqual(winners.map((x) => [x.record.authorId, x.rank]), [["10102", 1], ["10202", 2], ["10302", 2]]);
 });

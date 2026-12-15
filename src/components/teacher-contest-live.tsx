@@ -1,6 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+
+import { POPUP_BLOCKED_NOTICE } from "@/components/html-player";
+import { launchPlayWindow } from "@/lib/play-launch";
 
 import { usePolled } from "@/lib/use-polled";
 
@@ -20,7 +23,7 @@ type Student = {
   gamesTried: number;
   totalPlays: number;
 };
-type Game = { title: string; playingNow: number; players: number; plays: number; best: number | null; bestBy: string };
+type Game = { artifactId: string; hasHtml: boolean; title: string; playingNow: number; players: number; plays: number; best: number | null; bestBy: string };
 type ClassRow = { classNo: number; points: number; firsts: number; players: number; playingNow: number };
 type Data = { students: Student[]; games: Game[]; classes: ClassRow[]; liveMinutes: number };
 
@@ -33,6 +36,18 @@ const n = (v: number | null) => (v === null ? "-" : v.toLocaleString());
 export function TeacherContestLive({ sessionId }: { sessionId: string }) {
   const { data, error } = usePolled<Data>(`/api/teacher/contest-live?sessionId=${sessionId}`, 12_000);
   const [tab, setTab] = useState<"students" | "games" | "classes">("students");
+  const [notice, setNotice] = useState("");
+  const stopPlay = useRef<(() => void) | null>(null);
+  useEffect(() => () => stopPlay.current?.(), []);
+  // 12/16 교사: 반 대표 게임 패널 대신 여기서 1~4반 대표 게임을 바로 열어 본다 (새 탭, 학생 코드는 잠긴 iframe)
+  function play(game: Game) {
+    const loaded = fetch(`/api/teacher/artifacts?sessionId=${sessionId}&id=${encodeURIComponent(game.artifactId)}`)
+      .then((response) => response.json())
+      .then((result) => ({ html: String(result?.card?.answers?.gu36_html ?? ""), title: game.title }));
+    stopPlay.current?.();
+    stopPlay.current = launchPlayWindow(loaded);
+    setNotice(stopPlay.current ? "" : POPUP_BLOCKED_NOTICE);
+  }
   if (error) return <p className="t-body-sm">실시간 현황을 읽지 못했어요.</p>;
   if (!data) return <p className="t-body-sm">실시간 현황 불러오는 중…</p>;
   const playing = data.students.filter((s) => s.now).length;
@@ -64,6 +79,7 @@ export function TeacherContestLive({ sessionId }: { sessionId: string }) {
         </div>
       </div>
 
+      {notice && <p className="rounded bg-coral px-2 py-1 t-caption">{notice}</p>}
       <div className="max-h-[420px] overflow-auto">
         {tab === "students" && (
           <table className="w-full t-body-sm">
@@ -107,6 +123,7 @@ export function TeacherContestLive({ sessionId }: { sessionId: string }) {
                 <th className="px-1 text-right">총 판수</th>
                 <th className="px-1 text-right">최고 기록</th>
                 <th className="px-1">기록자</th>
+                <th className="px-1"></th>
               </tr>
             </thead>
             <tbody>
@@ -118,6 +135,11 @@ export function TeacherContestLive({ sessionId }: { sessionId: string }) {
                   <td className="px-1 text-right">{g.plays}</td>
                   <td className="px-1 text-right font-bold">{n(g.best)}</td>
                   <td className="px-1">{g.bestBy}</td>
+                  <td className="px-1">
+                    <button type="button" className="pill pill-primary t-caption" disabled={!g.hasHtml} onClick={() => play(g)}>
+                      ▶ 실행
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>

@@ -3,36 +3,40 @@
 import { usePolled } from "@/lib/use-polled";
 
 /**
- * 반대항전 시상 패널 (39차, 교사 전용). 개인 TOP10(30번 선생님 제외) + 학급 총합 순위(1등 반 강조), CSV 내려받기.
+ * 반대항전 시상 패널 (39차, 교사 전용). 게임별 TOP3(동점 함께, 만든 학생·선생님 제외) + 학급 총합(1등 반 강조), CSV.
  */
-type Rank = { game: string; rank: number; score: number; points: number };
-type Person = { place: number; studentId: string; name: string; classNo: number; points: number; ranks: Rank[] };
+type Winner = { rank: number; tied: boolean; studentId: string; name: string; classNo: number; score: number; at: number };
+type Game = { game: string; winners: Winner[] };
 type ClassRow = { classNo: number; points: number; firsts: number; players: number };
-type Data = { rule: string; topN: number; personal: Person[]; classes: ClassRow[]; games: number };
+type Data = { places: number; classRule: string; games: Game[]; winnerCount: number; repeatWinners: number; classes: ClassRow[] };
 
 function csvCell(value: string | number): string {
   const text = String(value);
   return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+function timeOf(at: number): string {
+  if (!at) return "";
+  return new Date(at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
 export function TeacherContestAwards() {
   const { data, error } = usePolled<Data>("/api/teacher/contest-awards", 15_000);
   if (error) return <p className="t-body-sm">시상 순위를 읽지 못했어요.</p>;
   if (!data) return null;
-  const topClass = data.classes[0];
-  const winners = data.classes.filter((c) => topClass && c.points === topClass.points && c.points > 0);
+  const top = data.classes[0];
+  const winners = data.classes.filter((c) => top && c.points === top.points && c.points > 0);
 
   function download() {
     if (!data) return;
     const lines = [
-      ["구분", "순위", "반", "학번", "이름", "점수", "게임별 순위"].join(","),
-      ...data.personal.map((p) =>
-        ["개인", p.place, `1-${p.classNo}`, p.studentId, p.name, p.points, p.ranks.map((r) => `${r.game} ${r.rank}등(${r.score})`).join(" / ")]
-          .map(csvCell)
-          .join(","),
+      ["구분", "게임", "순위", "동점", "반", "학번", "이름", "최고 기록", "기록 시각"].join(","),
+      ...data.games.flatMap((g) =>
+        g.winners.map((w) =>
+          ["게임별", g.game, w.rank, w.tied ? "동점" : "", `1-${w.classNo}`, w.studentId, w.name, w.score, timeOf(w.at)].map(csvCell).join(","),
+        ),
       ),
       ...data.classes.map((c) =>
-        ["학급", data.classes.filter((x) => x.points > c.points).length + 1, `1-${c.classNo}`, "", "", c.points, `1등 게임 ${c.firsts}개 · 점수 받은 ${c.players}명`]
+        ["학급 총합", "", data.classes.filter((x) => x.points > c.points).length + 1, "", `1-${c.classNo}`, "", "", c.points, ""]
           .map(csvCell)
           .join(","),
       ),
@@ -50,7 +54,9 @@ export function TeacherContestAwards() {
     <section className="card flex flex-col gap-3 border-2 border-ink">
       <div className="flex flex-wrap items-center gap-2">
         <p className="t-card-title">🏆 시상</p>
-        <span className="t-caption">기본안 · {data.rule}</span>
+        <span className="t-body-sm font-semibold">
+          게임별 {data.places}등까지 · 입상 학생 {data.winnerCount}명 · 중복 입상 {data.repeatWinners}명
+        </span>
         <button type="button" className="pill pill-primary ml-auto" onClick={download}>
           CSV(엑셀) 내려받기
         </button>
@@ -67,49 +73,34 @@ export function TeacherContestAwards() {
                   {win ? "🏆 " : ""}1-{c.classNo}
                 </p>
                 <p className="t-body-sm">{c.points}점</p>
-                <p className="t-caption">1등 게임 {c.firsts}개 · {c.players}명</p>
               </li>
             );
           })}
         </ol>
+        <p className="t-caption">{data.classRule}</p>
       </div>
 
-      <div className="flex flex-col gap-1">
-        <p className="t-body font-bold">개인 TOP{data.topN} (선생님 제외, 동점은 같은 순위)</p>
-        {data.personal.length === 0 ? (
-          <p className="t-body-sm">아직 점수를 받은 학생이 없어요.</p>
-        ) : (
-          <table className="w-full t-body-sm">
-            <thead className="text-left">
-              <tr>
-                <th className="px-1">순위</th>
-                <th className="px-1">반</th>
-                <th className="px-1">학번</th>
-                <th className="px-1">이름</th>
-                <th className="px-1 text-right">개인점수</th>
-                <th className="px-1">주요 게임 순위</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.personal.map((p) => (
-                <tr key={p.studentId} className="border-t border-line">
-                  <td className="px-1 font-bold">{p.place}등</td>
-                  <td className="px-1">1-{p.classNo}</td>
-                  <td className="px-1">{p.studentId}</td>
-                  <td className="px-1">{p.name}</td>
-                  <td className="px-1 text-right font-bold">{p.points}</td>
-                  <td className="px-1">
-                    {p.ranks
-                      .slice(0, 3)
-                      .map((r) => `${r.game} ${r.rank}등`)
-                      .join(" · ")}
-                    {p.ranks.length > 3 ? ` 외 ${p.ranks.length - 3}개` : ""}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
+      <div className="flex flex-col gap-2">
+        <p className="t-body font-bold">게임별 TOP{data.places} (만든 학생·선생님 제외, 동점은 같은 순위)</p>
+        <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+          {data.games.map((g) => (
+            <div key={g.game} className="rounded-lg border border-line px-2 py-1">
+              <p className="t-body-sm font-bold">{g.game}</p>
+              {g.winners.length === 0 ? (
+                <p className="t-caption text-muted">아직 기록 없음</p>
+              ) : (
+                <ul className="t-body-sm">
+                  {g.winners.map((w) => (
+                    <li key={w.studentId}>
+                      <b>{w.rank}등{w.tied ? "(동점)" : ""}</b> 1-{w.classNo} {w.studentId} {w.name} · {w.score.toLocaleString()}점
+                      <span className="t-caption"> {timeOf(w.at)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ))}
+        </div>
       </div>
     </section>
   );

@@ -1489,8 +1489,8 @@ function Dashboard() {
           {session.activity?.galleryAllClasses && <TeacherContestAwards />}
           {session.activity?.galleryAllClasses && <TeacherContestScores />}
 
-          {/* 39차(피드백 없음)는 승인 피드·피드백 수 없이 이 반 대표 게임 실행 확인만 */}
-          {session.activity?.galleryVoteCandidates && (
+          {/* 39차 학급연합(12/16 교사): 이 반 대표 게임 패널 없이, 실시간 현황 「게임별」의 ▶ 실행으로 1~4반 게임을 연다 */}
+          {session.activity?.galleryVoteCandidates && !session.activity?.galleryAllClasses && (
             <TeacherCandidateTestPanel sessionId={session.id} contest={session.activity?.galleryNoFeedback === true} />
           )}
 

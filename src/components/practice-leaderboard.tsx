@@ -48,7 +48,6 @@ type ClassRow = { classNo: number; points: number; firsts: number; players: numb
 export function ClassRankBoard({ refreshKey = 0 }: { refreshKey?: number }) {
   const [rows, setRows] = useState<ClassRow[] | null>(null);
   const [games, setGames] = useState(0);
-  const [me, setMe] = useState<{ points: number; place: number; of: number } | null>(null);
   const [tick, setTick] = useState(0);
   useEffect(() => {
     const id = window.setInterval(() => setTick((n) => n + 1), 30_000);
@@ -62,7 +61,6 @@ export function ClassRankBoard({ refreshKey = 0 }: { refreshKey?: number }) {
         if (alive && result.ok) {
           setRows(result.classes ?? []);
           setGames(result.games ?? 0);
-          setMe(result.me ?? null);
         }
       })
       .catch(() => undefined);
@@ -89,7 +87,7 @@ export function ClassRankBoard({ refreshKey = 0 }: { refreshKey?: number }) {
         ))}
       </ol>
       <p className="t-body-sm font-bold">
-        {me ? `내 개인점수 ${me.points}점 · 전체 ${me.place}등 / ${me.of}명` : "내 개인점수: 아직 없어요 (게임마다 10등 안에 들면 점수가 생겨요)"}
+        🏅 게임마다 3등까지 개인 상! 내 순위는 게임 창의 「이 게임 순위」에서 봐요.
       </p>
       <p className="t-caption">
         대표 게임 {games}개마다 1~4반 전체 순위로 1등 10점 ~ 10등 1점을 받아요. 우리 반 모두의 점수를 더해 겨뤄요.
