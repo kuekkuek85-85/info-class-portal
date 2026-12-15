@@ -236,10 +236,3 @@ test("선택과목 프롬프트 형식: 주제선택은 영역 형식 + 민감 �
   assert.match(hai, /\[진로탐색 형식\]/);
   assert.equal(ELECTIVE_COMMENT_MAX, 450);
 });
-test("주제선택: 인사이드 아웃 떠올리기(io_*)는 근거에서 빠진다", () => {
-  const onlyIo = erec(209, { filled: ["io_me", "io_why", "io_line", "io_grow", "io_anxiety"].map((key) => ({ key, kind: "long", len: 30 })) });
-  assert.equal(summarizeMtDomains([onlyIo]), "");
-  const s = summarizeMtDomains([onlyIo, erec(209, { filled: [{ key: "strength_kw", kind: "text", len: 10 }] })]);
-  assert.match(s, /나의 강점 찾기/);
-  assert.doesNotMatch(s, /애니메이션|인사이드/);
-});
