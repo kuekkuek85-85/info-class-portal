@@ -228,6 +228,7 @@ export async function GET(request: Request) {
      */
     // 39차 반대항전: 1~4반 대표 게임을 한 목록으로 (우리 반·다른 반 구분 없이)
     const allClasses = session.activity?.galleryAllClasses === true && session.activity?.galleryVoteCandidates === true;
+    const unplayedFirst = allClasses && session.activity?.galleryUnplayedFirst === true;
     const cross =
       allClasses ||
       (new URL(request.url).searchParams.get("scope") === "others" && session.activity?.galleryVoteCandidates === true);
@@ -516,7 +517,13 @@ export async function GET(request: Request) {
       ? [
           ...ordered.filter((card) => card.assigned),
           ...(allClasses
-            ? [...rest].sort((a, b) => shuffleKey(me.studentId, a.id) - shuffleKey(me.studentId, b.id) || a.id.localeCompare(b.id))
+            ? [...rest].sort(
+                (a, b) =>
+                  // 40차(galleryUnplayedFirst): 아직 안 해 본 게임을 위로. 39차는 꺼 둬서 순서가 그대로다
+                  (unplayedFirst ? Number(Boolean(a.myPlayed)) - Number(Boolean(b.myPlayed)) : 0) ||
+                  shuffleKey(me.studentId, a.id) - shuffleKey(me.studentId, b.id) ||
+                  a.id.localeCompare(b.id),
+              )
             : noAssign
             ? [...rest].sort(
                 (a, b) =>
@@ -607,6 +614,8 @@ export async function GET(request: Request) {
       classContest: Boolean(candidateIds),
       // 39차: 게임 보기 창에 피드백 칸·반응 단추 없음
       noFeedback: session.activity?.galleryNoFeedback === true,
+      // 40차: 카드에 「안 해 봤어요」 표시
+      unplayedFirst,
       worksheet: session.activity?.worksheet ?? [],
       /**
        * 친구에게 열어 둔 답 칸의 차례. 화면은 카드 요약을 이 차례로 그린다.

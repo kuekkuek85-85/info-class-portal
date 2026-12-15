@@ -1676,6 +1676,8 @@ export interface ActivityContent {
   galleryAllClasses?: boolean;
   /** 39차 반대항전(12/16 교사: "게임하고 나서 피드백 쓰는 칸은 삭제, 반응도 삭제"): 게임 보기 창에 피드백 칸·반응 단추를 안 띄운다. 점수 자동 저장은 그대로 */
   galleryNoFeedback?: boolean;
+  /** 40차(12/16 교사 구상): 학급연합 목록(galleryAllClasses)에서 그 학생이 아직 안 해 본 게임(연 기록·점수 없음)을 위로. 그 안은 학생별 고정 무작위 */
+  galleryUnplayedFirst?: boolean;
   /**
    * 받은 피드백에 **쓴 사람(반·번호·이름)을 보인다** (37차 교사 결정: 욕설 막기).
    * 만든 사람은 그대로 익명이다. 기본(없음)은 지금까지처럼 "친구".

@@ -104,6 +104,8 @@ interface GalleryData {
   classContest?: boolean;
   /** 39차: 게임 보기 창에 피드백 칸·반응 단추 없음 */
   noFeedback?: boolean;
+  /** 40차: 아직 안 해 본 게임이 위로 오고 카드에 「안 해 봤어요」 */
+  unplayedFirst?: boolean;
 }
 
 /** 필터 한 묶음. 무엇으로 거를지는 차시가 정한다 (gallery 라우트의 facetsFor) */
@@ -531,6 +533,9 @@ export function GalleryView({
                               ))}
                               {data.noAssign && work.myPlayed && !work.isMine && (
                                 <span className="rounded-full bg-mint px-2 py-0.5 text-xs font-bold">✓ 해봄</span>
+                              )}
+                              {data.unplayedFirst && !work.myPlayed && !work.isMine && (
+                                <span className="rounded-full bg-lime px-2 py-0.5 text-xs font-bold">안 해 봤어요</span>
                               )}
                               {!data.noFeedback && (work.myFoundTech || work.myQuestion || work.myGood) && (
                                 <span className="text-xs text-muted">{data.noAssign ? "✎ 피드백 남김" : "✎ 남김"}</span>
