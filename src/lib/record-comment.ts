@@ -7,10 +7,13 @@ import { listArtifacts, listReflections } from "./db";
 import {
   buildCommentPrompt,
   capComment,
+  ELECTIVE_COMMENT_MAX,
   INFO_COMMENT_MAX,
   isSensitiveSubject,
-  summarizeForPrompt,
+  MT_SHAREABLE_KEYS,
+  summarizeHaiStages,
   summarizeInfoPerformance,
+  summarizeMtDomains,
   type StudentSessionRecord,
   type SubjectScope,
 } from "./record-comment-core";
@@ -60,6 +63,9 @@ const DESCRIPTIVE_KINDS: ReadonlySet<string> = new Set([
   "list",
   "cloze",
 ]);
+
+/** 답이 아닌 안내·되짚기 칸 (선택과목 참여 근거에서 뺀다) */
+const NON_ANSWER_KINDS: ReadonlySet<string> = new Set(["note", "echo", "teacher_note", "received_feedback", "case_story"]);
 
 /** 활동 이름으로 프롬프트에 넣는 문항 라벨의 길이·개수 상한 */
 const MAX_LABELS = 4;
@@ -146,13 +152,35 @@ function recordOf(data: SessionData, studentId: string, sensitive: boolean): Stu
         })
     : [];
 
+  // 선택과목 근거: 채운 칸(종류 무관)과 글 길이만. 값은 담지 않는다
+  const filled = artifact
+    ? (session.activity?.worksheet ?? [])
+        .filter((q) => !NON_ANSWER_KINDS.has(q.kind) && !q.key.startsWith("_"))
+        .map((q) => ({ key: q.key, kind: q.kind, raw: (artifact.answers?.[q.key] ?? "").trim() }))
+        .filter((f) => f.raw.length > 0)
+        .map((f) => ({ key: f.key, kind: f.kind, len: f.raw.length }))
+    : [];
+  // 주제선택: 감정이 아닌 의견형 칸만 값을 들고 간다 (그 밖의 글은 메모리에도 싣지 않는다)
+  const shared = artifact && sensitive
+    ? filled
+        .filter((f) => MT_SHAREABLE_KEYS.has(f.key))
+        .map((f) => ({ key: f.key, value: (artifact.answers?.[f.key] ?? "").trim() }))
+    : [];
+  // 진로탐색: 친구 앱 평가 수 (pe_학번 칸)
+  const peerReviews = artifact && !sensitive
+    ? Object.entries(artifact.answers ?? {}).filter(([k, v]) => k.startsWith("pe_") && String(v ?? "").trim()).length
+    : 0;
+
   return {
     lessonNo: session.lessonNo,
     title: session.title,
     activityId: session.activity?.activityId,
     ...(vibe.length > 0 ? { vibe } : {}),
+    ...(filled.length > 0 ? { filled } : {}),
+    ...(shared.length > 0 ? { shared } : {}),
+    ...(peerReviews > 0 ? { peerReviews } : {}),
     activityLabels: questions.slice(0, MAX_LABELS).map((q) => shortLabel(q.label)),
-    written: reflectionAnswers.length > 0 || worksheetAnswers.length > 0,
+    written: reflectionAnswers.length > 0 || worksheetAnswers.length > 0 || filled.length > 0,
     // 민감 과목은 작성 여부만 남기고 학생 글은 메모리에도 들고 나가지 않는다
     reflectionAnswers: sensitive ? [] : reflectionAnswers,
     worksheetAnswers: sensitive ? [] : worksheetAnswers,
@@ -267,17 +295,21 @@ export async function generateComment(
   }
 
   const sensitive = isSensitiveSubject(scope);
-  // 정보 과목은 수행평가 제출물만 근거로 4문장(+우수 1문장) (2026-12-13 교사 확정). 다른 과목은 예전 그대로
-  const info = scope.kind === "info";
-  const summary = info ? summarizeInfoPerformance(records, excellent) : summarizeForPrompt(records, sensitive);
-  // 정보 과목인데 수행평가 제출물이 하나도 없으면 문구를 만들지 않는다 (라우트가 '자료 부족' 으로 표시)
+  // 정보: 수행평가 제출물 4문장(+우수 1문장) (2026-12-13 교사 확정)
+  // 주제선택: 4영역 x 1문장 / 진로탐색: 6단계를 4문장으로 (2026-12-15 교사 확정)
+  const summary =
+    scope.kind === "info"
+      ? summarizeInfoPerformance(records, excellent)
+      : scope.kind === "mt"
+        ? summarizeMtDomains(records)
+        : summarizeHaiStages(records);
+  // 근거가 하나도 없으면 문구를 만들지 않는다 (라우트가 '자료 부족' 으로 표시)
   if (!summary) return { text: "", source: "fallback", noData: true };
-  const comment = await callGemini(
-    buildCommentPrompt(scope.label, summary, sensitive, loadGuidelines(), info ? "info-pa" : undefined),
-  );
+  const format = scope.kind === "info" ? "info-pa" : scope.kind === "mt" ? "mt-domain" : "hai-stage";
+  const comment = await callGemini(buildCommentPrompt(scope.label, summary, sensitive, loadGuidelines(), format));
 
   if (comment !== null) {
-    const text = capComment(comment, info ? INFO_COMMENT_MAX : undefined);
+    const text = capComment(comment, scope.kind === "info" ? INFO_COMMENT_MAX : ELECTIVE_COMMENT_MAX);
     if (text) return { text, source: "ai" };
   }
   return { text: sensitive ? SENSITIVE_FALLBACK : "", source: "fallback" };

@@ -126,7 +126,327 @@ export interface StudentSessionRecord {
    * analyzeMakecode 로 뽑은 센서·출력 이름과 다듬은 횟수만 쓴다.
    */
   vibe?: { key: string; code: string; tries: number; mine: boolean }[];
+  /**
+   * 선택과목(주제선택·진로탐색) 근거: 이 차시 활동지에서 채운 칸(종류 무관)과 글 길이.
+   * 값은 들고 있지 않다 - 참여 여부·산출물 종류·분량만 판단한다.
+   */
+  filled?: { key: string; kind: string; len: number }[];
+  /**
+   * 주제선택 전용: AI 로 보내도 되는 '의견형' 칸의 값만 (MT_SHAREABLE_KEYS).
+   * 감정 글·마음일기는 여기 들어오지 않는다.
+   */
+  shared?: { key: string; value: string }[];
+  /** 진로탐색 전용: 친구 앱을 평가한 수 (pe_학번 칸 수) */
+  peerReviews?: number;
 }
+
+// ------------------------------------------------------------ 주제선택(마음 톡톡) 4영역
+
+/**
+ * 주제선택 생기부 = 4영역 x 1문장 (2026-12-15 교사 확정, 1기·2기 공통).
+ * 활동(칸 묶음)을 영역에 매핑한다. 회기 계획(seed-mt*.ts)의 영역 구분을 따르되,
+ * 교사 원칙에 맞춰 회복탄력성(4회기 실패 노래)·자가진단은 마음건강으로 둔다.
+ * 근거로 쓰는 것은 '그 활동에 참여했는가 + 산출물 종류·분량' 뿐이고, 학생 글은
+ * MT_SHAREABLE_KEYS(감정이 아닌 의견형 답)만 짧게 싣는다.
+ */
+export const MT_DOMAINS: { name: string; competency: string; activities: { name: string; keys: string[] }[] }[] = [
+  {
+    name: "자기",
+    competency: "자기 감정을 알아차리고 표현하는 힘, 자기 이해",
+    activities: [
+      { name: "감정 낱말 퀴즈", keys: ["word_quiz"] },
+      { name: "감정 낱말로 내 경험 적기", keys: ["word1", "word2", "word3", "share_feel", "share_line"] },
+      { name: "애니메이션 속 감정 캐릭터 살펴보기", keys: ["io_me", "io_why", "io_line", "io_grow", "io_anxiety"] },
+      { name: "영화·예능 장면에서 내 마음 찾기", keys: ["scene_what", "scene_why", "scene_help", "scene_link", "scene_photo"] },
+      { name: "AI의 감정 추측과 내 마음 비교하기", keys: ["draft", "lens", "verdict", "compare_hit", "compare_why"] },
+      { name: "디자인 도구로 감정 캐릭터 만들기", keys: ["canva_prompt", "canva_url"] },
+      { name: "학교 감정 지도와 감정 조절 전략 세우기", keys: ["map_most", "map_marks", "map_hard", "map_strategy", "map_mine"] },
+      { name: "나를 회복시키는 색·공간·물건 정하기", keys: ["heal_color", "heal_place", "heal_thing", "plan_when", "plan_how"] },
+      { name: "나의 강점 찾기", keys: ["strength_kw", "strength_line"] },
+    ],
+  },
+  {
+    name: "대인관계",
+    competency: "의사소통 능력, 다른 관점을 이해하고 공감하는 힘",
+    activities: [
+      { name: "같은 그림을 다르게 보는 관점 차이 살피기", keys: ["persp_reflect"] },
+      { name: "문화마다 다른 감정 표현 찾아보기", keys: ["culture_pick", "wrap_apply"] },
+      { name: "표정을 읽는 AI 모델 만들기", keys: ["a2_tm_model_url", "a2_tm_reflect"] },
+      { name: "나 전달법으로 바꿔 말하기", keys: ["a4_imsg", "a4_imsg_fb"] },
+      {
+        name: "갈등 상황에서 양쪽 입장과 바람 나눠 보기",
+        keys: ["a4_conflict_situation", "a4_conflict_side", "a4_conflict_stance", "a4_conflict_feeling", "a4_conflict_want", "a4_conflict_fb", "a4_conflict_analysis"],
+      },
+      { name: "관계 덕목 캘리그래피 만들기", keys: ["a4_virtue", "a4_calli_image", "a4_calli_url"] },
+      { name: "공감 문장 만들기와 감정 대화 잇기", keys: ["a5_empathy", "a5_empathy_fb", "a5_bubble", "a5_dialogue", "a5_comic_prompt"] },
+      { name: "위로 챗봇 설계하고 대화하기", keys: ["cb_situation", "cb_persona", "cb_tone", "cb_ask", "cb_help", "cb_chat"] },
+    ],
+  },
+  {
+    name: "공동체",
+    competency: "협력하는 태도, 함께 정한 규칙을 존중하는 공동체 의식",
+    activities: [
+      { name: "그림 맞히기 게임", keys: ["sk_word", "sk_feel", "sk_perspective", "sk_fun"] },
+      { name: "말 없이 이어 그리는 릴레이 그림", keys: ["relay", "relay_reflect"] },
+      { name: "협력과 배신을 고르는 딜레마 게임", keys: ["pd_game", "pd_reflect"] },
+      { name: "숫자 줄기 잇기 게임(STREAMS)", keys: ["st_game", "st_strategy", "st_feel"] },
+      { name: "우리 학교 상점·벌점 규칙 만들기", keys: ["rule_ideas", "rule_feedback", "rule_result"] },
+      { name: "밸런스 게임", keys: ["bal_poll"] },
+      { name: "모두가 이기는 방법을 찾는 윈윈 게임", keys: ["ww_poll", "ww_reflect"] },
+      { name: "집단지성 퀴즈", keys: ["cq_poll"] },
+    ],
+  },
+  {
+    name: "마음건강",
+    competency: "실패에서 다시 일어서는 회복탄력성, 스스로 마음을 살피고 도움을 청하는 힘",
+    activities: [
+      {
+        name: "실패 경험을 배움으로 바꿔 노래로 만들기",
+        keys: ["fail_pick", "fail_comic", "reframe", "learn_line", "brag_title", "lyric_line", "suno_prompt", "song_url", "build_url", "stars"],
+      },
+      { name: "다시 일어서는 나를 한 문장으로 정리하기", keys: ["closing_line"] },
+      { name: "나의 뇌구조 그리기", keys: ["brain_emotions"] },
+      { name: "내가 바라는 행복과 가치 돌아보기", keys: ["happy_values", "happy_life", "happy_efforts", "happy_cheer"] },
+      { name: "마음 건강·스마트폰과 AI 과의존 자가진단", keys: ["selftest_feel"] },
+      { name: "인생 그래프 그리기", keys: ["lifegraph_crisis"] },
+      { name: "마음 건강을 지키는 실천 방법 세우기", keys: ["mh_practice"] },
+      { name: "도움 요청할 곳 찾고 요청하는 말 연습하기", keys: ["mh_help_research", "mh_help_msg"] },
+      { name: "8주 활동 돌아보기", keys: ["portfolio"] },
+    ],
+  },
+];
+
+/**
+ * 주제선택에서 AI 로 보내도 되는 칸 (감정이 아닌 의견형 답). 그 밖의 학생 글은 보내지 않는다.
+ * 강점 키워드, 문화 예시, 존중 실천, 관계 덕목, 규칙 아이디어, 규칙의 필요, 게임 전략, 윈윈 방법.
+ */
+export const MT_SHAREABLE_KEYS: ReadonlySet<string> = new Set([
+  "strength_kw",
+  "culture_pick",
+  "wrap_apply",
+  "a4_virtue",
+  "rule_ideas",
+  "pd_reflect",
+  "st_strategy",
+  "ww_reflect",
+]);
+/** 의견형 답도 짧게만 싣는다 */
+const MT_SHARE_MAX = 60;
+
+const LINK_KEY = /(_url|_link)$/;
+function outputKind(f: { key: string; kind: string }): string {
+  if (f.kind === "image" || f.kind === "relay_draw") return "그림";
+  if (LINK_KEY.test(f.key)) return "링크";
+  if (["text", "long", "list", "rows", "choice", "multi", "cloze"].includes(f.kind)) return "글";
+  return "참여 기록";
+}
+
+/** 학생이 낸 rows/list(JSON) 값을 한 줄 글로 (값만, 길이 제한) */
+export function flattenAnswer(value: string): string {
+  const v = value.trim();
+  if (!/^[[{]/.test(v)) return v;
+  try {
+    const out: string[] = [];
+    const walk = (x: unknown) => {
+      if (typeof x === "string") {
+        if (x.trim()) out.push(x.trim());
+      } else if (Array.isArray(x)) x.forEach(walk);
+      else if (x && typeof x === "object") Object.values(x).forEach(walk);
+    };
+    walk(JSON.parse(v));
+    // 점수 같은 숫자 칸과 사람을 가리키는 말(○○쌤·선생님)은 뺀다
+    return [...new Set(out.filter((s) => !/^[+-]?\d+(\.\d+)?점?$/.test(s) && !/(쌤|선생님)$/.test(s)))].join(", ");
+  } catch {
+    return v;
+  }
+}
+
+/** 칸 묶음별로 (차시를 가로질러) 한 번만 센다 */
+function filledByKey(records: StudentSessionRecord[]) {
+  const map = new Map<string, { key: string; kind: string; len: number }>();
+  for (const r of records) for (const f of r.filled ?? []) map.set(f.key, f);
+  return map;
+}
+
+/**
+ * 주제선택 요약: 영역별 [N문장 근거] 덩어리. 참여한 활동·산출물 종류·글 분량만 싣고,
+ * 학생 글은 의견형 칸(shared)만 짧게. 영역에 기록이 없으면 그 덩어리를 뺀다. 다 없으면 "".
+ */
+export function summarizeMtDomains(records: StudentSessionRecord[]): string {
+  const filled = filledByKey(records);
+  const shared = new Map<string, string>();
+  for (const r of records) for (const s of r.shared ?? []) if (MT_SHAREABLE_KEYS.has(s.key) && s.value.trim()) shared.set(s.key, s.value);
+
+  const lines: string[] = [];
+  let order = 0;
+  for (const domain of MT_DOMAINS) {
+    const body: string[] = [];
+    for (const act of domain.activities) {
+      const got = act.keys.map((k) => filled.get(k)).filter((f): f is NonNullable<typeof f> => !!f);
+      if (got.length === 0) continue;
+      const kinds = [...new Set(got.map(outputKind))];
+      const chars = got.filter((f) => outputKind(f) === "글").reduce((n, f) => n + f.len, 0);
+      const amount = chars > 0 ? `, 글 약 ${Math.round(chars / 10) * 10 || chars}자` : "";
+      body.push(`  - ${act.name} (낸 것: ${kinds.join("·")}${amount})`);
+      for (const k of act.keys) {
+        const v = shared.get(k);
+        if (!v) continue;
+        const t = flattenAnswer(v).replace(/\s+/g, " ");
+        body.push(`    학생 의견: ${t.length > MT_SHARE_MAX ? `${t.slice(0, MT_SHARE_MAX)}…` : t}`);
+      }
+    }
+    if (body.length === 0) continue;
+    order += 1;
+    lines.push(`[${order}문장 근거: ${domain.name} 영역 / 길러진 역량 후보: ${domain.competency}]`, ...body);
+  }
+  return order === 0 ? "" : fixActivityNames(lines.join("\n"));
+}
+
+const MT_FORMAT_RULE = [
+  "[주제선택 형식] 이 형식이 [기재 요령]의 분량 규칙보다 앞선다.",
+  "- [활동 기록]의 'N문장 근거' 덩어리(자기·대인관계·공동체·마음건강 영역) 하나로 한 문장씩, 순서대로 쓴다. 근거 덩어리 수만큼만 쓰고, 없는 영역의 문장은 쓰지 않는다.",
+  "- 각 문장에는 어떤 활동에, 어떤 식으로 참여했고, 그래서 어떤 역량이 길러졌는지를 담는다. 역량은 '길러진 역량 후보'에서 그 활동에 맞는 것만 골라 쓰고 부풀리지 않는다.",
+  "- 학생의 감정·속마음·개인 사정은 쓰지 않는다. 참여한 활동과 만든 것(글·그림·링크), 의견형 답(학생 의견)만 쓴다.",
+  "- 사람 이름(친구·선생님)은 쓰지 않는다. 학생 의견이 장난스럽거나 부정적이면 그 내용은 옮기지 말고 참여 사실만 쓴다.",
+  "- 활동을 전부 나열하지 말고 영역마다 대표 활동 한두 개를 골라 쓴다. 명사만 줄줄이 엮지 말고 말하듯 매끄럽게 쓴다.",
+  "- 상표 이름(캔바·Suno 등)은 일반 명칭(디자인 도구, 음악 생성 AI)으로 쓴다.",
+  "- 각 문장은 '~함'으로 끝내고, 줄바꿈 없이 띄어쓰기 한 칸으로 이어 쓴다. 4문장이면 350자 안팎, 400자를 넘기지 않는다.",
+  "- 기록에 있는 활동만 쓴다. 없는 활동은 지어내지 않는다.",
+].join("\n");
+
+// ------------------------------------------------------------ 진로탐색(인간과AI) 단계
+
+/**
+ * 진로탐색 생기부 = 6단계를 4문장으로 (2026-12-15 교사 확정, 1기·2기 공통).
+ *  ① 아이디어 발견·구상 + 기획  ② 구현  ③ 피드백 반영(AI·동료·교사) + 디버깅  ④ 발표·공유
+ * 차시 순서(구현 뒤 피드백)를 따라 묶었다.
+ */
+export const HAI_STAGES: { name: string; keys: { key: string; label?: string; textOk: boolean }[] }[] = [
+  {
+    name: "아이디어 발견·구상과 기획",
+    keys: [
+      { key: "problem_what", label: "발견한 불편", textOk: true },
+      { key: "problem_who", label: "불편을 겪는 사람", textOk: true },
+      { key: "mvp_one", label: "가장 작게 줄인 앱", textOk: true },
+      { key: "mvp_must1", label: "꼭 필요한 기능", textOk: true },
+      { key: "mvp_must2", label: "꼭 필요한 기능", textOk: true },
+      { key: "mvp_must3", label: "꼭 필요한 기능", textOk: true },
+    ],
+  },
+  {
+    name: "구현",
+    keys: [
+      { key: "build_prompt", label: "AI 디자인 도구에 넣은 프롬프트", textOk: true },
+      { key: "build_url", label: "만든 앱 링크 제출", textOk: false },
+      { key: "deploy_url", label: "앱을 인터넷에 배포", textOk: false },
+      { key: "shown_teacher", label: "만든 화면을 선생님께 보여 줌", textOk: false },
+      { key: "grill_a1", label: "이 앱을 쓸 사람", textOk: true },
+    ],
+  },
+  {
+    name: "피드백 반영(AI·동료·교사)과 디버깅",
+    keys: [
+      { key: "grill_a2", label: "생각과 다르게 나온 점(스스로 점검)", textOk: true },
+      { key: "fix1", label: "스스로 보고 고친 것", textOk: true },
+      { key: "ai_review", label: "AI 검토를 받음", textOk: false },
+      { key: "fix2", label: "AI 질문을 보고 고친 것", textOk: true },
+      { key: "fix3", label: "선생님 피드백을 보고 고친 것", textOk: true },
+      { key: "fix_teacher", label: "선생님 피드백 중 반영한 것", textOk: true },
+      { key: "fix_plan", label: "피드백을 보고 세운 수정 계획", textOk: true },
+      { key: "fix4", label: "실제로 고친 내용", textOk: true },
+      { key: "fix5", label: "친구 피드백을 보고 고친 것", textOk: true },
+      { key: "will_fix", label: "다음에 고칠 것", textOk: true },
+      { key: "fix6", label: "반영한 개선점", textOk: true },
+    ],
+  },
+  {
+    name: "발표·공유",
+    keys: [
+      { key: "final_pitch", label: "발표에서 소개한 앱", textOk: true },
+      { key: "script", label: "발표 대본", textOk: true },
+      { key: "slides_url", label: "발표 슬라이드 제출", textOk: false },
+      { key: "rehearsal_done", label: "발표 리허설 점검", textOk: false },
+      { key: "rv_done", label: "친구 앱 검토를 마침", textOk: false },
+    ],
+  },
+];
+
+/**
+ * 앱 주제(이름). 발표·공유 단계 것이 있으면 그것을, 없으면 기획 단계 것을 쓴다 (2026-12-15 교사 확정).
+ *  1) final_pitch (발표에서 소개한 앱)  2) 발표 대본 [도입] 의 '소개합니다.' 뒷말  3) mvp_one (기획)
+ */
+export function pickHaiAppName(answers: Record<string, string | undefined>): { name: string; from: "발표" | "기획" } | null {
+  const tidy = (s: string) => {
+    const t = s.split("\n")[0].trim().replace(/\s+/g, " ").replace(/[.。!]+$/, "").replace(/['"‘’“”]/g, "");
+    return t.length > 40 ? `${t.slice(0, 40)}…` : t;
+  };
+  const pitch = (answers.final_pitch ?? "").trim();
+  if (pitch) return { name: tidy(pitch), from: "발표" };
+  const intro = (answers.script ?? "").match(/\[도입\][^\n]*?소개합니다\.?\s*([^\n]+)/);
+  if (intro && intro[1].trim()) return { name: tidy(intro[1]), from: "발표" };
+  const plan = (answers.mvp_one ?? "").trim();
+  if (plan) return { name: tidy(plan), from: "기획" };
+  return null;
+}
+
+/** 칸마다 마지막(가장 늦은 차시) 값으로 (진로탐색은 한 활동 통을 모든 차시가 같이 쓴다) */
+function latestAnswers(records: StudentSessionRecord[]): Map<string, string> {
+  const map = new Map<string, string>();
+  for (const r of [...records].sort((a, b) => a.lessonNo - b.lessonNo)) {
+    for (const w of r.worksheetAnswers) if (w.key && w.value.trim()) map.set(w.key, w.value);
+  }
+  return map;
+}
+
+/**
+ * 진로탐색 요약: 앱 주제 + 단계별 [N문장 근거] 덩어리. 링크·AI 검토 원문은 싣지 않고 '했음'만.
+ * 단계에 기록이 없으면 그 덩어리를 뺀다. 다 없으면 "".
+ */
+export function summarizeHaiStages(records: StudentSessionRecord[]): string {
+  const answers = latestAnswers(records);
+  const filled = filledByKey(records);
+  const peer = Math.max(0, ...records.map((r) => r.peerReviews ?? 0));
+  const lines: string[] = [];
+  let order = 0;
+  for (const stage of HAI_STAGES) {
+    const body: string[] = [];
+    for (const k of stage.keys) {
+      const value = answers.get(k.key);
+      const done = !!value || filled.has(k.key);
+      if (!done) continue;
+      if (k.textOk && value) {
+        const text = k.key === "script" ? value.replace(/\[[^\]]+\]/g, " ") : value;
+        body.push(`  ${k.label}: ${clip(text)}`);
+      } else {
+        body.push(`  ${k.label}`);
+      }
+    }
+    if (stage.name === "발표·공유" && peer > 0) body.push(`  친구 앱 ${peer}개를 평가함`);
+    if (body.length === 0) continue;
+    order += 1;
+    lines.push(`[${order}문장 근거: ${stage.name}]`, ...body);
+  }
+  if (order === 0) return "";
+  const app = pickHaiAppName(Object.fromEntries(answers));
+  const head = app ? [`[앱 주제] '${app.name}' (${app.from} 단계 기준, 문구에는 이 이름을 작은따옴표로 쓴다)`] : [];
+  return fixActivityNames([...head, ...lines].join("\n"));
+}
+
+const HAI_FORMAT_RULE = [
+  "[진로탐색 형식] 이 형식이 [기재 요령]의 분량 규칙보다 앞선다.",
+  "- [활동 기록]의 'N문장 근거' 덩어리 하나로 한 문장씩, 순서대로 쓴다. 근거 덩어리 수만큼만 쓰고, 없는 단계의 문장은 쓰지 않는다.",
+  "- 아이디어 발견·구상과 기획: 어떤 불편을 발견해 어떤 앱으로 줄였는지, 꼭 필요한 기능을 어떻게 골랐는지 쓴다.",
+  "- 구현: AI 디자인 도구에 프롬프트를 써서 앱 화면을 만든 과정을 쓴다.",
+  "- 피드백 반영과 디버깅: AI·친구·선생님 피드백 중 학생이 실제로 받은 것과, 그것을 보고 무엇을 고쳤는지 구체적으로 쓴다.",
+  "- 발표·공유: 발표 자료와 대본으로 앱을 소개하고 친구 앱을 평가한 활동을 쓴다.",
+  "- 학생이 만든 앱 주제는 [앱 주제]의 이름 그대로 작은따옴표로 감싸 한 번 이상 쓴다. 다른 말에는 따옴표를 쓰지 않는다.",
+  "- 상표 이름(캔바 등)은 일반 명칭(AI 디자인 도구)으로 쓴다. 링크 주소는 쓰지 않는다.",
+  "- 명사만 줄줄이 엮지 말고 말하듯 매끄럽게 쓴다. 각 문장은 '~함'으로 끝내고, 줄바꿈 없이 띄어쓰기 한 칸으로 이어 쓴다. 4문장이면 350자 안팎, 400자를 넘기지 않는다.",
+  "- 학생 기록에 있는 내용만 근거로 쓴다. 없는 내용은 지어내지 않는다.",
+].join("\n");
+
+/** 주제선택·진로탐색 문구 글자 수 상한 (정보와 같게 450자 = 1350바이트, NEIS 1500바이트 안) */
+export const ELECTIVE_COMMENT_MAX = 450;
 
 /**
  * 정보 과목 생기부 = 다섯 덩어리 (2026-12-13 교사 확정).
@@ -471,9 +791,11 @@ export function buildCommentPrompt(
   summary: string,
   sensitive: boolean,
   guidelines?: string,
-  /** "info-pa" 면 정보 과목 수행평가 4문장 형식을 덧붙인다 */
-  format?: "info-pa",
+  /** "info-pa" 정보 수행평가 / "mt-domain" 주제선택 4영역 / "hai-stage" 진로탐색 단계 형식을 덧붙인다 */
+  format?: "info-pa" | "mt-domain" | "hai-stage",
 ): string {
+  const formatRule =
+    format === "info-pa" ? INFO_FORMAT_RULE : format === "mt-domain" ? MT_FORMAT_RULE : format === "hai-stage" ? HAI_FORMAT_RULE : "";
   const rulesBlock = guidelines && guidelines.trim() ? guidelines.trim() : FALLBACK_RULES;
   return [
     `다음은 ${subjectLabel} 수업에서 한 학생의 활동 기록이다.`,
@@ -483,7 +805,7 @@ export function buildCommentPrompt(
     rulesBlock,
     "",
     STYLE_RULE,
-    ...(format === "info-pa" ? ["", INFO_FORMAT_RULE] : []),
+    ...(formatRule ? ["", formatRule] : []),
     ...(sensitive ? ["", `[주의] ${SENSITIVE_RULE}`] : []),
     "",
     "[활동 기록]",

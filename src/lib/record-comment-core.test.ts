@@ -4,7 +4,7 @@ import {
   sessionInScope, getSubjectScope, summarizeForPrompt, recordCommentsCsv, capComment,
   summarizeInfoPerformance, buildCommentPrompt, INFO_COMMENT_MAX, analyzeMakecode, scoreExcellence,
   pickExcellent, EXCELLENT_MAX, EXCELLENT_MIN, easyWords, quoteProjectTopic,
-  isSensitiveSubject, isTeacherOrTestSeat,
+  isSensitiveSubject, isTeacherOrTestSeat, summarizeMtDomains, summarizeHaiStages, pickHaiAppName, ELECTIVE_COMMENT_MAX,
 } from "./record-comment-core.ts";
 
 test("정보: 수행평가2(33~35차)까지 포함, 36차 제외", () => {
@@ -174,4 +174,65 @@ test("capComment: 200자 상한", () => {
 test("capComment: 줄바꿈·연속공백을 한 칸으로 잇는다", () => {
   assert.equal(capComment("발표함.\n정리함."), "발표함. 정리함.");
   assert.equal(capComment("가  나\t다"), "가 나 다");
+});
+
+// ---------------------------------------------------------------- 주제선택 4영역 · 진로탐색 단계 (2026-12-15)
+const erec = (lessonNo: number, extra: Partial<import("./record-comment-core.ts").StudentSessionRecord>) => ({
+  lessonNo, title: `${lessonNo}차`, activityLabels: [], written: true, reflectionAnswers: [], worksheetAnswers: [], ...extra,
+});
+
+test("주제선택: 영역별 근거, 기록 없는 영역은 빠지고 감정 글은 안 나간다", () => {
+  const s = summarizeMtDomains([
+    erec(202, { filled: [{ key: "word1", kind: "text", len: 40 }, { key: "draft", kind: "long", len: 120 }] }),
+    erec(207, {
+      filled: [{ key: "rule_ideas", kind: "rows", len: 80 }, { key: "pd_game", kind: "dilemma_game", len: 300 }],
+      shared: [{ key: "rule_ideas", value: '[{"rule":"복도에서 뛰지 않기"}]' }, { key: "draft", value: "비밀 감정 글" }],
+    }),
+  ]);
+  assert.match(s, /\[1문장 근거: 자기 영역/);
+  assert.match(s, /\[2문장 근거: 공동체 영역/);
+  assert.doesNotMatch(s, /대인관계|마음건강/);
+  assert.match(s, /학생 의견: 복도에서 뛰지 않기/);
+  assert.doesNotMatch(s, /비밀 감정 글/);
+  assert.match(s, /딜레마 게임 \(낸 것: 글·참여 기록|딜레마 게임 \(낸 것: 참여 기록/);
+});
+test("주제선택: 기록이 전혀 없으면 빈 문자열", () => {
+  assert.equal(summarizeMtDomains([erec(202, {})]), "");
+});
+test("진로탐색 앱 이름: 발표(final_pitch) > 발표 대본 도입 > 기획(mvp_one)", () => {
+  assert.deepEqual(pickHaiAppName({ mvp_one: "날씨 앱", final_pitch: "우산 알림 앱" }), { name: "우산 알림 앱", from: "발표" });
+  assert.deepEqual(
+    pickHaiAppName({ mvp_one: "날씨 앱", script: "[도입] 안녕하세요. 제가 만든 앱을 소개합니다. 비 오는 날 알림이\n[문제] ..." }),
+    { name: "비 오는 날 알림이", from: "발표" },
+  );
+  assert.deepEqual(pickHaiAppName({ mvp_one: "날씨 앱", script: "[문제] 이 앱은 ..." }), { name: "날씨 앱", from: "기획" });
+  assert.equal(pickHaiAppName({}), null);
+});
+test("진로탐색: 앱 주제 머리 + 단계 덩어리, 링크·AI 검토는 했음만", () => {
+  const s = summarizeHaiStages([
+    erec(102, {
+      worksheetAnswers: [
+        { key: "problem_what", label: "x", value: "아침마다 우산을 깜빡함" },
+        { key: "mvp_one", label: "x", value: "날씨 앱" },
+        { key: "build_url", label: "x", value: "https://secret.example/app" },
+      ],
+      filled: [{ key: "build_url", kind: "text", len: 26 }],
+    }),
+    erec(104, { filled: [{ key: "ai_review", kind: "ai_review", len: 500 }], worksheetAnswers: [{ key: "fix4", label: "x", value: "알림 시간을 고침" }] }),
+    erec(106, { worksheetAnswers: [{ key: "final_pitch", label: "x", value: "우산 알림 앱" }], peerReviews: 3 }),
+  ]);
+  assert.match(s, /^\[앱 주제\] '우산 알림 앱' \(발표 단계 기준/);
+  assert.match(s, /\[1문장 근거: 아이디어 발견·구상과 기획\]/);
+  assert.match(s, /\[2문장 근거: 구현\]\n  만든 앱 링크 제출/);
+  assert.doesNotMatch(s, /secret\.example/);
+  assert.match(s, /AI 검토를 받음/);
+  assert.match(s, /친구 앱 3개를 평가함/);
+});
+test("선택과목 프롬프트 형식: 주제선택은 영역 형식 + 민감 가드, 진로탐색은 단계 형식", () => {
+  const mt = buildCommentPrompt("주제선택 화 2기", "[1문장 근거: 자기 영역]", true, "", "mt-domain");
+  assert.match(mt, /\[주제선택 형식\]/);
+  assert.match(mt, /\[주의\]/);
+  const hai = buildCommentPrompt("진로탐색 목 2기", "[앱 주제] 'x'", false, "", "hai-stage");
+  assert.match(hai, /\[진로탐색 형식\]/);
+  assert.equal(ELECTIVE_COMMENT_MAX, 450);
 });

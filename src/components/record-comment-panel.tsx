@@ -24,11 +24,14 @@ import { useMemo, useState } from "react";
  * 편집 중인 글이 걸려 있으면 만들기 전에 한 번 묻는다.
  */
 
-/** 세특 글자 수 상한. 넘으면 경고색 */
-const LIMIT = 200;
-/** 정보 과목은 수행평가 두 개를 2문장씩 4문장(우수는 5문장)으로 써서 더 길다 (record-comment-core INFO_COMMENT_MAX 와 같게) */
-const INFO_LIMIT = 450;
-const limitOf = (subjectKey: string | null) => (subjectKey?.startsWith("info-") ? INFO_LIMIT : LIMIT);
+/**
+ * 세특 글자 수 상한. 넘으면 경고색.
+ * 정보(4~5문장)·주제선택(영역별 4문장)·진로탐색(단계별 4문장) 모두 450자 (record-comment-core 의 상한과 같게).
+ * 450자 x 3바이트 = 1350바이트로 NEIS 1500바이트 안에 든다.
+ */
+const LIMIT = 450;
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+const limitOf = (_subjectKey: string | null) => LIMIT;
 const ROUND = "1";
 
 type RowStatus = "none" | "draft" | "edited";
