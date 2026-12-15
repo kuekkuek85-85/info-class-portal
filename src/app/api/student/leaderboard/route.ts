@@ -2,7 +2,7 @@ import { fail, guard, ok } from "@/lib/api";
 import { getArtifact, getSession, listSessionArtifacts } from "@/lib/db";
 import { candidatesOfClasses, CANDIDATE_CLASSES } from "@/lib/cross-class-candidates";
 import { activityIdFor, findByPublicId, isVisible } from "@/lib/gallery";
-import { practiceLeaderboard } from "@/lib/practice-leaderboard";
+import { classLeaderboard, practiceLeaderboard } from "@/lib/practice-leaderboard";
 import { readStudentSession } from "@/lib/session";
 
 /**
@@ -24,6 +24,14 @@ export async function GET(request: Request) {
     if (!activityId) return fail("not_found");
 
     const params = new URL(request.url).searchParams;
+    // 반대항전(12/16): 네 반 대표 게임 전체로 반별 순위 (반 번호·점수만 나간다)
+    if (params.get("classes") === "1") {
+      const games = (await candidatesOfClasses(activityId, CANDIDATE_CLASSES)).map((row) => ({
+        artifactId: row.artifact.id,
+        ownerId: row.artifact.studentId,
+      }));
+      return ok({ classes: await classLeaderboard(games), games: games.length });
+    }
     if (params.get("mine") === "1") {
       const mine = await getArtifact(activityId, me.studentId);
       if (!mine) return ok({ top: [], me: null, total: 0 });

@@ -7,7 +7,7 @@ import { CardNews, type CardNewsData } from "@/components/card-news";
 import { usePolled } from "@/lib/use-polled";
 import { BAD_WORD_MESSAGE, findBadWord } from "@/lib/bad-words";
 import { MyFeedbackList } from "@/components/my-feedback-list";
-import { PracticeLeaderboard } from "@/components/practice-leaderboard";
+import { ClassRankBoard, PracticeLeaderboard } from "@/components/practice-leaderboard";
 import { REACTIONS, type WorksheetQuestion } from "@/lib/types";
 import { normalizeUrl, URL_ANSWER_KEYS } from "@/lib/url";
 import { looksLikeHtml } from "@/lib/html-sandbox";
@@ -100,6 +100,8 @@ interface GalleryData {
   practiceRecord?: boolean;
   /** 38차 역할: true=내 게임이 대표 게임, false=게임 테스터, null/없음=대표 게임 차시 아님 */
   amCandidate?: boolean | null;
+  /** 12/16 반대항전: 반별 순위판을 띄운다 */
+  classContest?: boolean;
 }
 
 /** 필터 한 묶음. 무엇으로 거를지는 차시가 정한다 (gallery 라우트의 facetsFor) */
@@ -368,6 +370,8 @@ export function GalleryView({
               </p>
             </div>
           )}
+          {/* 12/16 반대항전: 대표 게임 차시에는 반별 순위를 맨 위에 */}
+          {data.classContest && <ClassRankBoard />}
           {data.galleryIntro && (
             <p className="card border-2 border-ink t-body-sm whitespace-pre-line">{data.galleryIntro}</p>
           )}
@@ -793,7 +797,8 @@ function DetailModal({
    * 38차 연습 기록: 이 게임에서 낸 최고 점수. 창을 닫았다 열어도 남게 탭 저장소에 둔다
    * (서버에는 피드백을 낼 때 그 피드백에만 붙는다). 이미 낸 피드백의 기록이 더 높으면 그 값부터.
    */
-  const storeKey = `practiceBest__${work.id}`;
+  // 12/16 반대항전 시작에 점수를 초기화했다. 탭에 남은 옛 최고 기록이 다시 올라가지 않게 키를 바꾼다
+  const storeKey = `practiceBest2__${work.id}`;
   const [best, setBest] = useState<number | null>(() => {
     const saved = typeof window === "undefined" ? null : Number(window.sessionStorage.getItem(storeKey) ?? NaN);
     const values = [saved, work.myPracticeBest].filter((v): v is number => typeof v === "number" && Number.isFinite(v));

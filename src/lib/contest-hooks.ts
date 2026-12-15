@@ -1,0 +1,208 @@
+/**
+ * 반대항전 대표 게임 교사 편집 (2026-12-16 교사 지시).
+ *  1) "각 반의 대표게임에 내가 직접 점수 전송 기록 기능을 일괄적으로"
+ *  2) "휴대폰으로도 해야 합니다" - 화면 폭 맞추기, 키보드 전용 게임에 터치 버튼
+ *
+ * 학생 원본(artifact.answers.gu36_html)은 고치지 않는다. 포털이 대표 게임을 내보낼 때(갤러리 카드)
+ * 게임 끝에 교사 스크립트를 덧붙인 사본을 싣는다. 학생 코드는 sandbox iframe 그대로 돈다.
+ *
+ * 점수(score):
+ *  · watch  - 게임의 전역 변수(게임 오버 상태, 점수)를 0.3초마다 읽어, 게임 오버가 되는 순간 한 번
+ *             window.parent.postMessage({ type: "game-score", score }, "*") 를 보낸다. 다시 시작하면 다음 판에 또.
+ *  · native - 학생 게임이 이미 게임 오버 때 점수를 보낸다. 감시는 덧붙이지 않는다(두 번 보내지 않게).
+ * 휴대폰(mobile):
+ *  · fit        - 캔버스를 화면 폭에 맞게 줄인다(비율 유지).
+ *  · pointerFix - 캔버스를 줄였을 때 터치·클릭 좌표를 캔버스 좌표로 바로잡는다(좌표를 직접 계산하는 게임만).
+ *  · buttons    - 터치 화면이나 좁은 화면(700px 미만)에서만 아래쪽에 키 버튼을 띄운다. 누르는 동안 keydown, 떼면 keyup.
+ */
+export type ContestScore =
+  | {
+      kind: "watch";
+      over: string;
+      score: string;
+      /** 게임 오버 순간 점수를 0 으로 지우는 게임: 판 도중 본 가장 큰 점수를 보낸다 (0 이면 안 보냄) */
+      track?: boolean;
+    }
+  | { kind: "native" };
+
+/** [버튼 글자, key, code] */
+export type TouchKey = readonly [label: string, key: string, code: string];
+
+export interface ContestHook {
+  title: string;
+  score: ContestScore;
+  mobile: { fit?: boolean; pointerFix?: boolean; buttons?: readonly TouchKey[] };
+  /** 휴대폰 플레이 판단 (보고용) */
+  phone: string;
+}
+
+/** 반대항전 게임 코드가 들어 있는 칸 (36~38차 game-upgrade) */
+export const CONTEST_HTML_KEY = "gu36_html";
+
+const LEFT: TouchKey = ["◀", "ArrowLeft", "ArrowLeft"];
+const RIGHT: TouchKey = ["▶", "ArrowRight", "ArrowRight"];
+const UP: TouchKey = ["▲", "ArrowUp", "ArrowUp"];
+const DOWN: TouchKey = ["▼", "ArrowDown", "ArrowDown"];
+const SPACE: TouchKey = ["스페이스", " ", "Space"];
+
+/** artifactId → 교사 편집. 여기 없는 게임은 원본 그대로 나간다 */
+export const CONTEST_HOOKS: Record<string, ContestHook> = {
+  // ---------------------------------------------------------------- 1-4
+  "game-upgrade__10423": {
+    title: "장평특공대",
+    score: { kind: "native" },
+    mobile: { fit: true, pointerFix: true, buttons: [LEFT, UP, DOWN, RIGHT, SPACE] },
+    phone: "터치 버튼 추가(이동·스페이스), 조준은 화면 터치",
+  },
+  "game-upgrade__10409": {
+    title: "아이스크림 쌓기",
+    score: { kind: "watch", over: "gameState === 'GAMEOVER'", score: "score" },
+    mobile: { fit: true, pointerFix: true, buttons: [LEFT, RIGHT] },
+    phone: "원래 터치 조작 있음 + 좌우 버튼 추가",
+  },
+  "game-upgrade__10413": {
+    title: "제목없는 농구게임",
+    score: { kind: "watch", over: 'gameState === "GAMEOVER"', score: "score" },
+    mobile: { fit: true, pointerFix: true, buttons: [UP, DOWN, ["점프", " ", "Space"], ["슛", "Enter", "Enter"]] },
+    phone: "터치 버튼 추가(힘 위·아래, 점프, 슛), 화면 터치도 됨",
+  },
+  "game-upgrade__10416": {
+    title: "똥피하기 업그레이드",
+    score: { kind: "watch", over: "isGameOver === true", score: "score" },
+    mobile: { fit: true },
+    phone: "원래 화면 좌우 버튼 있음",
+  },
+  "game-upgrade__10420": {
+    title: "우노게임",
+    score: { kind: "native" },
+    mobile: { fit: true },
+    phone: "카드 터치로 플레이",
+  },
+  // ---------------------------------------------------------------- 1-1
+  "game-upgrade__10121": {
+    title: "페널티킥게임",
+    score: {
+      kind: "watch",
+      over: "gameState === 'START' && document.getElementById('overlay').style.display === 'flex'",
+      score: "score",
+      track: true,
+    },
+    mobile: { fit: true },
+    phone: "화면 터치(좌표 보정이 원래 있음)",
+  },
+  "game-upgrade__10118": {
+    title: "수능냥이 찾기",
+    score: { kind: "watch", over: "gameState === 'GAMEOVER'", score: "score" },
+    mobile: { fit: true, pointerFix: true },
+    phone: "화면 터치",
+  },
+  "game-upgrade__10106": {
+    title: "2^64",
+    score: { kind: "watch", over: "gameOverBox.style.display === 'flex'", score: "score" },
+    mobile: { fit: true, buttons: [LEFT, UP, DOWN, RIGHT] },
+    phone: "터치 버튼 추가(방향)",
+  },
+  "game-upgrade__10113": {
+    title: "농구게임",
+    score: { kind: "watch", over: "gameOver === true", score: "score" },
+    mobile: { fit: true, buttons: [LEFT, RIGHT, SPACE] },
+    phone: "원래 슛 버튼 있음 + 좌우·스페이스 버튼 추가",
+  },
+};
+
+/** 감시 스크립트. 식은 try 안에서만 돌고, 점수는 0 이상 정수로 맞춘다 */
+export function watchScript(over: string, score: string, track = false): string {
+  return (
+    "<script>/* 반대항전 점수 전송 (교사 추가) */(function(){var sent=false,best=0;" +
+    "function num(v){v=Number(v);return isFinite(v)&&v>0?Math.min(Math.floor(v),1000000000):0;}" +
+    "setInterval(function(){var o=false,s=0;" +
+    `try{o=Boolean(${over});}catch(e){return;}` +
+    `try{s=num(${score});}catch(e){s=0;}` +
+    (track
+      ? "if(!o){sent=false;if(s>best)best=s;return;}if(sent)return;sent=true;if(best<=0)return;s=best;best=0;"
+      : "if(!o){sent=false;return;}if(sent)return;sent=true;") +
+    'window.parent.postMessage({type:"game-score",score:s},"*");},300);})();</script>'
+  );
+}
+
+/** 캔버스를 화면 폭에 맞춘다 (비율 유지). 넓은 화면에서는 원래 크기 그대로 */
+export const FIT_STYLE =
+  "<style>/* 반대항전 휴대폰 (교사 추가) */html,body{max-width:100%;overflow-x:hidden}" +
+  "div,section,main,header,footer{max-width:100vw!important;box-sizing:border-box}" +
+  "canvas{max-width:100%!important;max-width:min(100%,100vw)!important;height:auto!important;touch-action:none}</style>";
+
+/**
+ * 줄어든 캔버스의 터치·클릭 좌표 보정. 캔버스에서 일어난 진짜 이벤트를 붙잡아, 좌표를 캔버스 크기 비율로
+ * 늘린 가짜 이벤트를 다시 보낸다(학생 코드는 화면 좌표를 그대로 캔버스 좌표로 쓴다). 줄지 않았으면 손대지 않는다.
+ */
+export const POINTER_FIX_SCRIPT =
+  "<script>/* 반대항전 터치 좌표 보정 (교사 추가) */(function(){" +
+  "var T=['mousedown','mousemove','mouseup','click','pointerdown','pointermove','pointerup','touchstart','touchmove','touchend'];" +
+  "function k(c){var r=c.getBoundingClientRect();return{r:r,sx:r.width?c.width/r.width:1,sy:r.height?c.height/r.height:1};}" +
+  "function X(q,v){return q.r.left+(v-q.r.left)*q.sx;}function Y(q,v){return q.r.top+(v-q.r.top)*q.sy;}" +
+  "T.forEach(function(t){window.addEventListener(t,function(e){var c=e.target;" +
+  "if(!e.isTrusted||!(c instanceof HTMLCanvasElement))return;var q=k(c);" +
+  "if(Math.abs(q.sx-1)<0.02&&Math.abs(q.sy-1)<0.02)return;e.stopImmediatePropagation();var ev;" +
+  "if(t.indexOf('touch')===0){var m=function(l){return Array.prototype.map.call(l,function(p){var x=X(q,p.clientX),y=Y(q,p.clientY);" +
+  "return new Touch({identifier:p.identifier,target:p.target,clientX:x,clientY:y,pageX:x+window.scrollX,pageY:y+window.scrollY,screenX:p.screenX,screenY:p.screenY});});};" +
+  "ev=new TouchEvent(t,{bubbles:true,cancelable:true,touches:m(e.touches),targetTouches:m(e.targetTouches),changedTouches:m(e.changedTouches)});}" +
+  "else{var C=t.indexOf('pointer')===0?PointerEvent:MouseEvent;ev=new C(t,{bubbles:true,cancelable:true,clientX:X(q,e.clientX),clientY:Y(q,e.clientY)," +
+  "screenX:e.screenX,screenY:e.screenY,button:e.button,buttons:e.buttons,pointerId:e.pointerId,pointerType:e.pointerType,isPrimary:e.isPrimary});}" +
+  "c.dispatchEvent(ev);if(ev.defaultPrevented)e.preventDefault();},true);});})();</script>";
+
+const KEY_CODES: Record<string, number> = {
+  ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Space: 32, Enter: 13, Escape: 27, ShiftLeft: 16, ShiftRight: 16,
+};
+function keyCodeOf(code: string): number {
+  if (KEY_CODES[code]) return KEY_CODES[code];
+  const m = code.match(/^Key([A-Z])$/);
+  return m ? m[1].charCodeAt(0) : 0;
+}
+
+/** 손가락 화면에서만 아래쪽에 키 버튼 줄을 띄운다. 누르는 동안 keydown, 떼면 keyup (document 로 보낸다) */
+export function buttonsScript(buttons: readonly TouchKey[]): string {
+  const data = JSON.stringify(buttons.map(([label, key, code]) => [label, key, code, keyCodeOf(code)]));
+  return (
+    "<script>/* 반대항전 터치 버튼 (교사 추가) */(function(){" +
+    "var touch=(window.matchMedia&&matchMedia('(pointer: coarse)').matches)||navigator.maxTouchPoints>0||('ontouchstart' in window)||innerWidth<700;if(!touch)return;" +
+    `var B=${data};function go(){var bar=document.createElement('div');` +
+    "bar.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:2147483647;display:flex;justify-content:center;gap:8px;padding:8px;background:rgba(0,0,0,.35);touch-action:none;user-select:none;-webkit-user-select:none';" +
+    "B.forEach(function(b){var el=document.createElement('button');el.type='button';el.textContent=b[0];" +
+    "el.style.cssText='min-width:56px;height:56px;padding:0 10px;font-size:20px;font-weight:700;border-radius:12px;border:none;background:rgba(255,255,255,.92);color:#111';" +
+    "var down=false;function send(t){var ev=new KeyboardEvent(t,{key:b[1],code:b[2],bubbles:true,cancelable:true});" +
+    "try{Object.defineProperty(ev,'keyCode',{get:function(){return b[3];}});Object.defineProperty(ev,'which',{get:function(){return b[3];}});}catch(e){}" +
+    "document.dispatchEvent(ev);}" +
+    "el.addEventListener('pointerdown',function(e){e.preventDefault();down=true;send('keydown');});" +
+    "['pointerup','pointercancel','pointerleave'].forEach(function(t){el.addEventListener(t,function(e){e.preventDefault();if(down){down=false;send('keyup');}});});" +
+    "bar.appendChild(el);});document.body.appendChild(bar);document.body.style.paddingBottom='84px';}" +
+    "if(document.body)go();else document.addEventListener('DOMContentLoaded',go);})();</script>"
+  );
+}
+
+/** 교사 스크립트 묶음 (점수 + 휴대폰). 없으면 "" */
+export function contestScripts(hook: ContestHook): string {
+  return [
+    hook.mobile.fit ? FIT_STYLE : "",
+    hook.mobile.pointerFix ? POINTER_FIX_SCRIPT : "",
+    hook.mobile.buttons?.length ? buttonsScript(hook.mobile.buttons) : "",
+    hook.score.kind === "watch" ? watchScript(hook.score.over, hook.score.score, hook.score.track) : "",
+  ].join("");
+}
+
+/** 게임 코드에 교사 스크립트를 붙인다 (마지막 </body> 앞, 없으면 맨 끝). 편집이 없는 게임은 그대로 */
+export function withContestHook(artifactId: string, html: string): string {
+  const hook = CONTEST_HOOKS[artifactId];
+  if (!hook || !html.trim()) return html;
+  const extra = contestScripts(hook);
+  if (!extra) return html;
+  const at = html.toLowerCase().lastIndexOf("</body>");
+  return at >= 0 ? html.slice(0, at) + extra + html.slice(at) : html + extra;
+}
+
+/** 카드 답 칸에 적용 (게임 칸만 바꾼다) */
+export function contestAnswers<T extends Record<string, string>>(artifactId: string, answers: T): T {
+  const html = answers[CONTEST_HTML_KEY];
+  if (typeof html !== "string") return answers;
+  const hooked = withContestHook(artifactId, html);
+  return hooked === html ? answers : { ...answers, [CONTEST_HTML_KEY]: hooked };
+}

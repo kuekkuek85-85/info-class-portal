@@ -7,7 +7,8 @@ import type { Artifact } from "@/lib/types";
  * 37차 투표로 후보가 정해진 반(1·2·3반, 1-4 는 아직 없음)의 후보 게임을 모은다.
  * 학생 ② 「다른 반 게임 도전」과 교사 피드 승인이 같이 쓴다. 정규 반 번호로만 찾는다.
  */
-export const CANDIDATE_CLASSES = ["1", "2", "3"] as const;
+// 12/16 반대항전: 1-4 도 37차 투표를 마쳐 네 반 모두
+export const CANDIDATE_CLASSES = ["1", "2", "3", "4"] as const;
 
 export interface ClassCandidate {
   artifact: Artifact;

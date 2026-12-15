@@ -10,6 +10,7 @@ import {
   studentNameMap,
   voteClassKey,
 } from "@/lib/db";
+import { contestAnswers } from "@/lib/contest-hooks";
 import { checkCrisis } from "@/lib/emotion-lens";
 import { orderFor } from "@/lib/game-vote";
 import { classGames, voteConfigOf } from "@/lib/game-vote-server";
@@ -450,6 +451,11 @@ export async function GET(request: Request) {
         ? { ...card, answers: { ...card.answers, [numberKey]: gameTitles.get(artifactId) ?? "" } }
         : card;
 
+    const withContest = <T extends { answers: Record<string, string> }>(card: T, artifactId: string): T => ({
+      ...card,
+      answers: contestAnswers(artifactId, card.answers),
+    });
+
     const ordered = inViewingOrder(
       visible
         // 38차: 내 게임이 대표 후보면 목록에 「내 게임」으로 같이 보인다 (피드백 칸 없이)
@@ -464,7 +470,8 @@ export async function GET(request: Request) {
         .map((row) => ({
           // 정해진 답 칸만 싣는다 — 감정 낱말은 열고 경험 글은 닫는다.
           // 실명 세션이면 author 에 이름을 채우고(익명 세션은 "" 그대로), 답 칸 범위는 그대로다.
-          ...withNumber(toCard(
+          // 반대항전(12/16): 대표 게임에는 교사가 정한 점수 전송 감시 스크립트를 덧붙인다 (원본은 그대로)
+          ...withContest(withNumber(toCard(
             row,
             studentById
               ? displayName(studentById.get(row.studentId))
@@ -472,7 +479,7 @@ export async function GET(request: Request) {
                 ? `by ${row.studentId}`
                 : "",
             allowKeys,
-          ), row.id),
+          ), row.id), row.id),
           // 꼭 봐야 할 두 편. 자유 선택만 두면 잘 그린 몇 명에게 몰린다 (assignPeers 참조)
           assigned: assignedIds.has(row.id),
           /** 이 활동지가 어느 필터에 걸리는가. 화면은 이것만 보고 거른다 */
@@ -587,6 +594,8 @@ export async function GET(request: Request) {
       // 38차 역할 배지: 내 게임이 대표 후보인가 (후보 차시가 아니면 null)
       // 다른 반 목록(scope=others)에서는 내 게임이 없으니 역할을 알 수 없다 - 배지 없이 (역할은 활동지 칸 제목이 알려 준다)
       amCandidate: candidateIds && !cross ? amCandidate : null,
+      // 12/16 반대항전: 대표 게임 차시면 반별 순위판을 띄운다
+      classContest: Boolean(candidateIds),
       worksheet: session.activity?.worksheet ?? [],
       /**
        * 친구에게 열어 둔 답 칸의 차례. 화면은 카드 요약을 이 차례로 그린다.

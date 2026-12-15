@@ -1,4 +1,5 @@
 import { listFeedbacksFor, studentNameMap } from "@/lib/db";
+import { rankClasses, type ClassRankRow } from "@/lib/class-rank";
 import { TEACHER_AUTHOR_ID } from "@/lib/types";
 
 /**
@@ -25,6 +26,24 @@ export interface Leaderboard {
 
 function seatNumber(studentId: string): number {
   return Number(studentId.slice(-2));
+}
+
+export async function classLeaderboard(games: { artifactId: string; ownerId: string }[]): Promise<ClassRankRow[]> {
+  const rows = (await listFeedbacksFor(games.map((g) => g.artifactId))).filter(
+    (row) =>
+      typeof row.practiceBest === "number" &&
+      row.authorId !== TEACHER_AUTHOR_ID &&
+      seatNumber(row.authorId) !== 30 &&
+      seatNumber(row.authorId) < 90,
+  );
+  const names = await studentNameMap(rows.map((row) => row.authorId));
+  const records = rows.flatMap((row) => {
+    const student = names.get(row.authorId);
+    return student && !student.temporary
+      ? [{ artifactId: row.artifactId, authorId: row.authorId, score: row.practiceBest ?? 0, classNo: Number(student.classNo) }]
+      : [];
+  });
+  return rankClasses(games, records);
 }
 
 export async function practiceLeaderboard(
