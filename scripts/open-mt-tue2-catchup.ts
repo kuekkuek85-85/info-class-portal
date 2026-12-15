@@ -116,7 +116,7 @@ const WORKSHEET = [
   // ④ 마무리 한 문장 (4회기, 화1기만 함)
   {
     key: "closing_line",
-    phase: "wrapheal",
+    phase: "build",
     label: "나를 소개하는 한 문장: 나는 ___한 사람이고, ___할 때 다시 일어선다",
     hint: "예) 나는 잘 웃는 사람이고, 넘어져도 툭툭 털고 다시 도전할 때 다시 일어선다.\n" + PRIVATE,
     kind: "long",
@@ -282,11 +282,10 @@ const QUIZ = {
     },
   ].map((q) => ({ ...q, choices: ["⭕ 맞아요", "❌ 아니에요"], stickers: [], group: "quiz" })),
 };
-const PHASE_ORDER = ["waiting", "emotion", "build", "wrapheal", "wordquiz", "wrapmap", "mvp", "quiz", "grill", "reflection"];
+const PHASE_ORDER = ["waiting", "emotion", "build", "wordquiz", "wrapmap", "mvp", "quiz", "grill", "reflection"];
 const PHASE_LABELS: Record<string, string> = {
   emotion: "회복탄력성 영상",
-  build: "나의 강점",
-  wrapheal: "나를 소개하는 한 문장",
+  build: "나의 강점과 한 문장",
   wordquiz: "밸런스 게임",
   wrapmap: "윈윈 게임",
   grill: "집단지성 퀴즈",
