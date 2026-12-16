@@ -93,8 +93,8 @@ async function main(): Promise<void> {
     presentPrimary: p.presentPrimary,
     // 휴대폰 수업(12/17): 체크인 뒤 기다리는 동안 화면이 꺼져도 이탈로 세지 않게 mood 를 더한다
     focusExempt: Array.from(new Set([...((p.focusExempt as string[] | undefined) ?? []), "mood"])),
-    // 12/16 교사: 게시 링크 문제 2명(김선호·임주완)은 7차시 추첨에서 빼고 8차시 맨 앞에 뽑는다 (김도현은 7차시 추첨에 넣음)
-    presentExcludeIds: ["10203", "10424"],
+    // 12/16 교사: 게시 링크가 없는 김선호는 7차시 추첨에서 빼고 8차시 맨 앞에 뽑는다 (김도현·임주완은 7차시 추첨에 넣음)
+    presentExcludeIds: ["10203"],
     // 링크 다시 받기 대상 없음 (12/16 김도현은 교사가 다시 열어 보니 잘 열림). --force 때 옛 값을 비우려고 빈 배열로 둔다
     appLinkRecheckIds: [],
   };
