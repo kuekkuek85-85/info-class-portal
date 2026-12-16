@@ -899,7 +899,9 @@ function DetailModal({
           {/* 38차 내 게임: 피드백 칸 없이 (내 게임에 쓰는 일을 막는다) */}
           {work.isMine ? (
             <p className="rounded-lg bg-lime px-3 py-2 t-body-sm font-semibold">
-              🏅 내 게임이에요. 친구들이 남긴 피드백은 목록 위 「내 게임에 온 피드백」에서 봐요.
+              {noFeedback
+                ? "🏅 내 게임이에요. 내 게임 점수는 순위에 들어가지 않아요."
+                : "🏅 내 게임이에요. 친구들이 남긴 피드백은 목록 위 「내 게임에 온 피드백」에서 봐요."}
             </p>
           ) : noFeedback ? null : (
           <>

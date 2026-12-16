@@ -466,7 +466,8 @@ export async function GET(request: Request) {
       visible
         // 38차: 내 게임이 대표 후보면 목록에 「내 게임」으로 같이 보인다 (피드백 칸 없이)
         // 피드백 9(12/11 교사): 38차 목록은 친구 게임에 집중하도록 내 게임 카드를 뺀다(noAssign 차시)
-        .filter((row) => row.studentId !== me.studentId || (!noAssign && Boolean(candidateIds?.has(row.id))))
+        // 12/16 교사: 반대항전(allClasses)은 대표 게임을 만든 학생에게도 자기 게임을 보인다 (해 볼 수 있게, 점수는 순위에서 빠짐)
+        .filter((row) => row.studentId !== me.studentId || ((!noAssign || allClasses) && Boolean(candidateIds?.has(row.id))))
         // 38차: 대표 후보 게임만
         .filter((row) => !candidateIds || candidateIds.has(row.id))
         // 배정만 노출하는 차시면 여기서 배정 외를 통째로 뺀다 (응답에 아예 안 실린다). 37차 showMore 는 게임 낸 작품을 더한다
@@ -539,7 +540,10 @@ export async function GET(request: Request) {
         ]
       : ordered;
     // 38차: 내 게임(대표 후보)은 맨 앞에 「내 게임」으로
-    const works = [...ordered.filter((card) => card.isMine), ...listed.filter((card) => !card.isMine)];
+    // 반대항전(allClasses)은 친구 게임이 먼저, 내 게임은 맨 끝 (40차 '안 해 본 게임 위로'에도 올리지 않는다)
+    const works = allClasses
+      ? [...listed.filter((card) => !card.isMine), ...ordered.filter((card) => card.isMine)]
+      : [...ordered.filter((card) => card.isMine), ...listed.filter((card) => !card.isMine)];
     // 내 카드를 목록에서 빼는 차시(noAssign)도 있어 목록이 아니라 투표 결과로 본다
     // 피드백 19: 목록에서 뺀(excluded) 대표 게임을 만든 학생은 게임 테스터로 (내 게임 고치기 없음)
     const amCandidate = Boolean(mine && candidateIds?.has(mine.id));
