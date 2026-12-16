@@ -252,8 +252,13 @@ export const CONTEST_HOOKS: Record<string, ContestHook> = {
   "game-upgrade__10326": {
     title: "계단",
     score: { kind: "native" },
-    mobile: { fit: true, buttons: [LEFT, RIGHT, UP] },
-    phone: "터치 버튼 추가(◀ ▶ ▲)",
+    // 12/17 실제 플레이: 게임 키는 ←=방향 바꿔 오르기, →=오르기, ↑=엘리베이터인데 버튼이 ◀ ▶ ▲ 라
+    // ▲(오르기로 보임)를 눌러도 안 올라갔다 → 게임 화면 단추와 같은 이름으로 바꿈
+    mobile: {
+      fit: true,
+      buttons: [["방향 전환", "ArrowLeft", "ArrowLeft"], ["오르기", "ArrowRight", "ArrowRight"], ["엘리베이터", "ArrowUp", "ArrowUp"]],
+    },
+    phone: "터치 버튼 추가(방향 전환·오르기·엘리베이터)",
   },
   "game-upgrade__10327": {
     title: "안보이는 계단",
