@@ -23,7 +23,7 @@ type Student = {
   gamesTried: number;
   totalPlays: number;
 };
-type Game = { artifactId: string; hasHtml: boolean; title: string; playingNow: number; players: number; plays: number; best: number | null; bestBy: string };
+type Game = { artifactId: string; hasHtml: boolean; hidden?: boolean; title: string; playingNow: number; players: number; plays: number; best: number | null; bestBy: string };
 type ClassRow = { classNo: number; points: number; firsts: number; players: number; playingNow: number };
 type Data = { students: Student[]; games: Game[]; classes: ClassRow[]; liveMinutes: number };
 
@@ -130,7 +130,11 @@ export function TeacherContestLive({ sessionId }: { sessionId: string }) {
             <tbody>
               {data.games.map((g) => (
                 <tr key={g.title} className={`border-t border-line ${g.playingNow ? "bg-mint" : ""}`}>
-                  <td className="px-1">{g.title}</td>
+                  <td className="px-1">
+                    {g.title}
+                    {/* 숨긴 작품은 학생 게임 목록에 안 뜬다 (12/16 할리갈리) */}
+                    {g.hidden && <span className="ml-1 rounded-full bg-coral px-1.5 text-xs font-bold">숨김 · 학생 화면에 없음</span>}
+                  </td>
                   <td className="px-1 text-right">{g.playingNow}명</td>
                   <td className="px-1 text-right">{g.players}명</td>
                   <td className="px-1 text-right">{g.plays}</td>

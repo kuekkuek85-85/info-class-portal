@@ -66,6 +66,7 @@ export async function GET(request: Request) {
       return {
         artifactId: game.artifact.id,
         hasHtml: Boolean((game.artifact.answers?.gu36_html ?? "").trim()),
+        hidden: game.artifact.hidden === true,
         title: titleOf(game.artifact.id),
         playingNow: mine.filter((row) => now - lastOf(row) < LIVE_MS).length,
         players: mine.length,
