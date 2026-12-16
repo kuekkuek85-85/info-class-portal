@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { GroupRoster } from "@/components/group-roster";
 import { TeacherShell } from "@/components/teacher-shell";
 import { usePolled } from "@/lib/use-polled";
 
@@ -238,6 +239,8 @@ function Students() {
           </table>
         </div>
       </section>
+
+      <GroupRoster />
     </div>
   );
 }
