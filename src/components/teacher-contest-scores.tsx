@@ -132,7 +132,7 @@ export function TeacherContestScores() {
                     <td className="px-1 text-right font-bold">{row.score.toLocaleString()}</td>
                     <td className="px-1">{timeOf(row.at)}</td>
                     <td className="px-1 text-right">{row.plays || ""}</td>
-                    <td className="px-1">{row.excluded && `순위 제외(${row.excluded})`}</td>
+                    <td className="px-1">{row.excluded && (row.excluded === "합산 제외" ? "합산 제외(선생님)" : `순위 제외(${row.excluded})`)}</td>
                   </tr>
                 ))}
               </tbody>

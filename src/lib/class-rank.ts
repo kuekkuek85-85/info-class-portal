@@ -58,9 +58,11 @@ export function rankInGame(game: ContestGame, records: ContestRecord[]): { recor
 }
 
 export function personalPoints(games: ContestGame[], records: ContestRecord[]): PersonalRow[] {
+  // 12/16 교사: 30번(선생님) 기록은 합산하지 않고, 학생끼리만 등수를 매긴다 (선생님이 1등 자리를 차지하지 않게)
+  const students = records.filter((r) => !isTeacherSeat(r.authorId));
   const table = new Map<string, PersonalRow>();
   for (const game of games) {
-    for (const { record, rank } of rankInGame(game, records)) {
+    for (const { record, rank } of rankInGame(game, students)) {
       const row = table.get(record.authorId) ?? { authorId: record.authorId, classNo: record.classNo, points: 0, ranks: [] };
       const points = POINTS_BY_RANK[rank - 1] ?? 0;
       row.points += points;
@@ -99,7 +101,7 @@ export function rankClasses(
     if (row.points > 0) cls.players += 1;
   }
   for (const game of games) {
-    const firstClasses = new Set(rankInGame(game, records).filter((x) => x.rank === 1).map((x) => x.record.classNo));
+    const firstClasses = new Set(rankInGame(game, records.filter((r) => !isTeacherSeat(r.authorId))).filter((x) => x.rank === 1).map((x) => x.record.classNo));
     for (const c of firstClasses) {
       const cls = table.get(c);
       if (cls) cls.firsts += 1;
@@ -108,7 +110,7 @@ export function rankClasses(
   return [...table.values()].sort((a, b) => b.points - a.points || b.firsts - a.firsts || a.classNo - b.classNo);
 }
 
-/** 30번 = 교사 임시 좌석 (10130·10230·10330·10430). 순위표·학급 총합에는 넣고 「선생님」으로 보이며, 개인 시상에서는 뺀다 */
+/** 30번 = 교사 임시 좌석 (10130·10230·10330·10430). 게임별 TOP5 에만 「선생님」으로 보이고, 개인점수·학급 총합·시상에서는 뺀다 (12/16 교사) */
 export function isTeacherSeat(studentId: string): boolean {
   return /^1\d\d30$/.test(studentId);
 }

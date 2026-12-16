@@ -56,7 +56,7 @@ async function loadContestRecords(games: ContestGame[]) {
   );
   const names = await studentNameMap(rows.map((row) => row.authorId));
   const records: ContestRecord[] = rows.flatMap((row) => {
-    // 12/16 교사 "다 보여주세요": 30번(교사 임시 좌석) 기록도 그 반 기록으로 넣는다
+    // 30번(교사 임시 좌석) 기록도 모은다. 개인점수·학급 총합은 class-rank 에서 빼고(12/16 교사 "합산 X"), 시상은 gameAwards 에서 뺀다
     if (isTeacherSeat(row.authorId)) {
       return [{ artifactId: row.artifactId, authorId: row.authorId, score: row.practiceBest ?? 0, classNo: seatClass(row.authorId), at: row.practiceAt ?? 0, plays: row.plays }];
     }

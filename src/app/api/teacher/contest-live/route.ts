@@ -75,12 +75,12 @@ export async function GET(request: Request) {
       };
     });
 
-    // 반별 - 학급 총합 + 참여 학생 수(대표 게임을 하나라도 연 학생)
+    // 반별 - 학급 총합 + 참여 학생 수(대표 게임을 하나라도 연 학생). 30번(선생님)은 반별에서 뺀다 (12/16 교사)
     const ranking = await classLeaderboard(candidates.map((row) => ({ artifactId: row.artifact.id, ownerId: row.artifact.studentId })));
     const classes = ranking.map((row) => {
-      const players = new Set(rows.filter((r) => classOf(r.authorId) === row.classNo && Number(r.authorId.slice(-2)) < 90).map((r) => r.authorId));
+      const players = new Set(rows.filter((r) => classOf(r.authorId) === row.classNo && Number(r.authorId.slice(-2)) < 90 && !isTeacherSeat(r.authorId)).map((r) => r.authorId));
       const live = new Set(
-        rows.filter((r) => classOf(r.authorId) === row.classNo && now - lastOf(r) < LIVE_MS).map((r) => r.authorId),
+        rows.filter((r) => classOf(r.authorId) === row.classNo && now - lastOf(r) < LIVE_MS && !isTeacherSeat(r.authorId)).map((r) => r.authorId),
       );
       return { ...row, players: players.size, playingNow: live.size };
     });

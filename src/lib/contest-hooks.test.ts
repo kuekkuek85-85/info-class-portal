@@ -127,3 +127,22 @@ test("동점 가르기는 개인점수에도 들어간다 (먼저 낸 사람 10�
   ]);
   assert.deepEqual(rows.map((x) => [x.authorId, x.points]), [["10301", 10], ["10201", 9]]);
 });
+
+test("30번(선생님) 기록은 개인점수·학급 총합에서 빠지고, 학생끼리만 등수를 매긴다", () => {
+  const games = [{ artifactId: "g", ownerId: "10101" }];
+  const records = [
+    { artifactId: "g", authorId: "10430", score: 999, classNo: 4, at: 1 }, // 선생님 - 빠진다
+    { artifactId: "g", authorId: "10201", score: 50, classNo: 2, at: 2 }, // 학생 1등 10점
+    { artifactId: "g", authorId: "10402", score: 40, classNo: 4, at: 3 }, // 학생 2등 9점
+  ];
+  const by = Object.fromEntries(personalPoints(games, records).map((r) => [r.authorId, r.points]));
+  assert.equal(by["10430"], undefined);
+  assert.equal(by["10201"], 10);
+  assert.equal(by["10402"], 9);
+  const classes = Object.fromEntries(rankClasses(games, records).map((r) => [r.classNo, r]));
+  assert.equal(classes[4].points, 9);
+  assert.equal(classes[4].firsts, 0);
+  assert.equal(classes[2].firsts, 1);
+  // 게임별 순위(TOP5)에는 그대로 남는다
+  assert.equal(rankInGame(games[0], records)[0].record.authorId, "10430");
+});

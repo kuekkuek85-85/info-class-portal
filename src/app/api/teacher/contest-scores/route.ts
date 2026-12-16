@@ -11,7 +11,7 @@ import { TEACHER_AUTHOR_ID } from "@/lib/types";
  * 반대항전 점수표 (39차, 교사 전용, 12/16 교사: "누가 어떤 게임을 몇 점을 했는지는 최종 저도 알아야").
  * 1~4반 대표 게임에 남은 최고 기록(artifactFeedbacks.practiceBest)을 학생·게임 한 줄씩 모은다.
  * 순위판에서 빠지는 기록(만든 학생, 90번 이상 테스트 좌석)도 표에는 보이고 「순위 제외」로 표시한다.
- * 30번(교사 임시 좌석)은 12/16 교사 결정으로 순위에 들어가고 이름은 「선생님」.
+ * 30번(교사 임시 좌석)은 이름 「선생님」, 개인점수·학급 총합에 넣지 않아 「합산 제외」(12/16 교사).
  */
 const ACTIVITY_ID = "game-upgrade";
 
@@ -38,7 +38,9 @@ export async function GET() {
           ? "선생님"
           : row.authorId === ownerId
             ? "만든 학생"
-            : !isTeacherSeat(row.authorId) && (seat >= 90 || student?.temporary)
+            : isTeacherSeat(row.authorId)
+              ? "합산 제외"
+              : seat >= 90 || student?.temporary
               ? "테스트 좌석"
               : "";
       return {
