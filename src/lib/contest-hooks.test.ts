@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { CONTEST_HOOKS, contestAnswers, withContestHook } from "./contest-hooks.ts";
+import { CONTEST_HOOKS, buttonsScript, contestAnswers, withContestHook } from "./contest-hooks.ts";
 import { AWARD_PLACES, compareRecords, isTeacherSeat, placeRecords, personalPoints, rankClasses, rankInGame, seatClass, withPlaces } from "./class-rank.ts";
 
 test("30번은 교사 임시 좌석, 반은 학번 가운데 두 자리", () => {
@@ -145,4 +145,14 @@ test("30번(선생님) 기록은 개인점수·학급 총합에서 빠지고, �
   assert.equal(classes[2].firsts, 1);
   // 게임별 순위(TOP5)에는 그대로 남는다
   assert.equal(rankInGame(games[0], records)[0].record.authorId, "10430");
+});
+
+test("여러 키 버튼(덩크)은 누를 때 차례로, 뗄 때 거꾸로 보내고, 게임 전용 화면 맞춤은 터치 화면에서만", () => {
+  const script = buttonsScript([["덩크", "Shift+d+w", "ShiftLeft+KeyD+KeyW"]]);
+  assert.match(script, /\["덩크",\[\["Shift","ShiftLeft",16\],\["d","KeyD",68\],\["w","KeyW",87\]\]\]/);
+  assert.match(script, /slice\(\)\.reverse\(\)/);
+  const html = withContestHook("game-upgrade__10201", "<html><body>x</body></html>");
+  assert.match(html, /@media \(pointer: coarse\), \(hover: none\)\{body\{padding:8px!important\}/);
+  // 10226 은 레벨 카드를 눌러 고른다 (레벨1 버튼 없음)
+  assert.ok(!CONTEST_HOOKS["game-upgrade__10226"].mobile.buttons?.some(([label]) => label === "레벨1"));
 });

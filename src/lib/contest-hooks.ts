@@ -26,13 +26,14 @@ export type ContestScore =
     }
   | { kind: "native" };
 
-/** [버튼 글자, key, code] */
+/** [버튼 글자, key, code]. 여러 키를 함께 누르는 버튼은 + 로 잇는다 (예: "Shift+d+w", "ShiftLeft+KeyD+KeyW", 누를 때 차례로 keydown, 뗄 때 거꾸로 keyup) */
 export type TouchKey = readonly [label: string, key: string, code: string];
 
 export interface ContestHook {
   title: string;
   score: ContestScore;
-  mobile: { fit?: boolean; pointerFix?: boolean; buttons?: readonly TouchKey[] };
+  /** css: 터치 화면에서만 덧붙이는 이 게임 전용 화면 맞춤 (12/16 휴대폰 점검) */
+  mobile: { fit?: boolean; pointerFix?: boolean; buttons?: readonly TouchKey[]; css?: string };
   /** 휴대폰 플레이 판단 (보고용) */
   phone: string;
 }
@@ -88,8 +89,17 @@ export const CONTEST_HOOKS: Record<string, ContestHook> = {
       over: "!document.getElementById('gameOverOverlay').classList.contains('hidden')",
       score: "document.getElementById('finalScore').textContent.replace(/[^0-9]/g, '')",
     },
-    mobile: { fit: true, buttons: [["점프", " ", "Space"], ["웅크리기", "Shift", "ShiftLeft"]] },
-    phone: "터치 버튼 추가(점프·웅크리기), 다시 하기는 화면 단추",
+    mobile: {
+      fit: true,
+      buttons: [["점프", " ", "Space"], ["웅크리기", "Shift", "ShiftLeft"]],
+      // 12/16 휴대폰 점검: 좁은 화면에서 시작·끝 안내가 게임 칸보다 커서 시작 단추가 가려졌다
+      css:
+        "body{padding:8px!important}h1{font-size:1.3rem!important}.controls-hint{display:none}.overlay{padding:6px!important}" +
+        ".overlay h2{font-size:1.05rem!important;margin-bottom:2px!important}.overlay p{font-size:.7rem!important;line-height:1.3!important;margin-bottom:6px!important}" +
+        ".stats-box{padding:4px 8px!important;gap:8px!important;margin-bottom:6px!important}.stat-item strong{font-size:.95rem!important}.stat-item span{font-size:.65rem!important}" +
+        "button.btn-primary{padding:7px 14px!important;font-size:.85rem!important}",
+    },
+    phone: "터치 버튼 추가(점프·웅크리기), 다시 하기는 화면 단추, 좁은 화면 안내 줄임",
   },
   /*
    * 체스는 점수가 없다. AI 대전이 끝나면(체크메이트·스테일메이트·50수·무승부 수락) 점수를 만든다:
@@ -141,8 +151,9 @@ export const CONTEST_HOOKS: Record<string, ContestHook> = {
   "game-upgrade__10118": {
     title: "수능냥이 찾기",
     score: { kind: "watch", over: "gameState === 'GAMEOVER'", score: "score" },
-    mobile: { fit: true, pointerFix: true },
-    phone: "화면 터치",
+    // 12/16 휴대폰 점검: 시작 안내 상자가 최소 480px 라 좁은 화면에서 양옆 글자가 잘렸다
+    mobile: { fit: true, pointerFix: true, css: "#center-message{min-width:0!important;width:94%!important;padding:12px!important;gap:8px!important}" },
+    phone: "화면 터치, 좁은 화면 안내 상자 맞춤",
   },
   "game-upgrade__10106": {
     title: "2^64",
@@ -166,8 +177,16 @@ export const CONTEST_HOOKS: Record<string, ContestHook> = {
   "game-upgrade__10103": {
     title: "할리갈리 게임",
     score: { kind: "native" },
-    mobile: { fit: true, buttons: [["종 치기", " ", "Space"]] },
-    phone: "터치 버튼 추가(종 치기)",
+    mobile: {
+      fit: true,
+      buttons: [["종 치기", " ", "Space"]],
+      // 12/16 휴대폰 점검: 게임 설정 창의 칸들이 한 줄에 안 들어가 옆으로 밀렸다
+      css:
+        "#game-container{padding:6px!important}.modal{padding:6px!important}.modal-content{width:100%!important;padding:8px!important}" +
+        ".modal-content .row{display:flex!important;flex-wrap:wrap!important;justify-content:center!important;gap:6px!important}" +
+        ".modal-content input,.modal-content select{max-width:46%!important;font-size:14px!important}.modal-content button{font-size:13px!important}",
+    },
+    phone: "터치 버튼 추가(종 치기), 설정 창 좁은 화면 맞춤",
   },
   "game-upgrade__10119": {
     title: "농구 게이",
@@ -182,9 +201,11 @@ export const CONTEST_HOOKS: Record<string, ContestHook> = {
         ["드리블", "s", "KeyS"],
         ["슛", "f", "KeyF"],
         ["체력", "Shift", "ShiftLeft"],
+        // 덩크 = 덩크 존에서 Shift+D 를 누른 채 W. 한 번에 눌러 주는 버튼 (12/16)
+        ["덩크", "Shift+d+w", "ShiftLeft+KeyD+KeyW"],
       ],
     },
-    phone: "터치 버튼 추가(7개), 덩크처럼 두 키를 함께 누르는 기술은 어려움",
+    phone: "터치 버튼 추가(8개), 덩크 존에서 「덩크」 한 번으로 덩크",
   },
   "game-upgrade__10208": {
     title: "kdo야구게임",
@@ -204,9 +225,10 @@ export const CONTEST_HOOKS: Record<string, ContestHook> = {
     mobile: {
       fit: true,
       pointerFix: true,
-      buttons: [["시작", " ", "Space"], ["레벨1", "1", "Digit1"], LEFT, RIGHT, ["점프", "ArrowUp", "ArrowUp"], ["대시", "e", "KeyE"], ["베기", "j", "KeyJ"]],
+      // 12/16 휴대폰 점검: 레벨 카드(1~8)를 손가락으로 누르면 바로 시작된다 (좌표 보정). 「레벨1」 버튼은 1단계만 고르게 해서 뺐다
+      buttons: [["시작", " ", "Space"], LEFT, RIGHT, ["점프", "ArrowUp", "ArrowUp"], ["대시", "e", "KeyE"], ["베기", "j", "KeyJ"]],
     },
-    phone: "터치 버튼 추가(시작·레벨1·좌우·점프·대시·베기)",
+    phone: "터치 버튼 추가(시작·좌우·점프·대시·베기), 레벨 1~8 은 카드를 눌러 고른다",
   },
   "game-upgrade__10312": {
     title: "친구들과함께하는 UNO",
@@ -278,7 +300,12 @@ function keyCodeOf(code: string): number {
 
 /** 손가락 화면에서만 아래쪽에 키 버튼 줄을 띄운다. 누르는 동안 keydown, 떼면 keyup (document 로 보낸다) */
 export function buttonsScript(buttons: readonly TouchKey[]): string {
-  const data = JSON.stringify(buttons.map(([label, key, code]) => [label, key, code, keyCodeOf(code)]));
+  const data = JSON.stringify(
+    buttons.map(([label, key, code]) => {
+      const codes = code.split("+");
+      return [label, key.split("+").map((k, i) => [k, codes[i], keyCodeOf(codes[i])])];
+    }),
+  );
   return (
     "<script>/* 반대항전 터치 버튼 (교사 추가) */(function(){" +
     "var mm=function(q){return !!(window.matchMedia&&matchMedia(q).matches);};if(!(mm('(pointer: coarse)')||mm('(hover: none)')||(navigator.maxTouchPoints>0&&!mm('(pointer: fine)'))))return;" +
@@ -286,9 +313,9 @@ export function buttonsScript(buttons: readonly TouchKey[]): string {
     "bar.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:2147483647;display:flex;flex-wrap:wrap;justify-content:center;gap:6px;padding:6px;background:rgba(0,0,0,.35);touch-action:none;user-select:none;-webkit-user-select:none';" +
     "B.forEach(function(b){var el=document.createElement('button');el.type='button';el.textContent=b[0];" +
     "el.style.cssText='min-width:52px;height:52px;padding:0 10px;font-size:18px;font-weight:700;border-radius:12px;border:none;background:rgba(255,255,255,.92);color:#111';" +
-    "var down=false;function send(t){var ev=new KeyboardEvent(t,{key:b[1],code:b[2],bubbles:true,cancelable:true});" +
-    "try{Object.defineProperty(ev,'keyCode',{get:function(){return b[3];}});Object.defineProperty(ev,'which',{get:function(){return b[3];}});}catch(e){}" +
-    "document.dispatchEvent(ev);}" +
+    "var down=false;function send(t){(t==='keydown'?b[1]:b[1].slice().reverse()).forEach(function(k){var ev=new KeyboardEvent(t,{key:k[0],code:k[1],bubbles:true,cancelable:true});" +
+    "try{Object.defineProperty(ev,'keyCode',{get:function(){return k[2];}});Object.defineProperty(ev,'which',{get:function(){return k[2];}});}catch(e){}" +
+    "document.dispatchEvent(ev);});}" +
     "el.addEventListener('pointerdown',function(e){e.preventDefault();down=true;send('keydown');});" +
     "['pointerup','pointercancel','pointerleave'].forEach(function(t){el.addEventListener(t,function(e){e.preventDefault();if(down){down=false;send('keyup');}});});" +
     "bar.appendChild(el);});document.body.appendChild(bar);document.body.style.paddingBottom=(bar.offsetHeight+8)+'px';}" +
@@ -300,6 +327,7 @@ export function buttonsScript(buttons: readonly TouchKey[]): string {
 export function contestScripts(hook: ContestHook): string {
   return [
     hook.mobile.fit ? FIT_STYLE : "",
+    hook.mobile.css ? `<style>/* 반대항전 휴대폰 화면 맞춤 (교사 추가) */@media (pointer: coarse), (hover: none){${hook.mobile.css}}</style>` : "",
     hook.mobile.pointerFix ? POINTER_FIX_SCRIPT : "",
     hook.mobile.buttons?.length ? buttonsScript(hook.mobile.buttons) : "",
     hook.score.kind === "watch" ? watchScript(hook.score.over, hook.score.score, hook.score.track) : "",
