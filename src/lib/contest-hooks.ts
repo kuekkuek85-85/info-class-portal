@@ -124,8 +124,13 @@ export const CONTEST_HOOKS: Record<string, ContestHook> = {
   "game-upgrade__10308": {
     title: "똥피하기 업그레이드, 오리 사이 통과 게임",
     score: { kind: "watch", over: 'gameState === "GAMEOVER"', score: "score" },
-    mobile: { fit: true, buttons: [SPACE] },
-    phone: "터치 버튼 추가(스페이스), 화면 터치도 됨",
+    // 12/17 휴대폰 실제 플레이: 작은 화면(375x667)에서 세로 캔버스 아래쪽이 터치 버튼 줄에 가려졌다 → 화면 높이에 맞춰 줄임
+    mobile: {
+      fit: true,
+      buttons: [SPACE],
+      css: "body{padding:4px!important}h2{margin:4px 0!important;font-size:1.1rem!important}canvas{max-height:calc(100vh - 130px)!important;width:auto!important}",
+    },
+    phone: "터치 버튼 추가(스페이스), 화면 터치도 됨, 작은 화면 높이 맞춤",
   },
   "game-upgrade__10310": {
     title: "테트리스 (해적판)",
@@ -152,8 +157,16 @@ export const CONTEST_HOOKS: Record<string, ContestHook> = {
     title: "수능냥이 찾기",
     score: { kind: "watch", over: "gameState === 'GAMEOVER'", score: "score" },
     // 12/16 휴대폰 점검: 시작 안내 상자가 최소 480px 라 좁은 화면에서 양옆 글자가 잘렸다
-    mobile: { fit: true, pointerFix: true, css: "#center-message{min-width:0!important;width:94%!important;padding:12px!important;gap:8px!important}" },
-    phone: "화면 터치, 좁은 화면 안내 상자 맞춤",
+    // 12/17 실제 플레이: 위쪽 정보 글자가 줄어든 게임 화면을 덮고 아래는 빈 검은 칸 → 정보 줄을 게임 화면 위로 빼고 상자 높이를 맞춤
+    mobile: {
+      fit: true,
+      pointerFix: true,
+      css:
+        "#center-message{min-width:0!important;width:94%!important;padding:12px!important;gap:8px!important}" +
+        "#game-container{display:flex!important;flex-direction:column!important;height:auto!important;min-height:350px}" +
+        "#ui-overlay{position:static!important;order:-1;font-size:12px!important;padding:6px 8px;gap:6px}",
+    },
+    phone: "화면 터치, 좁은 화면 안내 상자·정보 줄 맞춤",
   },
   "game-upgrade__10106": {
     title: "2^64",
