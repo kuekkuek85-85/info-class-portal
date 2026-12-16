@@ -42,12 +42,13 @@ export function PollBars({
         return (
           <div key={i} className="flex flex-col gap-1">
             <div className="flex items-baseline justify-between gap-2 t-body-sm">
-              <span className={right ? "font-bold" : ""}>
+              <span className={`min-w-0 break-keep ${right ? "font-bold" : ""}`}>
                 {LETTERS[i]}. {c}
                 {right ? " (정답)" : ""}
-                {mine === i ? " - 나" : ""}
+                {mine === i ? " (내 선택)" : ""}
               </span>
-              <span className="font-semibold tabular-nums">
+              {/* 휴대폰 폭에서 "14명 · 74%" 가 두 줄로 쪼개지지 않게 */}
+              <span className="shrink-0 whitespace-nowrap font-semibold tabular-nums">
                 {n}명 · {pct}%
               </span>
             </div>
