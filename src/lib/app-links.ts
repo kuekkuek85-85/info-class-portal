@@ -84,6 +84,11 @@ export function collectAppLinks(
   // 학생이 「내 앱 최종 확인」에서 확정(맞아요·새 링크)했으면 build_url 이 가장 최신이다
   const confirmed = String((answers ?? {}).app_confirm ?? "");
   if (confirmed === "ok" || confirmed === "new") keyDates = { ...keyDates, build_url: "9999-12-31" };
+  // 교사가 직접 받아 넣어 준 링크(teacher_app_url, 12/16)도 가장 최신으로 본다.
+  // 학생이 그 뒤 팝업에서 새 링크를 내면 같은 날짜에서 build_url 이 앞선다(KEY_FIRST).
+  if (String((answers ?? {}).teacher_app_url ?? "").trim()) {
+    keyDates = { ...keyDates, teacher_app_url: "9999-12-31" };
+  }
   for (const [key, value] of Object.entries(answers ?? {})) {
     // 안내 칸·동료평가·발표 슬라이드(앱이 아니라 발표 자료)는 뺀다
     if (key.startsWith("_") || key.startsWith("pe_") || NOT_APP_KEYS.has(key)) continue;
