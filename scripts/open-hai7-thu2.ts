@@ -95,8 +95,8 @@ async function main(): Promise<void> {
     focusExempt: Array.from(new Set([...((p.focusExempt as string[] | undefined) ?? []), "mood"])),
     // 12/16 교사: 게시 링크 문제 3명(김선호·김도현·임주완)은 7차시 추첨에서 빼고 8차시 맨 앞에 뽑는다
     presentExcludeIds: ["10203", "10305", "10424"],
-    // 12/16 교사: 김도현 게시 링크가 다른 사람에게 안 열림. 확인 대신 새 링크 칸을 띄운다
-    appLinkRecheckIds: ["10305"],
+    // 링크 다시 받기 대상 없음 (12/16 김도현은 교사가 다시 열어 보니 잘 열림). --force 때 옛 값을 비우려고 빈 배열로 둔다
+    appLinkRecheckIds: [],
   };
 
   const ref = db.collection("classSessions").doc(SESSION_ID);
