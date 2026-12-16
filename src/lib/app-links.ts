@@ -93,14 +93,7 @@ export function collectAppLinks(
       found.push({ url, kind, key, date: keyDates[key] ?? "" });
     }
   }
-  // 최신 → 같은 날이면 제출 칸(build_url·deploy_url) 먼저 → 종류(게시 > 보기 > 편집)
-  found.sort((a, b) => {
-    if (a.date !== b.date) return a.date < b.date ? 1 : -1;
-    const ka = KEY_FIRST.has(a.key) ? 0 : 1;
-    const kb = KEY_FIRST.has(b.key) ? 0 : 1;
-    if (ka !== kb) return ka - kb;
-    return TIER[a.kind] - TIER[b.kind];
-  });
+  found.sort(byFreshness);
   const seen = new Set<string>();
   return found.filter((c) => {
     const k = sameKey(c.url);
@@ -108,6 +101,53 @@ export function collectAppLinks(
     seen.add(k);
     return true;
   });
+}
+
+/** 최신 → 같은 날이면 제출 칸(build_url·deploy_url) 먼저 → 종류(게시 > 보기 > 편집) */
+function byFreshness(a: AppLinkCandidate, b: AppLinkCandidate): number {
+  if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+  const ka = KEY_FIRST.has(a.key) ? 0 : 1;
+  const kb = KEY_FIRST.has(b.key) ? 0 : 1;
+  if (ka !== kb) return ka - kb;
+  return TIER[a.kind] - TIER[b.kind];
+}
+
+const SHORT_RE = /\/\/(?:www\.)?canva\.link\//i;
+const shortCache = new Map<string, { kind: AppLinkKind | null; at: number }>();
+
+/**
+ * canva.link 짧은 주소가 실제로 어디로 가는지 본다 (12/16 목2기 측정).
+ *
+ * canva.link 는 캔바 [공유] 버튼이 만드는 짧은 주소라, 게시된 앱이 아니라 **편집 화면**
+ * (canva.com/design/.../edit)으로 넘어가는 것이 섞여 있었다. 주소만 보고는 알 수 없어서
+ * 서버가 한 번 열어 넘어가는 곳(Location)을 보고 종류를 다시 정한다. 못 열면 그대로 둔다.
+ * 학생 정보는 싣지 않고 주소만 요청한다.
+ */
+export async function resolveShortLinkKind(url: string): Promise<AppLinkKind | null> {
+  if (!SHORT_RE.test(url)) return kindOf(url);
+  const hit = shortCache.get(url);
+  if (hit && Date.now() - hit.at < 6 * 60 * 60 * 1000) return hit.kind;
+  let kind: AppLinkKind | null = "published";
+  try {
+    const res = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(3000) });
+    const loc = res.headers.get("location") ?? "";
+    if (loc) kind = kindOf(loc) ?? (/canva\.com\/(login|signup)/i.test(loc) ? "editor" : "published");
+  } catch {
+    return "published";
+  }
+  shortCache.set(url, { kind, at: Date.now() });
+  return kind;
+}
+
+/** 후보 중 canva.link 를 실제 종류로 바꾸고 다시 줄 세운다 */
+export async function resolveShortLinks(candidates: AppLinkCandidate[]): Promise<AppLinkCandidate[]> {
+  if (!candidates.some((c) => SHORT_RE.test(c.url))) return candidates;
+  const out = await Promise.all(
+    candidates.map(async (c) =>
+      SHORT_RE.test(c.url) ? { ...c, kind: (await resolveShortLinkKind(c.url)) ?? c.kind } : c,
+    ),
+  );
+  return out.sort(byFreshness);
 }
 
 /** 대표 앱 링크: 열리는 것(게시·보기) 중 가장 최신. 없으면 null */

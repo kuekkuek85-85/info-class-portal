@@ -2,7 +2,7 @@ import "server-only";
 
 import { FieldPath, FieldValue, type Query } from "firebase-admin/firestore";
 
-import { collectAppLinks, keyDatesFrom, type AppLinkCandidate } from "./app-links";
+import { collectAppLinks, keyDatesFrom, resolveShortLinks, type AppLinkCandidate } from "./app-links";
 import { dateKeyKST } from "./datetime";
 import { db } from "./firebase-admin";
 import { pickSeat, type SeatMap, type SeatPick } from "./name-entry";
@@ -1778,7 +1778,7 @@ export async function appLinksOf(
   const mine = rows.filter((r) =>
     groupKey ? String(r.sessionId).endsWith(`__${groupKey}`) : String(r.sessionId).includes("__hai-"),
   );
-  return collectAppLinks(ans, keyDatesFrom(mine as { date?: string; answeredKeys?: string[] }[]));
+  return resolveShortLinks(collectAppLinks(ans, keyDatesFrom(mine as { date?: string; answeredKeys?: string[] }[])));
 }
 
 // ------------------------------------------------------------------- 감정

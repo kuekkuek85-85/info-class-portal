@@ -1,5 +1,5 @@
 import { deviceKey, fail, guard, ok, rateLimit, readJson } from "@/lib/api";
-import { bestAppLink } from "@/lib/app-links";
+import { bestAppLink, resolveShortLinkKind } from "@/lib/app-links";
 import {
   appLinksOf,
   ensureArtifact,
@@ -284,7 +284,15 @@ export async function POST(request: Request) {
           body.linkPrompt === true &&
           (session.appLinkConfirm === true || (session.linkPromptStudentIds ?? []).includes(me.studentId));
         if (key === "build_url" && !allowed.has(key) && popupAllowed) {
-          answers[key] = normalizeUrl(String(value ?? "")).slice(0, 1000);
+          const link = normalizeUrl(String(value ?? "")).slice(0, 1000);
+          // canva.link 짧은 주소가 편집 화면으로 가면 친구·선생님이 못 연다. 게시 링크를 다시 받는다
+          if (link && (await resolveShortLinkKind(link)) === "editor") {
+            return fail(
+              "invalid_input",
+              "이 링크는 캔바 편집 화면으로 열려서 친구들이 못 봐요. 캔바에서 [게시]를 눌러 나온 링크를 넣어 주세요.",
+            );
+          }
+          answers[key] = link;
           continue;
         }
         if (key === "app_confirm" && popupAllowed) {
