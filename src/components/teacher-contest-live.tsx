@@ -8,7 +8,7 @@ import { launchPlayWindow } from "@/lib/play-launch";
 import { usePolled } from "@/lib/use-polled";
 
 /**
- * 반대항전 실시간 플레이 현황 (39차, 교사 전용). 12초마다 다시 읽는다.
+ * 반대항전 실시간 플레이 현황 (39차, 교사 전용). 30초마다 다시 읽는다.
  * 학생별(이 반 출석 전원) · 게임별(1~4반 대표 게임) · 반별(반대항 점수·참여 수).
  */
 type Student = {
@@ -34,7 +34,7 @@ function clock(at: number): string {
 const n = (v: number | null) => (v === null ? "-" : v.toLocaleString());
 
 export function TeacherContestLive({ sessionId }: { sessionId: string }) {
-  const { data, error } = usePolled<Data>(`/api/teacher/contest-live?sessionId=${sessionId}`, 12_000);
+  const { data, error } = usePolled<Data>(`/api/teacher/contest-live?sessionId=${sessionId}`, 30_000);
   const [tab, setTab] = useState<"students" | "games" | "classes">("students");
   const [notice, setNotice] = useState("");
   const stopPlay = useRef<(() => void) | null>(null);
@@ -48,7 +48,8 @@ export function TeacherContestLive({ sessionId }: { sessionId: string }) {
     stopPlay.current = launchPlayWindow(loaded);
     setNotice(stopPlay.current ? "" : POPUP_BLOCKED_NOTICE);
   }
-  if (error) return <p className="t-body-sm">실시간 현황을 읽지 못했어요.</p>;
+  // 한 번 실패해도 이전 표는 그대로 두고 뒤에서 다시 묻는다
+  if (error && !data) return <p className="t-body-sm">실시간 현황을 읽지 못했어요.</p>;
   if (!data) return <p className="t-body-sm">실시간 현황 불러오는 중…</p>;
   const playing = data.students.filter((s) => s.now).length;
 

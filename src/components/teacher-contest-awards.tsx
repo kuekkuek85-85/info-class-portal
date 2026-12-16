@@ -20,8 +20,9 @@ function timeOf(at: number): string {
 }
 
 export function TeacherContestAwards() {
-  const { data, error } = usePolled<Data>("/api/teacher/contest-awards", 15_000);
-  if (error) return <p className="t-body-sm">시상 순위를 읽지 못했어요.</p>;
+  const { data, error } = usePolled<Data>("/api/teacher/contest-awards", 30_000);
+  // 한 번 실패해도 이전 표는 그대로 두고 뒤에서 다시 묻는다
+  if (error && !data) return <p className="t-body-sm">시상 순위를 읽지 못했어요.</p>;
   if (!data) return null;
   const top = data.classes[0];
   const winners = data.classes.filter((c) => top && c.points === top.points && c.points > 0);

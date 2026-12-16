@@ -50,7 +50,10 @@ export function ClassRankBoard({ refreshKey = 0 }: { refreshKey?: number }) {
   const [games, setGames] = useState(0);
   const [tick, setTick] = useState(0);
   useEffect(() => {
-    const id = window.setInterval(() => setTick((n) => n + 1), 30_000);
+    // 12/16 부하 대응: 60초마다, 탭이 숨겨져 있으면 건너뛴다
+    const id = window.setInterval(() => {
+      if (!document.hidden) setTick((n) => n + 1);
+    }, 60_000);
     return () => window.clearInterval(id);
   }, []);
   useEffect(() => {

@@ -66,7 +66,8 @@ export function TeacherContestScores() {
     URL.revokeObjectURL(url);
   }
 
-  if (error) return <p className="t-body-sm">반대항전 점수표를 읽지 못했어요.</p>;
+  // 한 번 실패해도 이전 표는 그대로 두고 뒤에서 다시 묻는다
+  if (error && !data) return <p className="t-body-sm">반대항전 점수표를 읽지 못했어요.</p>;
   if (!data) return null;
   const gameOptions = [...new Set(data.records.map(gameKey))].sort();
 

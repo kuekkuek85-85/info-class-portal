@@ -13,6 +13,7 @@ import {
   type ContestRecord,
 } from "@/lib/class-rank";
 import { TEACHER_AUTHOR_ID } from "@/lib/types";
+import { cached } from "@/lib/ttl-cache";
 
 /**
  * 38차 게임별 연습 순위표 (피드백 17, 12/11 교사 결정: 실명).
@@ -41,7 +42,12 @@ function seatNumber(studentId: string): number {
 }
 
 /** 1~4반 대표 게임의 점수 기록 (교사 본 좌석·테스트 좌석·임시 학생 제외, 30번은 그 반으로) */
-async function contestRecords(games: ContestGame[]) {
+function contestRecords(games: ContestGame[]) {
+  // 12/16 부하 대응: 학생 반대항 순위판·교사 시상·점수표가 같이 쓰는 기록 모음, 15초 공유
+  return cached(`contest:${games.map((g) => g.artifactId).join(",")}`, 15_000, () => loadContestRecords(games));
+}
+
+async function loadContestRecords(games: ContestGame[]) {
   const rows = (await listFeedbacksFor(games.map((g) => g.artifactId))).filter(
     (row) =>
       typeof row.practiceBest === "number" &&
@@ -117,7 +123,9 @@ export async function practiceLeaderboard(
   meId: string | null,
   topN = 5,
 ): Promise<Leaderboard> {
-  const rows = (await listFeedbacksFor([artifactId])).filter(
+  // 12/16 부하 대응: 게임 창마다 12초쯤 다시 읽어도 같은 게임 기록은 10초 동안 한 번만 읽는다
+  const all = await cached(`board:${artifactId}`, 10_000, () => listFeedbacksFor([artifactId]));
+  const rows = all.filter(
     (row) =>
       row.artifactId === artifactId &&
       typeof row.practiceBest === "number" &&
@@ -125,7 +133,7 @@ export async function practiceLeaderboard(
       row.authorId !== TEACHER_AUTHOR_ID &&
       seatNumber(row.authorId) < 90,
   );
-  const names = await studentNameMap(rows.map((row) => row.authorId));
+  const names = await cached(`board-names:${artifactId}:${rows.length}`, 60_000, () => studentNameMap(rows.map((row) => row.authorId)));
   const ranked = placeRecords(
     rows
       .filter((row) => {
