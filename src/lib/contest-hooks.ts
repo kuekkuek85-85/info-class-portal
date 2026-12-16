@@ -104,17 +104,23 @@ export const CONTEST_HOOKS: Record<string, ContestHook> = {
   /*
    * 체스는 점수가 없다. AI 대전이 끝나면(체크메이트·스테일메이트·50수·무승부 수락) 점수를 만든다:
    * 체크메이트로 이기면 1000점 + (내 기물 - AI 기물 + 39) × 10. 기물 값 퀸9 룩5 비숍3 나이트3 폰1.
+   * 체크메이트로 지면 (내 기물 - AI 기물 + 39) × 10. 무승부(스테일메이트·50수·무승부 수락)는 0점이라 보내지 않는다(12/17 교사 지시).
    * 친구와 두기(pvp)는 기록하지 않는다.
    */
   "game-upgrade__10211": {
     title: "체스",
     score: {
       kind: "watch",
-      over: "gameOver === true && gameMode === 'ai'",
+      // 체크메이트로 끝난 판만 보낸다. 무승부는 0점이라 아예 보내지 않는다(0점 기록도 순위 점수를 받기 때문)
+      over:
+        "gameOver === true && gameMode === 'ai' && (function(){var k=findKing(turn,board);" +
+        "return !hasLegalMoves(turn,board)&&!!k&&isSquareAttacked(k,turn==='w'?'b':'w',board);})()",
       score:
         "(function(){var v={K:0,Q:9,R:5,B:3,N:3,P:1},m=0,a=0;for(var r=0;r<8;r++)for(var c=0;c<8;c++){var p=board[r][c];" +
         "if(!p)continue;if(p[0]==='w')m+=v[p[1]];else a+=v[p[1]];}var k=findKing('b',board);" +
         "var win=turn==='b'&&!hasLegalMoves('b',board)&&k&&isSquareAttacked(k,'w',board);" +
+        "var wk=findKing('w',board);var lose=turn==='w'&&!hasLegalMoves('w',board)&&wk&&isSquareAttacked(wk,'b',board);" +
+        "if(!win&&!lose)return 0;" +
         "return (win?1000:0)+Math.max(0,m-a+39)*10;})()",
     },
     mobile: { fit: true },
