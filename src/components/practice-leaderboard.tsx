@@ -95,6 +95,7 @@ export function ClassRankBoard({ refreshKey = 0 }: { refreshKey?: number }) {
       <p className="t-caption">
         대표 게임 {games}개마다 1~4반 전체 순위로 1등 10점 ~ 10등 1점을 받아요. 우리 반 모두의 점수를 더해 겨뤄요.
       </p>
+      <p className="t-caption font-semibold">다른 반 기록에 따라 점수가 바뀌어요. 최종 순위는 금요일 수업 뒤에 정해져요.</p>
     </div>
   );
 }
