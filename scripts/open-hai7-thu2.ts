@@ -95,6 +95,8 @@ async function main(): Promise<void> {
     focusExempt: Array.from(new Set([...((p.focusExempt as string[] | undefined) ?? []), "mood"])),
     // 12/16 교사: 게시 링크 문제 3명(김선호·김도현·임주완)은 7차시 추첨에서 빼고 8차시 맨 앞에 뽑는다
     presentExcludeIds: ["10203", "10305", "10424"],
+    // 12/16 교사: 김도현 게시 링크가 다른 사람에게 안 열림. 확인 대신 새 링크 칸을 띄운다
+    appLinkRecheckIds: ["10305"],
   };
 
   const ref = db.collection("classSessions").doc(SESSION_ID);

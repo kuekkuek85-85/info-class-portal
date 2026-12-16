@@ -2258,6 +2258,8 @@ export interface ClassSession {
   presentExcludeIds?: string[];
   /** 라이브 발표 [추첨]에서 접속해 있으면 맨 앞 순서를 줄 학번 (지난 시간에 미룬 학생) */
   presentFirstIds?: string[];
+  /** 앱 링크가 다른 사람에게 안 열리는 학번 (12/16). 새 링크를 낼 때까지 팝업이 새 링크 칸으로 뜬다 */
+  appLinkRecheckIds?: string[];
   /** 진도 체크 팝업 설정 (도우미 선발 속도 체크). 없으면 팝업 없음 (ProgressChecks) */
   progressChecks?: ProgressChecks;
 

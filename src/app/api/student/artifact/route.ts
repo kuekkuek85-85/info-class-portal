@@ -148,9 +148,14 @@ export async function GET(request: Request) {
       }
     }
 
+    // 교사가 "안 열리는 링크"로 표시한 학생(12/16): 새 링크(app_confirm=new)를 낼 때까지 팝업이 새 링크 칸으로 뜬다
+    const appLinkRecheck =
+      (session.appLinkRecheckIds ?? []).includes(me.studentId) && String(answers.app_confirm ?? "") !== "new";
+
     return ok({
       carried,
       appLink,
+      appLinkRecheck,
       artifact: {
         id: artifact.id,
         place: artifact.place,
@@ -282,7 +287,9 @@ export async function POST(request: Request) {
         // 팝업으로 막 낸 새 링크를 덮지 않게 하려는 것이다.
         const popupAllowed =
           body.linkPrompt === true &&
-          (session.appLinkConfirm === true || (session.linkPromptStudentIds ?? []).includes(me.studentId));
+          (session.appLinkConfirm === true ||
+            (session.linkPromptStudentIds ?? []).includes(me.studentId) ||
+            (session.appLinkRecheckIds ?? []).includes(me.studentId));
         if (key === "build_url" && !allowed.has(key) && popupAllowed) {
           const link = normalizeUrl(String(value ?? "")).slice(0, 1000);
           // canva.link 짧은 주소가 편집 화면으로 가면 친구·선생님이 못 연다. 게시 링크를 다시 받는다

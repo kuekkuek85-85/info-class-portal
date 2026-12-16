@@ -48,6 +48,8 @@ export function LinkPromptModal({ sessionId, studentId, promptIds, confirmAll }:
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // 교사가 "이 링크는 안 열린다"고 표시한 학생(session.appLinkRecheckIds): 확인 대신 새 링크 칸
+  const [blocked, setBlocked] = useState("");
   const startedRef = useRef(false);
 
   const doneKey = `linkPrompt:${sessionId}:${studentId}`;
@@ -70,6 +72,15 @@ export function LinkPromptModal({ sessionId, studentId, promptIds, confirmAll }:
         const result = await res.json();
         link = String(result?.appLink?.url ?? "");
         const answered = String(result?.artifact?.answers?.app_confirm ?? "");
+        if (result?.appLinkRecheck) {
+          // 새 링크를 낼 때까지 매번 뜬다
+          if (!alive) return;
+          setBlocked(link);
+          setFound("");
+          setMode("input");
+          setOpen(true);
+          return;
+        }
         if (confirmAll) {
           // 이미 확인했으면 다시 묻지 않는다
           if (answered === "ok" || answered === "new") return;
@@ -127,12 +138,15 @@ export function LinkPromptModal({ sessionId, studentId, promptIds, confirmAll }:
 
   function submitNew() {
     const trimmed = value.trim();
-    const problem = linkProblem(trimmed);
+    const problem =
+      blocked && trimmed.replace(/^https?:\/\//i, "").replace(/\/+$/, "") === blocked.replace(/^https?:\/\//i, "").replace(/\/+$/, "")
+        ? "이 링크는 다른 사람이 열 수 없어요. 캔바에서 [게시]를 다시 눌러 나온 새 링크를 넣어 주세요."
+        : linkProblem(trimmed);
     if (problem) {
       setError(problem);
       return;
     }
-    void save({ build_url: trimmed, ...(confirmAll ? { app_confirm: "new" } : {}) });
+    void save({ build_url: trimmed, ...(confirmAll || blocked ? { app_confirm: "new" } : {}) });
   }
 
   if (!targeted || !open) return null;
@@ -192,7 +206,12 @@ export function LinkPromptModal({ sessionId, studentId, promptIds, confirmAll }:
         ) : (
           <>
             <div className="flex flex-col gap-1 pr-6">
-              <p className="t-headline">{found ? "새 앱 링크를 내 주세요" : "앱 게시 링크를 제출해 주세요"}</p>
+              <p className="t-headline">{found || blocked ? "새 앱 링크를 내 주세요" : "앱 게시 링크를 제출해 주세요"}</p>
+              {blocked && (
+                <p className="t-body-sm rounded-md bg-pink px-3 py-2">
+                  지금 낸 링크는 다른 사람이 열 수 없어요. 캔바에서 [게시]를 다시 눌러 링크를 내 주세요.
+                </p>
+              )}
               <p className="t-body-sm text-muted">
                 캔바에서 내 앱을 열고 [게시]를 눌러 나온 링크를 붙여넣어요. 편집 링크는 친구가 못 열어요.
               </p>
