@@ -242,7 +242,7 @@ const WORKSHEET = [
   },
 ];
 
-const PHASE_ORDER = ["waiting", "wordquiz", "emotion", "build", "problem", "gallery", "recheck", "grill", "reflection"];
+const PHASE_ORDER = ["waiting", "wordquiz", "emotion", "build", "grill", "problem", "gallery", "recheck", "reflection"];
 const PHASE_LABELS: Record<string, string> = {
   emotion: "회복탄력성 영상",
   build: "나의 강점과 한 문장",
