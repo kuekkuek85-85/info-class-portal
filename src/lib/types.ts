@@ -1508,6 +1508,16 @@ export interface ActivityContent {
    */
   drawBackground?: DrawBackground;
   /**
+   * 장소 고르기 없이 그리기(draw) 단계에서 바로 그림판을 띄우고, 안내(drawPrompt.body, secondDraw.body)를
+   * 그림판 위에 보여 준다. places 는 '그리기가 있는 차시' 판정에만 쓴다 (마음 톡톡 목2기 손그림 뇌구조).
+   */
+  drawSkipPlace?: boolean;
+  /**
+   * 감상 카드에서 그림판 그림(획·글자·장소)을 뺀다. 같은 통에 비공개 손그림(뇌구조)이 있는 차시가 켠다.
+   * 거르는 자리는 서버 갤러리 라우트라 응답에 아예 안 실린다 (마음 톡톡 목2기 관계와 나).
+   */
+  galleryHideDrawing?: boolean;
+  /**
    * 그리기(draw) 단계를 **손그림 대신 AI 이미지 생성**으로 바꾼다 (마음 톡톡 8회기 뇌구조).
    *
    * 켜면 draw 단계의 '그림 그리기' 탭이 DrawBoard 대신 뇌구조 이미지 패널을 띄운다. 학생이
@@ -1830,6 +1840,11 @@ export interface ActivityContent {
    * 지난 회기 통(mt-2026-2/3/5/6/7)에서 리허설 꼬리표(__rehearsal)는 걸러 낸다.
    */
   portfolio?: boolean;
+  /**
+   * 돌아보기에 띄울 수업 목록(통별 이름·순서). 적으면 **자기 분반이 실제로 한 수업**만 이 이름으로 띄운다.
+   * 안 적으면 지금까지처럼 회기 번호로 이름을 붙인다 (마음 톡톡 목2기는 회기 번호와 수업 순서가 다르다).
+   */
+  portfolioSections?: { activityId: string; heading: string; subhead: string }[];
   /**
    * 마음일기(마음 체크인 리포트) 단계를 연다 — 마음 톡톡 8회기(마지막).
    *

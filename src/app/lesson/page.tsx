@@ -78,6 +78,10 @@ export interface ActivityInfo {
   secondDraw?: { heading: string; body: string; title: string; background?: DrawBackground } | null;
   /** 포트폴리오(지난 회기 돌아보기)를 wrapmap 단계에 띄운다 (8회기 성찰) */
   portfolio?: boolean;
+    /** 돌아보기를 '8주·회기' 대신 '수업' 으로 부르는 차시 (portfolioSections) */
+    portfolioNamed?: boolean;
+    /** 장소 고르기 없이 바로 그림판 (안내는 그림판 위에) */
+    drawSkipPlace?: boolean;
   /** 마음일기(마음 체크인 리포트)를 mooddiary 단계에 띄운다 (8회기) */
   moodReport?: boolean;
   /** 활동지를 그리기 앞에 두는가. 안 오면 그리기가 앞 (지금까지의 차시) */
@@ -501,6 +505,7 @@ export default function LessonPage() {
     let cancelled = false;
     // 세션 내 불변 — 관문 판정용(중첩 async 안에서 data 가 null 로 넓어지는 것 방지)
     const moodEnabled = data.session.moodCheckEnabled;
+    const writeFirst = Boolean(data.session.activity?.worksheetFirst && data.session.activity?.drawSkipPlace);
 
     async function tick() {
       const response = await fetch("/api/student/phase");
@@ -522,7 +527,8 @@ export default function LessonPage() {
         next !== previousPhase.current &&
         (next === "draw" || next === "worksheet" || next === "gallery")
       ) {
-        setWorkTab(next);
+        // 적고 나서 그리는 손그림 차시는 활동지부터 편다 (장소 고르기가 없어 바로 빈 그림판이 뜨기 때문)
+        setWorkTab(next === "draw" && writeFirst ? "worksheet" : next);
       }
       /*
        * 따라가던 학생만 함께 넘어간다.
@@ -1745,7 +1751,7 @@ export default function LessonPage() {
         */}
         {!showDone && !inPresentation && viewPhase === "wrapmap" && session.activity?.portfolio && (
           <div className="mb-5">
-            <PortfolioView />
+            <PortfolioView named={session.activity.portfolioNamed === true} />
           </div>
         )}
 
@@ -1918,6 +1924,7 @@ export default function LessonPage() {
               initialTexts={graphArtifact.texts}
               initialRev={graphArtifact.saveRev}
               places={[]}
+              showPrompt={session.activity.drawSkipPlace}
               place=""
               year={session.activity.year}
               drawPrompt={{
@@ -1970,7 +1977,8 @@ export default function LessonPage() {
               initialStrokes={artifact.strokes}
               initialTexts={artifact.texts}
               initialRev={artifact.saveRev}
-              places={session.activity.places}
+              places={session.activity.drawSkipPlace ? [] : session.activity.places}
+              showPrompt={session.activity.drawSkipPlace}
               place={artifact.place}
               year={artifact.year}
               techExamples={session.activity.techExamples}

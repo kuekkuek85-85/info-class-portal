@@ -213,7 +213,7 @@ export const MT_DOMAINS: { name: string; competency: string; activities: { name:
       { name: "인생 그래프 그리기", keys: ["lifegraph_crisis"] },
       { name: "마음 건강을 지키는 실천 방법 세우기", keys: ["mh_practice"] },
       { name: "도움 요청할 곳 찾고 요청하는 말 연습하기", keys: ["mh_help_research", "mh_help_msg"] },
-      { name: "8주 활동 돌아보기", keys: ["portfolio"] },
+      { name: "수업 활동 돌아보기", keys: ["portfolio"] },
     ],
   },
 ];

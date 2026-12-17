@@ -1,7 +1,7 @@
 import { fail, guard, ok } from "@/lib/api";
 import { listAllSessions, listArtifactsByStudent, listReflectionsByStudent } from "@/lib/db";
 import { readStudentSession } from "@/lib/session";
-import type { Artifact, ClassSession, Stroke, TextItem, WorksheetQuestion } from "@/lib/types";
+import type { Artifact, ClassSession, DrawBackground, Stroke, TextItem, WorksheetQuestion } from "@/lib/types";
 
 /**
  * 포트폴리오 — 학생 '본인'의 지난 회기 활동을 **회기별 아코디언**으로 모은다 (마음 톡톡 8회기 성찰).
@@ -59,7 +59,7 @@ interface PortfolioSession {
   items: PortfolioItem[];
   reflections: { question: string; answer: string }[];
   /** 포털 내장 그림(힐링 스페이스 손그림) — 읽기 전용. 없으면 null */
-  drawing: { strokes: Stroke[]; texts: TextItem[]; title: string } | null;
+  drawing: { strokes: Stroke[]; texts: TextItem[]; title: string; background: DrawBackground | null } | null;
 }
 
 /** 회기 번호 라벨 — 마음 톡톡은 lessonNo 202~208 → "2회기"~"8회기" */
@@ -150,7 +150,10 @@ export async function GET() {
     ]);
 
     // 지금 수업 중인 회기(활동통)는 '지난' 돌아보기에서 뺀다
-    const currentActivityId = sessions.find((s) => s.id === me.sessionId)?.activity?.activityId ?? "";
+    const current = sessions.find((s) => s.id === me.sessionId);
+    const currentActivityId = current?.activity?.activityId ?? "";
+    // 이름표를 적은 차시는 자기 분반이 실제로 한 수업만, 적은 이름과 차례로 띄운다
+    const sections = current?.activity?.portfolioSections ?? [];
 
     /* ── 마음 톡톡 세션을 활동통(activityId)별로 묶는다 (한 통을 2·3회기가 나눠 쓰기도 한다) ── */
     const groups = new Map<string, ClassSession[]>();
@@ -160,6 +163,10 @@ export async function GET() {
       if (!activityId) continue;
       if (activityId.includes("__rehearsal") || activityId.includes("::")) continue;
       if (activityId === currentActivityId) continue; // 지난 것만
+      if (sections.length > 0) {
+        if (s.groupKey !== current?.groupKey || s.rehearsal || s.date > (current?.date ?? "")) continue;
+        if (!sections.some((x) => x.activityId === activityId)) continue;
+      }
       const list = groups.get(activityId) ?? [];
       list.push(s);
       groups.set(activityId, list);
@@ -220,6 +227,7 @@ export async function GET() {
               strokes: artifact.strokes as Stroke[],
               texts: (artifact.texts ?? []) as TextItem[],
               title: drawingTitle(groupSessions, String(artifact.place ?? "")),
+              background: groupSessions.find((s) => s.activity?.drawBackground)?.activity?.drawBackground ?? null,
             }
           : null;
 
@@ -231,10 +239,11 @@ export async function GET() {
       const rep = [...groupSessions].sort(
         (a, b) => (b.activity?.worksheet?.length ?? 0) - (a.activity?.worksheet?.length ?? 0),
       )[0];
+      const section = sections.find((x) => x.activityId === activityId);
       out.push({
         activityId,
-        heading,
-        subhead: topicOf(String(rep?.title ?? "")),
+        heading: section?.heading ?? heading,
+        subhead: section?.subhead ?? topicOf(String(rep?.title ?? "")),
         lessonNo: lessonNos[0] ?? 0,
         items,
         reflections: reflectionItems,
@@ -242,7 +251,8 @@ export async function GET() {
       });
     }
 
-    out.sort((a, b) => a.lessonNo - b.lessonNo);
+    const orderOf = (id: string) => sections.findIndex((x) => x.activityId === id);
+    out.sort((a, b) => (sections.length > 0 ? orderOf(a.activityId) - orderOf(b.activityId) : a.lessonNo - b.lessonNo));
 
     return ok({ sessions: out });
   });

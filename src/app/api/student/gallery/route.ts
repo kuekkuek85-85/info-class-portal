@@ -22,6 +22,7 @@ import {
   isVisible,
   publicIdOf,
   toCard,
+  withoutDrawing,
 } from "@/lib/gallery";
 import { readStudentSession } from "@/lib/session";
 import { fixedSince } from "@/lib/vibe-fixed";
@@ -216,6 +217,9 @@ export async function GET(request: Request) {
      * plan_* 등 개인 글·마음일기는 카드에 안 나간다. 캐릭터 감상(gallery 단계)과는 session.phase
      * 로 분기해 간섭하지 않는다(gallery 단계는 지금까지대로 galleryAnswerKeys=canva).
      */
+    // 비공개 손그림(뇌구조)이 같은 통에 있으면 카드에서 그림을 통째로 뺀다
+    const hideDrawing = session.activity?.galleryHideDrawing === true;
+    const cardOf: typeof toCard = (...args) => (hideDrawing ? withoutDrawing(toCard(...args)) : toCard(...args));
     const onHealing =
       session.activity?.healingGallery === true && session.phase === "wrapheal";
     /** 친구에게 보여줄 답 칸. 힐링 감상이면 빈 배열(그림만). 안 정했으면 전부 (galleryAnswerKeys) */
@@ -478,7 +482,7 @@ export async function GET(request: Request) {
           // 정해진 답 칸만 싣는다 — 감정 낱말은 열고 경험 글은 닫는다.
           // 실명 세션이면 author 에 이름을 채우고(익명 세션은 "" 그대로), 답 칸 범위는 그대로다.
           // 반대항전(12/16): 대표 게임에는 교사가 정한 점수 전송 감시 스크립트를 덧붙인다 (원본은 그대로)
-          ...withContest(withNumber(toCard(
+          ...withContest(withNumber(cardOf(
             row,
             studentById
               ? displayName(studentById.get(row.studentId))
@@ -576,7 +580,7 @@ export async function GET(request: Request) {
              * 전체로 번진다(교사 지적). allowKeys 를 안 정한 차시는 전부 보이던 그대로.
              * CardNews 는 답이 빈 문항을 건너뛰므로, 좁히면 그 문항은 아예 안 나온다.
              */
-            ...toCard(mine, "내 작품", allowKeys),
+            ...cardOf(mine, "내 작품", allowKeys),
             status: mine.status,
             counts: byArtifact.get(mine.id)?.counts ?? {},
           }

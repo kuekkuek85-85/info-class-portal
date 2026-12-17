@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { ArtifactCanvas } from "@/components/artifact-canvas";
-import type { Stroke, TextItem } from "@/lib/types";
+import type { DrawBackground, Stroke, TextItem } from "@/lib/types";
 
 /**
  * 포트폴리오 — 학생 본인의 지난 회기 활동을 **회기별 아코디언**으로 돌아본다 (마음 톡톡 8회기 성찰).
@@ -25,10 +25,11 @@ interface PortfolioSession {
   lessonNo: number;
   items: PortfolioItem[];
   reflections: { question: string; answer: string }[];
-  drawing: { strokes: Stroke[]; texts: TextItem[]; title: string } | null;
+  drawing: { strokes: Stroke[]; texts: TextItem[]; title: string; background?: DrawBackground | null } | null;
 }
 
-export function PortfolioView() {
+/** named: 수업 이름표(portfolioSections)를 쓰는 차시. '8주·회기' 대신 '수업' 이라고 부른다 */
+export function PortfolioView({ named = false }: { named?: boolean }) {
   const [sessions, setSessions] = useState<PortfolioSession[] | null>(null);
   const [error, setError] = useState("");
   const [open, setOpen] = useState<Record<string, boolean>>({});
@@ -62,16 +63,16 @@ export function PortfolioView() {
   return (
     <section className="flex flex-col gap-4">
       <div>
-        <h2 className="t-headline">지난 8주, 내가 남긴 기록</h2>
+        <h2 className="t-headline">{named ? "지난 수업, 내가 남긴 기록" : "지난 8주, 내가 남긴 기록"}</h2>
         <p className="t-body mt-1">
-          회기를 눌러 펼치면 그때 내가 쓴 활동지와 성찰이 보여요. 천천히 읽어 보고, 아래 활동지에 그때 마음을 적어 봐요.
+          {named ? "수업을" : "회기를"} 눌러 펼치면 그때 내가 쓴 활동지와 성찰이 보여요. 천천히 읽어 보고, 아래 활동지에 그때 마음을 적어 봐요.
         </p>
-        <p className="t-caption mt-1">이 기록은 나만 봐요 — 친구에게 보이지 않아요.</p>
+        <p className="t-caption mt-1">이 기록은 나만 봐요. 친구에게 보이지 않아요.</p>
       </div>
 
       {sessions.length === 0 ? (
         <p className="rounded-xl border border-line bg-card px-4 py-4 text-sm text-muted">
-          지난 회기에 저장된 기록을 아직 못 찾았어요. 아래 활동지에 기억나는 활동과 그때 마음을 적어 봐요.
+          지난 {named ? "수업" : "회기"}에 저장된 기록을 아직 못 찾았어요. 아래 활동지에 기억나는 활동과 그때 마음을 적어 봐요.
         </p>
       ) : (
         <ul className="flex flex-col gap-2">
@@ -97,7 +98,7 @@ export function PortfolioView() {
                 {isOpen && (
                   <div className="flex flex-col gap-3 border-t border-line px-4 py-3">
                     {s.items.length === 0 && s.reflections.length === 0 && !s.drawing && (
-                      <p className="t-caption">이 회기에 저장된 답이 없어요.</p>
+                      <p className="t-caption">이 {named ? "수업" : "회기"}에 저장된 답이 없어요.</p>
                     )}
 
                     {s.drawing && (
@@ -105,6 +106,7 @@ export function PortfolioView() {
                         <ArtifactCanvas
                           strokes={s.drawing.strokes}
                           texts={s.drawing.texts}
+                          background={s.drawing.background ?? undefined}
                           pixelWidth={360}
                           className="h-auto w-full max-w-sm rounded-lg border border-line bg-white"
                         />

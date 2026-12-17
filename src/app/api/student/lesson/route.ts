@@ -189,11 +189,14 @@ export async function GET() {
               // 그림판 밑그림(머리 윤곽선 등)·두 번째 그림판·포트폴리오. 안 실으면 화면에 안 닿는다
               // (위 artifactTitle 과 같은 함정 — 이 자리에서 필드를 하나씩 골라 내보낸다)
               drawBackground: session.activity.drawBackground ?? null,
+              drawSkipPlace: session.activity.drawSkipPlace === true,
               // 그리기 단계를 AI 이미지 생성으로 바꾸는 플래그(8회기 뇌구조). 안 실으면 화면이
               // undefined 로 읽어 DrawBoard 로 물러난다 (위 함정들과 같다).
               brainImage: session.activity.brainImage ?? false,
               secondDraw: session.activity.secondDraw ?? null,
               portfolio: session.activity.portfolio ?? false,
+              // 돌아보기 제목·안내를 '8주·회기' 대신 '수업' 으로 부르는 차시인가 (목록 자체는 portfolio 라우트가 쓴다)
+              portfolioNamed: (session.activity.portfolioSections?.length ?? 0) > 0,
               // 마음일기(마음 체크인 리포트) 단계 플래그. 위 함정과 같다 — 여기 실어야
               // 학생 화면(mooddiary)에서 MoodReportView 가 뜬다.
               moodReport: session.activity.moodReport ?? false,

@@ -49,6 +49,8 @@ export interface DrawBoardProps {
   techExamples?: string[];
   /** 장소 고르기 화면 문구. 안 오면 기본값 (types.ts 의 drawPrompt) */
   drawPrompt?: { heading: string; body: string };
+  /** 장소를 안 고르는 그림판에서 안내(drawPrompt.body)를 그림판 위에 띄운다 (types.ts 의 drawSkipPlace) */
+  showPrompt?: boolean;
   /** 그림 제목. 안 주면 "○○년의 △△" (artifact-title.ts) */
   title?: string;
   onPlaceChange: (place: string) => void;
@@ -127,6 +129,7 @@ export function DrawBoard({
   initialTexts,
   initialRev,
   places,
+  showPrompt,
   place,
   year,
   techExamples = [],
@@ -969,6 +972,9 @@ export function DrawBoard({
 
   return (
     <section className="flex flex-col gap-3">
+      {showPrompt && !needsPlace && drawPrompt?.body && (
+        <p className="t-body whitespace-pre-line">{drawPrompt.body}</p>
+      )}
       <header className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <h2 className="t-headline">

@@ -127,6 +127,11 @@ export function toCard(artifact: Artifact, author: string, allowKeys?: string[])
   };
 }
 
+/** 그림판 그림(획·글자·장소)을 뺀 카드. 비공개 손그림이 있는 차시의 감상에서 쓴다 (galleryHideDrawing) */
+export function withoutDrawing<T extends { strokes: unknown[]; texts: unknown[]; place: string }>(card: T): T {
+  return { ...card, strokes: [], texts: [], place: "" };
+}
+
 /**
  * 문자열 하나를 32비트 부호없는 정수로 접는다 (FNV-1a).
  *
