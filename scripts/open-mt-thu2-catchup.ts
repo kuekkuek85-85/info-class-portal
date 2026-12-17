@@ -8,7 +8,8 @@
  *
  * 화2기 12/15 최종본(open-mt-tue2-catchup.ts)을 복제해 목2기 기록(명단 22명, 작품 기준)에 맞췄다.
  *  · 넣음: 회복탄력성 영상·강점과 한 문장(목2기 204 세션에 없던 칸), 우리 학교 규칙 만들기(207, 0명)
- *  · 그대로: 밸런스 게임 9문제, 집단지성 퀴즈 7문제(+시상 단추), 208 의 자가진단·OX(실천·도움 요청은 208 에 남김)
+ *  · 그대로: 밸런스 게임 9문제, 집단지성 퀴즈 7문제(+시상 단추)
+ *  · 옮김: AI 과의존 자가진단·마음 건강 OX 는 다음 수업(관계와 나)에서 한다(12/17 교사 확정)
  *  · 뺌: 윈윈 게임(목2기는 12/3 반복 죄수의 딜레마로 같은 협력 딜레마를 이미 함), 덕목 캘리그라피(캔바·시간)
  *
  * -- 활동 통 -------------------------------------------------------
@@ -18,11 +19,11 @@
  * -- 표준·프라이버시 ------------------------------------------------
  *  대기=마음 체크인만, 마음 체크인 관문 on, freeNavigation off, 마침 버튼 숨김, 마음일기 비공개.
  *  감상은 규칙 감상 때문에 켜되 친구에게 나가는 칸은 rule_ideas 하나뿐(207 목요일판과 같음).
- *  강점·한 문장·자가진단 소감·투표 이유 외의 글은 친구에게 안 간다(투표 이유는 이름 없이 분포와 함께). 학생 글은 블록당 3줄 이내.
+ *  강점·한 문장 등 나머지 글은 친구에게 안 간다(투표 이유는 이름 없이 분포와 함께). 학생 글은 블록당 3줄 이내.
  */
 
 import { cert, initializeApp } from "firebase-admin/app";
-import { getFirestore } from "firebase-admin/firestore";
+import { FieldValue, getFirestore } from "firebase-admin/firestore";
 
 function requiredEnv(name: string): string {
   const value = process.env[name];
@@ -239,46 +240,9 @@ const WORKSHEET = [
     ],
     maxLength: 0,
   },
-  // ⑧ 7교시: 마음 건강 (208 의 자가진단·OX 만 목2기에 미리 가져옴. 실천·도움 요청, 뇌구조·행복·인생 그래프·8주 돌아보기·전체 후기는 208 에 남김)
-  {
-    key: "_selftest_intro",
-    phase: "mvp",
-    label: "AI 과의존 자가진단, 나와 스마트폰·AI 사이의 거리",
-    hint:
-      "맨 위 성별·연령대·지역을 먼저 골라요. 안 고르면 결과가 안 나와요.\n" +
-      "오늘은 검사만 해요. 상담 신청 칸(이름·전화번호)에는 아무것도 쓰지 않아요.\n" +
-      "결과는 나만 보고 포털에 저장되지 않아요. 다 못 해도 괜찮아요.",
-    kind: "note",
-    linkUrl: "https://www.maum-sopoong.or.kr/ai-overdependency-self-diagnosis-test",
-    linkLabel: "AI 과의존 자가진단 열기 (새 탭)",
-    maxLength: 0,
-  },
-  {
-    key: "selftest_feel",
-    phase: "mvp",
-    label: "자가진단을 해 본 소감을 한 줄로",
-    hint: "점수나 결과는 적지 않아요. 해 보니 어땠는지 느낌만 편하게.\n예) 생각보다 괜찮았다 / 좀 신경 쓰이는 게 있었다. " + PRIVATE,
-    kind: "text",
-    maxLength: 120,
-  },
 ];
 
-/** 7교시 마음 건강 OX (208 과 같은 문항, quiz 단계) */
-const QUIZ = {
-  label: "마음 건강 OX",
-  questions: [
-    { prompt: "충분한 잠과 휴식은 마음 건강에도 도움이 된다.", answerIndex: 0, nowText: "맞아요. 잠이 부족하면 감정 조절이 더 어려워져요. 몸과 마음은 이어져 있어요." },
-    { prompt: "힘든 감정은 무조건 참고 혼자 버티는 것이 가장 좋다.", answerIndex: 1, nowText: "아니에요. 믿을 만한 사람에게 이야기하면 마음이 가벼워져요. 참기만 하면 더 커지기도 해요." },
-    { prompt: "몸이 아프면 병원에 가듯, 마음이 아플 때도 도움을 받을 수 있다.", answerIndex: 0, nowText: "맞아요. 상담도 치료처럼 도움을 받는 일이에요. 부끄러운 일이 아니에요." },
-    { prompt: "다른 사람과 나를 자주 비교할수록 마음이 더 건강해진다.", answerIndex: 1, nowText: "아니에요. 비교는 나를 작게 느끼게 만들기 쉬워요. 어제의 나와 비교하는 게 더 좋아요." },
-    {
-      prompt: "친구가 '죽고 싶다' 같은 말을 하면, 비밀로 지켜 주는 것이 친구를 위한 것이다.",
-      answerIndex: 1,
-      nowText: "아니에요. 그럴 때는 꼭 어른(선생님·부모님)에게 알려 함께 도와야 해요. 알리는 건 친구를 지키는 일이에요. (1388·109)",
-    },
-  ].map((q) => ({ ...q, choices: ["⭕ 맞아요", "❌ 아니에요"], stickers: [], group: "quiz" })),
-};
-const PHASE_ORDER = ["waiting", "wordquiz", "emotion", "build", "problem", "gallery", "recheck", "mvp", "quiz", "grill", "reflection"];
+const PHASE_ORDER = ["waiting", "wordquiz", "emotion", "build", "problem", "gallery", "recheck", "grill", "reflection"];
 const PHASE_LABELS: Record<string, string> = {
   emotion: "회복탄력성 영상",
   build: "나의 강점과 한 문장",
@@ -287,8 +251,6 @@ const PHASE_LABELS: Record<string, string> = {
   gallery: "서로 감상·피드백",
   recheck: "우리 학교 규칙 완성",
   grill: "집단지성 퀴즈",
-  mvp: "AI 과의존 자가진단",
-  quiz: "마음 건강 OX",
   reflection: "마음일기",
 };
 
@@ -312,8 +274,7 @@ const PLAN = {
   hideDoneButton: true,
   phaseOrder: PHASE_ORDER,
   phaseLabels: PHASE_LABELS,
-  focusExempt: ["emotion", "mvp"],
-  quiz: QUIZ,
+  focusExempt: ["emotion"],
   activity: {
     activityId: ACTIVITY_ID,
     places: [],
@@ -378,7 +339,8 @@ async function main(): Promise<void> {
   // 목2기 전용 복제 플랜(멱등)
   const planRef = db.collection("lessonPlans").doc(PLAN_ID);
   const planSnap = await planRef.get();
-  await planRef.set({ ...PLAN, createdAt: planSnap.exists ? planSnap.data()?.createdAt : Date.now(), updatedAt: Date.now() });
+  const savePlan = () =>
+    planRef.set({ ...PLAN, createdAt: planSnap.exists ? planSnap.data()?.createdAt : Date.now(), updatedAt: Date.now() });
 
   const existing = await db.collection("classSessions").doc(SESSION_ID).get();
   if (UPDATE) {
@@ -386,7 +348,20 @@ async function main(): Promise<void> {
       console.error(`✗ ${SESSION_ID} 가 없습니다.`);
       process.exit(1);
     }
+    // 실제 수업은 아무도 들어오지 않은 예정 상태일 때만 고친다(학생 화면·기록 보호).
+    if (!REHEARSAL) {
+      const cur = existing.data() as { status?: string; phase?: string };
+      const [att, mood] = await Promise.all(
+        ["attendance", "moodEntries"].map((c) => db.collection(c).where("sessionId", "==", SESSION_ID).get()),
+      );
+      console.log(`  고치기 전: ${cur.status} · ${cur.phase} · 출석 ${att.size} · 체크인 ${mood.size}`);
+      if (cur.status !== "scheduled" || cur.phase !== "waiting" || att.size > 0 || mood.size > 0) {
+        console.error("✗ 이미 시작했거나 학생이 들어와 있습니다. 손대지 않고 멈춥니다.");
+        process.exit(1);
+      }
+    }
     // 계획 스냅샷 칸만. code·status·phase·startedAt·rehearsal 등 진행 상태는 건드리지 않는다.
+    await savePlan();
     await existing.ref.update({
       title: PLAN.title,
       activity: PLAN.activity,
@@ -394,7 +369,7 @@ async function main(): Promise<void> {
       phaseLabels: PLAN.phaseLabels,
       reflectionQuestions: PLAN.reflectionQuestions,
       focusExempt: PLAN.focusExempt,
-      quiz: PLAN.quiz,
+      quiz: FieldValue.delete(), // 자가진단·OX 는 관계와 나 회기로 옮김
     });
     const s = (await existing.ref.get()).data() as {
       code?: string;
@@ -414,6 +389,7 @@ async function main(): Promise<void> {
     process.exit(0);
   }
 
+  await savePlan();
   const taken = new Set(
     (await db.collection("classSessions").get()).docs
       .map((d) => d.data() as { code?: string; status?: string; date?: string })
