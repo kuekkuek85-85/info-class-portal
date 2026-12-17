@@ -10,6 +10,7 @@ import {
   ELECTIVE_COMMENT_MAX,
   INFO_COMMENT_MAX,
   isSensitiveSubject,
+  maskNames,
   MT_SHAREABLE_KEYS,
   styleIssues,
   summarizeHaiStages,
@@ -27,6 +28,7 @@ import { answersOf, type Artifact, type ClassSession, type Reflection } from "./
  *
  * Gemini 에 가는 것은 `summarizeForPrompt` 가 만든 요약 문자열(차시 제목·활동 이름·
  * 학생이 쓴 글)뿐이다. 학번과 이름은 이 파일에서 프롬프트에 닿지 않는다.
+ * 학생이 글 속에 직접 쓴 이름(정보 기사 주인공 등)은 `maskNames` 로 가리고 보낸다.
  *
  * ## 마음톡톡은 학생 글을 읽지 않는다
  *
@@ -224,6 +226,9 @@ export async function gatherRecordsForStudents(
   return result;
 }
 
+/** 문체 검사에 걸렸을 때 다시 쓰게 하는 횟수 상한 */
+const MAX_REWRITES = 2;
+
 /** Gemini 를 한 번 부른다. 던지지 않고 문구 또는 null(실패) 을 돌려준다 */
 async function callGemini(prompt: string): Promise<string | null> {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -240,7 +245,13 @@ async function callGemini(prompt: string): Promise<string | null> {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { temperature: 0.3, responseMimeType: "application/json" },
+          // thinkingBudget: 0 - 생각 단계를 끈다(포털의 다른 AI 호출과 같게). 켜 두면 한 번에 25~45초가 걸려
+          // TIMEOUT_MS 에 자주 걸렸다. 끄면 3초 안팎이라 문체 검사에 걸린 글을 다시 쓸 여유가 생긴다 (2026-12-17).
+          generationConfig: {
+            temperature: 0.3,
+            responseMimeType: "application/json",
+            thinkingConfig: { thinkingBudget: 0 },
+          },
         }),
         signal: controller.signal,
       },
@@ -292,7 +303,8 @@ export async function generateComment(
   excellent?: { reasons: string[] },
   /** deadline: 이 시각(ms)까지 끝내야 한다 (문체 재생성 여부를 가른다) */
   /** seed: 학번. 학생마다 대표 활동·끝맺음 순서를 갈라 주는 데만 쓰고 AI 로는 보내지 않는다 */
-  opts?: { deadline?: number; seed?: string },
+  /** names: 글 속에 적힌 본인·다른 학생 이름을 가리는 데만 쓴다 (AI 로는 보내지 않는다) */
+  opts?: { deadline?: number; seed?: string; names?: { own?: string; others?: string[] } },
 ): Promise<{ text: string; source: "ai" | "fallback"; noData?: boolean }> {
   if (records.length === 0 || records.every((r) => !r.written)) {
     return { text: "", source: "fallback" };
@@ -301,35 +313,44 @@ export async function generateComment(
   const sensitive = isSensitiveSubject(scope);
   // 정보: 수행평가 제출물 4문장(+우수 1문장) (2026-12-13 교사 확정)
   // 주제선택: 4영역 x 1문장 / 진로탐색: 6단계를 4문장으로 (2026-12-15 교사 확정)
-  const summary =
+  const raw =
     scope.kind === "info"
       ? summarizeInfoPerformance(records, excellent)
       : scope.kind === "mt"
         ? summarizeMtDomains(records, { seed: opts?.seed })
         : summarizeHaiStages(records);
   // 근거가 하나도 없으면 문구를 만들지 않는다 (라우트가 '자료 부족' 으로 표시)
-  if (!summary) return { text: "", source: "fallback", noData: true };
+  if (!raw) return { text: "", source: "fallback", noData: true };
+  const summary = maskNames(raw, { studentId: opts?.seed, ...opts?.names });
   const format = scope.kind === "info" ? "info-pa" : scope.kind === "mt" ? "mt-domain" : "hai-stage";
   const max = scope.kind === "info" ? INFO_COMMENT_MAX : ELECTIVE_COMMENT_MAX;
   const prompt = buildCommentPrompt(scope.label, summary, sensitive, loadGuidelines(), format);
+  // 주제선택의 작은따옴표는 활동 이름이라 그 안의 '나의'도 고치고, 정보·진로탐색은 학생 작품 이름이라 둔다
+  const fixQuoted = scope.kind === "mt";
   const comment = await callGemini(prompt);
-  const first = comment !== null ? capComment(comment, max) : "";
+  const first = comment !== null ? capComment(comment, max, { fixQuoted }) : "";
 
   if (first) {
-    // 문체 검사(같은 끝맺음 반복·나열식·대시)에 걸리면 한 번만 다시 만든다.
+    // 문체 검사(같은 끝맺음·같은 틀 반복, 나열식, 1인칭, '통해' 반복, 대시)에 걸리면 두 번까지 다시 쓰게 하고 걸린 것이 가장 적은 글을 쓴다.
     // 일괄 생성 한도(maxDuration)를 넘지 않게, 남은 시간이 한 번 호출분보다 적으면 다시 만들지 않는다.
     // 주제선택은 짧은 문장 기준(연결어미 하나·90자·활동 묶기 금지)으로 더 엄하게 본다
     const strict = scope.kind === "mt";
-    const issues = styleIssues(first, { strict });
-    const roomLeft = opts?.deadline === undefined || opts.deadline - Date.now() > TIMEOUT_MS;
-    if (issues.length > 0 && roomLeft) {
+    let best = first;
+    let issues = styleIssues(first, { strict });
+    for (let i = 0; i < MAX_REWRITES && issues.length > 0; i += 1) {
+      if (opts?.deadline !== undefined && opts.deadline - Date.now() <= TIMEOUT_MS) break;
       const retry = await callGemini(
-        `${prompt}\n\n[다시 쓰기] 앞서 쓴 글에 문제가 있었다: ${issues.join(" / ")}. 이 점을 고쳐 처음부터 다시 쓴다.`,
+        `${prompt}\n\n[다시 쓰기] 앞서 쓴 글: ${best}\n이 글에 문제가 있었다: ${issues.join(" / ")}. 이 점을 고쳐 다시 쓴다. 사실은 [활동 기록]에 있는 것만 쓴다.`,
       );
-      const second = retry !== null ? capComment(retry, max) : "";
-      if (second && styleIssues(second, { strict }).length < issues.length) return { text: second, source: "ai" };
+      const next = retry !== null ? capComment(retry, max, { fixQuoted }) : "";
+      if (!next) continue;
+      const nextIssues = styleIssues(next, { strict });
+      if (nextIssues.length < issues.length) {
+        best = next;
+        issues = nextIssues;
+      }
     }
-    return { text: first, source: "ai" };
+    return { text: best, source: "ai" };
   }
   // AI 실패는 과목과 상관없이 빈 문구 → 라우트가 "오류(다시 시도)"로 알린다.
   // 예전에는 주제선택만 "수업 활동에 성실히 참여함." 을 초안으로 저장해서, 기록이 있는 학생도

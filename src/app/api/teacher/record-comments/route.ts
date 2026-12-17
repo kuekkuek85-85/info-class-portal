@@ -297,11 +297,15 @@ export async function POST(request: Request) {
       note?: "자료부족" | "오류";
     };
 
+    // 학생이 글 속에 쓴 이름을 가리는 데만 쓴다 (AI 로 보내지 않는다)
+    const allNames = (await listStudents()).map((s) => s.name);
+
     const one = async (entry: RosterEntry): Promise<Result> => {
       const records = recordsByStudent.get(entry.studentId) ?? [];
       const { text, source, noData } = await generateComment(scope, records, excellentOf(entry.studentId), {
         deadline: startedAt + DEADLINE_MS,
         seed: entry.studentId,
+        names: { own: entry.name, others: allNames },
       });
       // 빈 문구는 저장하지 않는다 — 빈 초안이 교사의 기존 글을 덮지 않게.
       // 기록이 있는데 비었다면 AI 호출 실패(시간 초과·네트워크 등)이므로 "오류"로 알린다

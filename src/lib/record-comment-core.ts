@@ -148,6 +148,8 @@ export interface StudentSessionRecord {
  * 교사 원칙에 맞춰 회복탄력성(4회기 실패 노래)·자가진단은 마음건강으로 둔다.
  * 근거로 쓰는 것은 '그 활동에 참여했는가 + 산출물 종류·분량' 뿐이고, 학생 글은
  * MT_SHAREABLE_KEYS(감정이 아닌 의견형 답)만 짧게 싣는다.
+ * 이름은 교사가 쓰는 글에 그대로 들어가므로 '나의·내·나를' 대신 관찰자 시점으로 적는다
+ * (2026-12-17 교사 요청). '나 전달법'은 정식 용어라 그대로 둔다.
  */
 export const MT_DOMAINS: { name: string; competency: string; activities: { name: string; keys: string[] }[] }[] = [
   {
@@ -155,16 +157,16 @@ export const MT_DOMAINS: { name: string; competency: string; activities: { name:
     competency: "자기 감정을 알아차리고 표현하는 힘, 자기 이해",
     activities: [
       { name: "감정 낱말 퀴즈", keys: ["word_quiz"] },
-      { name: "감정 낱말로 내 경험 적기", keys: ["word1", "word2", "word3", "share_feel", "share_line"] },
+      { name: "감정 낱말로 경험 적어 보기", keys: ["word1", "word2", "word3", "share_feel", "share_line"] },
       { name: "애니메이션 속 감정 캐릭터 살펴보기", keys: ["io_me", "io_why", "io_line", "io_grow", "io_anxiety"] },
-      { name: "영화·예능 장면에서 내 마음 찾기", keys: ["scene_what", "scene_why", "scene_help", "scene_link", "scene_photo"] },
-      { name: "AI의 감정 추측과 내 마음 비교하기", keys: ["draft", "lens", "verdict", "compare_hit", "compare_why"] },
+      { name: "영화·예능 장면에서 마음 찾아보기", keys: ["scene_what", "scene_why", "scene_help", "scene_link", "scene_photo"] },
+      { name: "AI의 감정 추측과 실제 마음 비교하기", keys: ["draft", "lens", "verdict", "compare_hit", "compare_why"] },
       { name: "디자인 도구로 감정 캐릭터 만들기", keys: ["canva_prompt", "canva_url"] },
       // 감정 지도와 조절 전략은 서로 다른 활동이다 (2026-12-16 교사: 한 덩어리로 묶이면 억지스럽다)
       { name: "학교 감정 지도 그리기", keys: ["map_most", "map_marks", "map_hard"] },
       { name: "상황별 감정 조절 전략 세우기", keys: ["map_strategy", "map_mine"] },
-      { name: "나를 회복시키는 색·공간·물건 정하기", keys: ["heal_color", "heal_place", "heal_thing", "plan_when", "plan_how"] },
-      { name: "나의 강점 찾기", keys: ["strength_kw", "strength_line"] },
+      { name: "마음을 회복시키는 색·공간·물건 정하기", keys: ["heal_color", "heal_place", "heal_thing", "plan_when", "plan_how"] },
+      { name: "자신의 강점 찾아보기", keys: ["strength_kw", "strength_line"] },
     ],
   },
   {
@@ -206,9 +208,9 @@ export const MT_DOMAINS: { name: string; competency: string; activities: { name:
         name: "실패 경험을 배움으로 바꿔 노래로 만들기",
         keys: ["fail_pick", "fail_comic", "reframe", "learn_line", "brag_title", "lyric_line", "suno_prompt", "song_url", "build_url", "stars"],
       },
-      { name: "다시 일어서는 나를 한 문장으로 정리하기", keys: ["closing_line"] },
-      { name: "나의 뇌구조 그리기", keys: ["brain_emotions"] },
-      { name: "내가 바라는 행복과 가치 돌아보기", keys: ["happy_values", "happy_life", "happy_efforts", "happy_cheer"] },
+      { name: "다시 일어서는 모습을 한 문장으로 정리하기", keys: ["closing_line"] },
+      { name: "자신의 뇌구조 그려 보기", keys: ["brain_emotions"] },
+      { name: "바라는 행복과 가치 돌아보기", keys: ["happy_values", "happy_life", "happy_efforts", "happy_cheer"] },
       { name: "마음 건강·스마트폰과 AI 과의존 자가진단", keys: ["selftest_feel"] },
       { name: "인생 그래프 그리기", keys: ["lifegraph_crisis"] },
       { name: "마음 건강을 지키는 실천 방법 세우기", keys: ["mh_practice"] },
@@ -234,6 +236,28 @@ export const MT_SHAREABLE_KEYS: ReadonlySet<string> = new Set([
 ]);
 /** 의견형 답도 짧게만 싣는다 */
 const MT_SHARE_MAX = 60;
+
+/**
+ * AI 로 보내기 전에 요약 속 학번과 이름을 가린다 (2026-12-17).
+ * 정보 수행평가 기사는 학생이 자기 이름을 주인공으로 쓰게 되어 있어, 글 속에 이름이 그대로 들어 있었다.
+ * 본인 이름은 '학생', 다른 학생 이름은 '친구'로 바꾼다. 두 글자 이름은 흔한 낱말과 겹칠 수 있어
+ * 본인 것만, 낱말 첫머리에 나올 때 바꾼다.
+ */
+export function maskNames(text: string, who: { studentId?: string; own?: string; others?: string[] }): string {
+  const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  let out = text;
+  if (who.studentId) out = out.replace(new RegExp(`(?<!\\d)${esc(who.studentId)}(?!\\d)`, "g"), "학생");
+  const own = who.own?.trim() ?? "";
+  if (own.length >= 3) {
+    out = out.replaceAll(own, "학생");
+    // 성을 뺀 이름은 부르는 말이 붙었을 때만 ('하늘'처럼 흔한 낱말인 이름이 있다)
+    out = out.replace(new RegExp(`(?<![가-힣])${esc(own.slice(1))}(?=\\s?(?:씨|님|군|양|학생|기자|선수))`, "g"), "학생");
+  } else if (own.length === 2) {
+    out = out.replace(new RegExp(`(?<![가-힣])${esc(own)}`, "g"), "학생");
+  }
+  for (const name of who.others ?? []) if (name.length >= 3 && name !== own) out = out.replaceAll(name, "친구");
+  return out;
+}
 
 const LINK_KEY = /(_url|_link)$/;
 function outputKind(f: { key: string; kind: string }): string {
@@ -282,6 +306,7 @@ export function summarizeMtDomains(records: StudentSessionRecord[], opts: { seed
 
   const lines: string[] = [];
   let order = 0;
+  let acts = 0;
   for (const domain of MT_DOMAINS) {
     // 영역마다 그 학생이 가장 많이·구체적으로 한 활동을 앞에 (의견형 답이 있으면 우선).
     // 비슷하면 학번 시드로 순서를 흔들어 학생마다 대표 활동이 갈리게 한다 (2026-12-16 교사 3차 피드백).
@@ -309,9 +334,14 @@ export function summarizeMtDomains(records: StudentSessionRecord[], opts: { seed
       }
     });
     order += 1;
+    acts += picked.length;
     lines.push(`[${order}문장 근거: ${domain.name} 영역 / 길러진 역량 후보: ${domain.competency}]`, ...body);
   }
   if (order === 0) return "";
+  // 문장 수를 숫자로 못 박지 않으면 네 문장(200자 안팎)으로 줄여 쓴다 (2026-12-17 확인)
+  const least = Math.min(5, acts);
+  const most = Math.min(6, acts);
+  lines.push(`[이 학생 글의 문장 수] ${least === most ? most : `${least}~${most}`}문장`);
   // 학생마다 끝맺음이 같은 순서로 나오지 않게 후보 순서를 시드로 섞어 건넨다
   const endings = [...MT_ENDINGS].sort((a, b) => seededHash(`${seed}|${a}`) - seededHash(`${seed}|${b}`));
   lines.push(`[이 학생 글의 끝맺음 후보(앞에서부터 골라 쓴다)] ${endings.join(", ")}`);
@@ -337,28 +367,28 @@ function seededHash(text: string): number {
  * 주제선택 문체 예시 (2026-12-16 교사 2차 피드백을 반영해 짧게 쪼갠 본).
  * 한 문장 = 활동 하나 + 배운 점, 연결어미 하나까지, 끝맺음은 모두 다르게, 작품명은 작은따옴표.
  * 문체만 보이는 예시라 활동 이름뿐이고 학생 글은 없다.
+ * 2026-12-17: 여섯 문장 중 넷이 '~며 ~하는 (역량)을 ~함' 한 틀이라 여는 방식과 맺는 방식을 섞었다.
  */
 export const MT_STYLE_EXAMPLE =
-  "디자인 도구로 감정 캐릭터를 만들며 자기 감정을 표현하는 법을 배움. " +
-  "상황별 감정 조절 전략을 세워 스스로 마음을 다스리는 힘을 기름. " +
-  "갈등 상황을 양쪽 입장에서 나누어 분석하며 다른 관점을 이해하는 태도를 키움. " +
-  "신뢰의 가치를 담은 '관계 덕목 캘리그래피'를 제작함. " +
-  "학교 상점과 벌점 기준을 직접 구상하며 함께 정한 규칙을 존중하는 공동체 의식을 형성함. " +
-  "실패 경험을 노래로 바꾸어 표현하며 다시 일어서는 회복탄력성을 함양함.";
+  "디자인 도구로 감정 캐릭터를 만들어 감정을 그림으로 나타냄. " +
+  "상황별 감정 조절 전략을 세우며 마음을 다스리는 힘을 기름. " +
+  "갈등이 생겼을 때 양쪽 입장이 어떻게 다른지 나누어 살펴봄. " +
+  "신뢰를 중요한 덕목으로 골라 '관계 덕목 캘리그래피'를 제작함. " +
+  "학교 상점과 벌점 기준을 직접 제안하고 규칙을 존중하는 태도를 키움. " +
+  "실패에서 배운 점을 노랫말로 옮겨 곡을 완성하고 다시 도전할 용기를 얻음.";
 
 const MT_FORMAT_RULE = [
   "[주제선택 형식] 이 형식이 [기재 요령]의 분량 규칙보다 앞선다.",
-  "- [활동 기록]의 'N문장 근거' 덩어리(자기·대인관계·공동체·마음건강 영역)를 순서대로 쓴다. 영역마다 [대표 활동] 하나로 한 문장을 쓰고, 꼭 필요할 때만 한 문장을 더한다(전체 4~6문장). 모든 활동을 넣지 않아도 된다. 없는 영역의 문장은 쓰지 않는다.",
-  "- 학생마다 글이 달라야 한다. '학생 의견' 줄이 있으면 그 구체 내용(고른 덕목, 강점, 규칙 아이디어, 게임 전략 등)을 글 전체에서 1~2곳 이상 짧게 녹여 쓴다. 끝맺음은 [이 학생 글의 끝맺음 후보]에서 앞에서부터 고른다.",
+  "- [활동 기록]의 'N문장 근거' 덩어리(자기·대인관계·공동체·마음건강 영역)를 순서대로 쓴다. 영역마다 [대표 활동] 하나로 한 문장을 쓰고, [이 학생 글의 문장 수]에 모자라면 같은 영역의 다른 활동으로 문장을 더한다. 모든 활동을 넣지 않아도 된다. 없는 영역의 문장은 쓰지 않는다.",
+  "- 학생마다 글이 달라야 한다. '학생 의견' 줄이 있으면 그 구체 내용(고른 덕목, 강점, 규칙 아이디어, 게임 전략 등)을 글 전체에서 1~2곳 이상 짧게 녹여 쓴다. 끝맺음은 [이 학생 글의 끝맺음 후보]를 앞에서부터 보되 목적어와 어울리는 것만 고르고, 어울리는 것이 없으면 다른 말로 맺는다. (어색한 예: 회복탄력성을 깨달음, 태도를 학습함, 자기 이해를 익힘)",
   "- 한 문장에는 활동 하나와 그 활동에서 배운 점만 담는다. 연결어미(~하고, ~하며, ~하여, ~면서)는 한 문장에 하나까지, 한 문장은 90자 안쪽으로 짧게 쓴다.",
   "- [활동 기록]의 '- 활동 이름' 줄은 저마다 다른 활동이다. 서로 다른 두 활동을 'A와 B를 세우는 활동'처럼 한 목적어·한 동사로 합치지 않는다. 활동 하나는 그 활동의 실제 내용에 맞는 동사로 쓴다.",
-  "- 역량은 '길러진 역량 후보'에서 그 활동에 맞는 것만 골라 쓰고 부풀리지 않는다.",
+  "- 역량은 '길러진 역량 후보'에서 그 활동에 맞는 것만 골라 쓰고 부풀리지 않는다. 역량으로 맺는 문장은 글의 절반까지만 쓰고, 나머지는 학생이 한 일이나 만든 것, 고른 내용으로 맺는다.",
   "- 학생의 감정·속마음·개인 사정은 쓰지 않는다. 참여한 활동과 만든 것(글·그림·링크), 의견형 답(학생 의견)만 쓴다.",
   "- 사람 이름(친구·선생님)은 쓰지 않는다. 학생 의견이 장난스럽거나 부정적이면 그 내용은 옮기지 말고 참여 사실만 쓴다.",
-  "- 명사만 줄줄이 엮지 말고 말하듯 매끄럽게 쓴다.",
   "- 상표 이름(캔바·Suno 등)은 일반 명칭(디자인 도구, 음악 생성 AI)으로 쓴다.",
   "- 학생이 만든 작품(산출물)의 이름은 작은따옴표로 감싼다. (예: '관계 덕목 캘리그래피') 감정 글·마음일기 원문은 절대 따옴표로 옮기지 않는다.",
-  "- 문장 끝은 '기름'을 되풀이하지 말고 영역마다 다르게 맺는다. (예: 역량을 함양함, ~하는 법을 배움, ~을 학습함, ~을 형성함, ~이 돋보임, ~을 키움)",
+  "- 문장 끝은 '기름'을 되풀이하지 말고 영역마다 다르게 맺는다. (예: ~을 나타냄, ~을 살펴봄, ~을 제작함, ~하는 법을 배움, ~을 정리함, ~을 키움)",
   "- 줄바꿈 없이 띄어쓰기 한 칸으로 이어 쓴다. 전체 420자 안팎, 450자를 넘기지 않는다.",
   "- 기록에 있는 활동만 쓴다. 없는 활동은 지어내지 않는다.",
   "[문체 예시] 다른 학생의 글이다. 문장 길이·끝맺음·따옴표 쓰는 법만 본받고, 내용(활동·작품)은 절대 옮기지 말고 [활동 기록]에 있는 것만 쓴다.",
@@ -488,11 +518,11 @@ const HAI_FORMAT_RULE = [
   "- [활동 기록]의 'N문장 근거' 덩어리 하나로 한 문장씩, 순서대로 쓴다. 근거 덩어리 수만큼만 쓰고, 없는 단계의 문장은 쓰지 않는다.",
   "- 아이디어 발견·구상과 기획: 어떤 불편을 발견해 어떤 앱으로 줄였는지, 꼭 필요한 기능을 어떻게 골랐는지 쓴다.",
   "- 구현: AI 디자인 도구에 프롬프트를 써서 앱 화면을 만든 과정을 쓴다.",
-  "- 피드백 반영과 디버깅: AI·친구·선생님 피드백 중 학생이 실제로 받은 것과, 그것을 보고 무엇을 고쳤는지 구체적으로 쓴다.",
+  "- 피드백 반영과 디버깅: AI·친구·선생님 피드백 중 학생이 실제로 받은 것과, 그것을 보고 무엇을 고쳤는지 구체적으로 쓴다. 고친 기록이 없으면 고쳤다고 쓰지 말고, 찾아낸 점까지만 쓴다.",
   "- 발표·공유: 발표 자료와 대본으로 앱을 소개하고 친구 앱을 평가한 활동을 쓴다.",
   "- 학생이 만든 앱 주제는 [앱 주제]의 이름 그대로 작은따옴표로 감싸 한 번 이상 쓴다. 다른 말에는 따옴표를 쓰지 않는다.",
   "- 상표 이름(캔바 등)은 일반 명칭(AI 디자인 도구)으로 쓴다. 링크 주소는 쓰지 않는다.",
-  "- 명사만 줄줄이 엮지 말고 말하듯 매끄럽게 쓴다. 각 문장은 '~함'으로 끝내고, 줄바꿈 없이 띄어쓰기 한 칸으로 이어 쓴다. 4문장이면 350자 안팎, 400자를 넘기지 않는다.",
+  "- 각 문장은 '~함'으로 끝내고, 줄바꿈 없이 띄어쓰기 한 칸으로 이어 쓴다. 4문장이면 350자 안팎, 400자를 넘기지 않는다.",
   "- 학생 기록에 있는 내용만 근거로 쓴다. 없는 내용은 지어내지 않는다.",
 ].join("\n");
 
@@ -703,7 +733,7 @@ const INFO_FORMAT_RULE = [
   "- 디지털 윤리: 학생이 직접 쓴 사례·원인·예방 주장을 넣는다.",
   "- 고른 문제와 주제: 누가·언제·무엇이 불편한지와 프로젝트 주제를 넣는다.",
   "- 센서·출력과 해결 방식: 제출 코드 분석의 센서·출력 이름과, 그것으로 문제를 어떻게 해결하는 프로그램을 짰는지 넣는다.",
-  "- 우수 학생 문장(있을 때만, 맨 끝): 우수 근거를 바탕으로 성실함·창의성·AI 결과를 검토해 다듬는 태도를 한 문장으로 쓴다.",
+  "- 우수 학생 문장(있을 때만, 맨 끝): 우수 근거를 보고 성실함·창의성·AI 결과를 검토해 다듬는 태도를 한 문장으로 쓴다.",
   "- 학생마다 다른 고유 내용(직업명, 주장, 문제, 센서 이름)을 꼭 넣고, 누구에게나 붙는 틀에 박힌 문장은 쓰지 않는다.",
   "- 명사만 줄줄이 엮은 개조식 문장을 쓰지 않는다. 조사를 알맞게 붙여 말하듯 매끄럽게 쓴다.",
   "  (나쁜 예: 생활 속 불편을 해결할 문제로 정의함 → 좋은 예: 컵라면을 끓일 때 시간을 자꾸 헷갈리는 불편을 풀고 싶은 문제로 삼음)",
@@ -822,10 +852,38 @@ const FALLBACK_RULES = [
 ].join("\n");
 
 /**
+ * AI 가 쓴 티가 나는 빗댄 말·관공서 말 가운데 생기부 문장에 나올 만한 것만 고른 금지어.
+ * 출처: im-not-ai(humanize-korean, MIT) lexicon. '함양하다'는 교사가 쓰는 말이라 넣지 않는다.
+ */
+const AI_WORDS: [string, RegExp][] = [
+  ["여정", /(?:^|\s)여정(?=[을를이의에으]|\s)/],
+  ["디딤돌", /디딤돌/],
+  ["버팀목", /버팀목/],
+  ["도모하다", /도모(?:하|함)/],
+  ["제고하다", /제고(?:하|함)/],
+  ["견인하다", /견인(?:하|함)/],
+  ["선사하다", /선사(?:하|함)/],
+  ["발현하다", /발현/],
+  ["고도화하다", /고도화/],
+  ["~의 일환으로", /일환으로/],
+  ["비로소", /비로소/],
+  ["정성껏", /정성껏/],
+  ["꼼꼼히", /꼼꼼(?:히|하게)/],
+  ["차근차근", /차근차근/],
+];
+
+/**
  * 전 과목 공통 문체 (2026-12-16 교사 피드백): 교사가 쓴 것처럼, 나열·같은 끝맺음·상투어·대시 없이.
+ * 2026-12-17 교사 피드백: 관찰자 시점('나의' 금지), 활동 이름 풀어 쓰기, 같은 틀 반복 금지.
+ * im-not-ai(humanize-korean, MIT) 윤문 기준에서 생기부에 맞는 것만 옮겼다. '~함' 종결과 글자 수가 먼저다.
  */
 const COMMON_STYLE_RULE = [
-  "[문장 다듬기] 교사가 직접 관찰해 쓴 것처럼 담백하게 쓴다. AI가 쓴 티가 나는 상투어(예: 탁월한, 유감없이, 남다른, 깊이 있게)와 과장은 쓰지 않는다. 꾸밈말(정성껏, 차근차근, 단단히, 따뜻하게, 폭넓게 등)로 문장을 부풀리지 않는다.",
+  `[문장 다듬기] 교사가 직접 관찰해 쓴 것처럼 담백하게 쓴다. AI가 쓴 티가 나는 상투어(예: 탁월한, 유감없이, 남다른, 깊이 있게)와 과장은 쓰지 않는다. 꾸밈말(단단히, 따뜻하게, 폭넓게 등)로 문장을 부풀리지 않는다. 쓰지 않을 말: ${AI_WORDS.map(([w]) => w).join(", ")}.`,
+  "- 교사가 학생을 보고 쓰는 글이다. '나의, 내, 나를, 내가'는 쓰지 않고 '자신의'로 바꾸거나 뺀다. '자신의'는 한 문장에 한 번만 쓴다. ('나 전달법'은 활동 용어라 그대로 쓴다)",
+  "- 활동 이름을 '~하기 활동에서'처럼 그대로 붙이거나 따옴표로 감싸지 않고 동사로 풀어 쓴다. (나쁜 예: 자신의 강점 찾기 활동을 통해 → 좋은 예: 자신의 강점을 찾아보는 활동에서 / 자신의 강점으로 끈기를 꼽고)",
+  "- 문장마다 여는 방식과 짜임을 다르게 한다. 'A 활동에서 ~하며 ~하는 (역량)을 ~함' 틀을 되풀이하지 않는다. 어떤 문장은 한 일로, 어떤 문장은 만든 것·고른 내용이나 그 까닭으로, 어떤 문장은 상황으로 연다. 짧은 문장과 긴 문장을 섞는다.",
+  "- '~을 통해, ~을 바탕으로, ~에 대해'는 글 전체에서 저마다 한 번까지만 쓴다.",
+  "- 명사 앞에 세 어절이 넘는 긴 꾸밈말을 달지 않는다. (나쁜 예: 스스로를 긍정적으로 바라보는 자기 이해의 방법을 익힘 → 좋은 예: 자신을 긍정적으로 바라보게 됨) 이중 피동('~되어지다')과 명사만 줄줄이 엮은 말도 쓰지 않는다.",
   "- 한 문장에는 활동을 한두 개만 담는다. 모든 활동을 한 문장에 넣으려고 '~하고, ~하며, ~하여'로 줄줄이 잇지 않는다. 연결어미는 한 문장에 두 개까지로 하고(과목 형식에 더 엄한 규칙이 있으면 그것을 따른다), 넘치면 활동을 고르거나 문장을 나눈다.",
   "- 서로 다른 활동을 'A와 B를 ~하는 활동'처럼 한 목적어·한 동사로 합치지 않는다. 활동마다 그 실제 내용에 맞는 동사로 따로 쓴다.",
   "- 같은 끝맺음 서술어(예: 기름, 함양함, 배움, 형성함)는 한 학생 글에서 한 번만 쓴다. 문장마다 끝을 다르게 맺는다.",
@@ -835,13 +893,17 @@ const COMMON_STYLE_RULE = [
 
 /**
  * 주제선택 활동 이름의 머리말 (끝의 '~기' 동사 낱말을 떼고 마지막 두 낱말).
- * 예: '학교 감정 지도 그리기' -> '감정 지도', '상황별 감정 조절 전략 세우기' -> '조절 전략'
+ * 예: '학교 감정 지도 그리기' -> '감정 지도', '상황별 감정 조절 전략 세우기' -> '조절 전략',
+ * '자신의 뇌구조 그려 보기' -> '뇌구조' ('자신의'는 아무 문장에나 나오므로 머리말에서 뗀다)
  */
 const MT_ACTIVITY_HEADS: { domain: number; act: number; head: string }[] = MT_DOMAINS.flatMap((d, di) =>
   d.activities.map((a, ai) => {
     const words = a.name.split(/\s+/);
-    if (words.length > 2 && /기$/.test(words.at(-1) ?? "")) words.pop();
-    return { domain: di, act: ai, head: words.slice(-2).join(" ") };
+    if (words.length > 2 && /기$/.test(words.at(-1) ?? "")) {
+      const last = words.pop();
+      if (last === "보기" && words.length > 2) words.pop(); // '그려 보기', '나눠 보기'
+    }
+    return { domain: di, act: ai, head: words.slice(-2).join(" ").replace(/^자신의 /, "") };
   }),
 );
 
@@ -856,10 +918,64 @@ export function mergesActivities(sentence: string): boolean {
   return false;
 }
 
+/** 작은따옴표로 감싼 말 (작품·앱 이름). 짝이 맞는 것만 */
+const QUOTED = /'[^'\n]{1,60}'|\u2018[^\u2019\n]{1,60}\u2019/g;
+
+/** 앞에 조사 없이 붙어 '안'을 뜻하는 '내'가 되는 말 끝 ('학과 내'의 '과'처럼 조사와 닮은 것) */
+const WITHIN_NOUN = /(?:국가|학과|교과|도로|회의|사이|놀이|종이|동아리|앱|게임|수업|학급|학교|모둠|교실|시간)$/;
+
+/**
+ * 학생이 스스로 쓴 듯한 1인칭을 찾는다. 없으면 null.
+ * '하나의', '학급 내', '수업 내 활동', '나 전달법', '소리가 나는', '시간을 내 연습함'은 1인칭이 아니다.
+ */
+export function firstPersonIn(text: string): string | null {
+  const word = text.match(/(?:^|[^가-힣A-Za-z0-9])(나의|나만의|나를|나에게|내가|저의|제가)(?![가-힣])/);
+  if (word) return word[1];
+  for (const m of text.matchAll(/(^|[^가-힣A-Za-z0-9])내 (?=([가-힣]+))/g)) {
+    const before = text.slice(0, m.index).trimEnd();
+    const prev = m[1].trim() === "" ? (before.match(/[가-힣A-Za-z0-9]+$/)?.[0] ?? "") : "";
+    const next = m[2];
+    if (WITHIN_NOUN.test(prev)) continue;
+    // '~을 내 ~': '내다'의 활용일 수 있어 뒤에 마음·생각 같은 말이 올 때만
+    if (/[을를]$/.test(prev) && !/^(?:마음|생각|경험|감정|강점|모습|삶|이야기|의견|일상|주변|장점)/.test(next)) continue;
+    if (prev === "" || /(?:은|는|을|를|이|가|에|에서|에게|와|과|로|도|의|며|고|서|해|여)$/.test(prev)) return `내 ${next}`;
+  }
+  return null;
+}
+
+/** 확실한 1인칭 '나의·나만의'만 '자신의·자신만의'로 바꾼다. keepQuoted 면 작은따옴표 안(작품 이름)은 그대로 둔다 */
+export function observerView(text: string, keepQuoted = true): string {
+  const fix = (s: string) =>
+    s.replace(/(^|[^가-힣A-Za-z0-9])나(의|만의)(?=\s)/g, (_m, lead: string, tail: string) => `${lead}자신${tail}`);
+  if (!keepQuoted) return fix(text);
+  let out = "";
+  let at = 0;
+  for (const m of text.matchAll(QUOTED)) {
+    out += fix(text.slice(at, m.index)) + m[0];
+    at = m.index + m[0].length;
+  }
+  return out + fix(text.slice(at));
+}
+
+/** 같은 틀로 된 문장이 세 개 이상이고 글의 60% 이상이면 그 틀의 이름을 돌려준다 */
+const FRAMES: { name: string; re: RegExp }[] = [
+  { name: "'~ 활동에서 / ~ 활동을 통해'로 여는", re: /활동(?:에서|을 통해|을 통하여|으로|에)(?=[\s,])/ },
+  { name: "'~하며 ~함'으로 이어지는", re: /[가-힣]며,?\s/ },
+  { name: "'~하는 (역량)을 ~함'으로 끝나는", re: /[가-힣](?:는|은)\s(?:[가-힣]+\s)?(?:법|방법|힘|태도|능력|역량|자세|의식|마음가짐)[을를]?\s[가-힣]+[.!?]?$/ },
+];
+function repeatedFrame(sentences: string[]): string | null {
+  for (const f of FRAMES) {
+    const n = sentences.filter((s) => f.re.test(s)).length;
+    if (n >= 3 && n / sentences.length >= 0.6) return `${f.name} 문장이 ${n}개`;
+  }
+  return null;
+}
+
 /**
  * 생성 문구의 문체 검사 결과 (빈 배열 = 통과). 걸리면 한 번 다시 만든다.
  * strict(주제선택, 2026-12-16 교사 2차 피드백): 한 문장 연결어미 2개 이상·90자 초과·
  * 'A와 B를 ~하는 활동'처럼 서로 다른 활동을 한 목적어로 묶은 꼴도 잡는다.
+ * 작은따옴표 안은 정보·진로탐색이면 학생 작품 이름이라 1인칭·금지어 검사에서 뺀다. 주제선택은 활동 이름이라 본다.
  */
 export function styleIssues(text: string, opts: { strict?: boolean } = {}): string[] {
   const issues: string[] = [];
@@ -900,6 +1016,16 @@ export function styleIssues(text: string, opts: { strict?: boolean } = {}): stri
       issues.push(`서로 다른 활동을 'A와 B를 ~하는' 꼴로 묶었다. 활동마다 문장을 따로 써라: ${merged.map((s) => `「${s}」`).join(" ")}`);
     }
   }
+  const body = opts.strict ? text : text.replace(QUOTED, "'작품'");
+  const first = firstPersonIn(body);
+  if (first) issues.push(`학생이 스스로 쓴 듯한 '${first}'를 썼다. 교사가 보고 쓰는 글이니 '자신의'로 바꾸거나 빼라`);
+  if (sentences.some((s) => (s.match(/자신의(?=\s)/g) ?? []).length >= 2)) issues.push("한 문장에 '자신의'를 두 번 썼다");
+  if ((body.match(/통(?:해|하여)(?![가-힣])/g) ?? []).length >= 2) issues.push("'~을 통해'를 두 번 이상 썼다");
+  if ((body.match(/바탕으로/g) ?? []).length >= 2) issues.push("'~을 바탕으로'를 두 번 이상 썼다");
+  const frame = repeatedFrame(sentences);
+  if (frame) issues.push(`같은 틀을 되풀이했다(${frame}). 문장마다 여는 방식과 맺는 방식을 바꿔라`);
+  const aiWords = AI_WORDS.filter(([, re]) => re.test(body)).map(([w]) => w);
+  if (aiWords.length > 0) issues.push(`쓰지 않을 말을 썼다: ${aiWords.join(", ")}`);
   if (/[\u2014\u2013]/.test(text)) issues.push("긴 대시를 썼다");
   return issues;
 }
@@ -950,10 +1076,14 @@ export function buildCommentPrompt(
   ].join("\n");
 }
 
-/** 줄바꿈·연속 공백을 한 칸으로 모으고, 상한(기본 200자)을 넘으면 마지막 '함'/문장부호 경계에서 자른다. */
-export function capComment(text: string, max = 200): string {
+/**
+ * 줄바꿈·연속 공백을 한 칸으로 모으고, 상한(기본 200자)을 넘으면 마지막 '함'/문장부호 경계에서 자른다.
+ * '나의'는 '자신의'로 바꾼다(안전망). 작은따옴표 안은 학생 작품 이름일 수 있어 그대로 두고,
+ * 주제선택(fixQuoted)만 활동 이름이므로 함께 바꾼다.
+ */
+export function capComment(text: string, max = 200, opts: { fixQuoted?: boolean } = {}): string {
   // 생기부 문구는 줄바꿈 없이 문장 사이를 띄어쓰기 한 칸으로 잇는다.
-  const t = quoteProjectTopic(fixActivityNames(text.replace(/\s+/g, " ").trim()));
+  const t = observerView(quoteProjectTopic(fixActivityNames(text.replace(/\s+/g, " ").trim())), !opts.fixQuoted);
   if (t.length <= max) return t;
   const head = t.slice(0, max);
   const cut = Math.max(head.lastIndexOf("함"), head.lastIndexOf("."), head.lastIndexOf("!"), head.lastIndexOf("?"), head.lastIndexOf("。"));

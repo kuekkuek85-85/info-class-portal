@@ -5,7 +5,7 @@ import {
   summarizeInfoPerformance, buildCommentPrompt, INFO_COMMENT_MAX, analyzeMakecode, scoreExcellence,
   pickExcellent, EXCELLENT_MAX, EXCELLENT_MIN, easyWords, quoteProjectTopic,
   isSensitiveSubject, isTeacherOrTestSeat, summarizeMtDomains, summarizeHaiStages, pickHaiAppName, ELECTIVE_COMMENT_MAX,
-  styleIssues, MT_STYLE_EXAMPLE, mergesActivities,
+  styleIssues, MT_STYLE_EXAMPLE, mergesActivities, firstPersonIn, observerView, MT_DOMAINS, maskNames,
 } from "./record-comment-core.ts";
 
 test("정보: 수행평가2(33~35차)까지 포함, 36차 제외", () => {
@@ -260,11 +260,72 @@ test("styleIssues: 같은 끝맺음 반복·나열식·대시를 잡고, 다양�
   assert.ok(m.some((s) => s.includes("문장이 길다")));
   // 느슨한 기준(정보·진로탐색)에서는 이 문장이 걸리지 않는다
   assert.deepEqual(styleIssues(merged), []);
-  const good = "감정 지도를 그려 감정 조절 전략을 세움. '관계 덕목 캘리그래피'를 만들며 공감하는 법을 배움. 상벌점 규칙을 함께 정하며 공동체 의식을 형성함. 실패를 노래로 바꾸며 회복탄력성을 키움.";
+  const good = "감정 지도를 그려 감정 조절 전략을 세움. '관계 덕목 캘리그래피'를 만들며 공감하는 법을 배움. 상벌점 규칙을 친구들과 함께 정함. 실패를 노래로 바꾸며 회복탄력성을 키움.";
   assert.deepEqual(styleIssues(good), []);
   const listy = "감정을 표현하고, 지도를 그리고, 전략을 세우며, 친구와 나누고 돌아보며 성실히 참여함. 규칙을 정함.";
   assert.ok(styleIssues(listy).some((s) => s.includes("연결어미")));
   assert.ok(styleIssues("규칙을 정함 \u2014 잘함.").some((s) => s.includes("대시")));
+});
+test("1인칭: 학생이 쓴 듯한 말은 잡고, 하나의·학급 내·나 전달법·내다 활용은 통과", () => {
+  for (const s of ["나의 강점을 찾음.", "AI 추측과 내 마음을 비교함.", "내 경험을 적음.", "이를 나를 돌아보는 글로 씀.", "내가 바라는 행복을 적음.", "'나의 뇌구조'를 그림.", "글을 쓰며 내 생각을 정리함.", "감정을 내 마음과 비교함."]) {
+    assert.ok(firstPersonIn(s), s);
+  }
+  for (const s of ["하나의 작품으로 완성함.", "학급 내 친구들과 나눔.", "수업 내 활동에 참여함.", "학과 내 활동을 살핌.", "나 전달법으로 바꾸어 말함.", "소리가 나는 장치를 만듦.", "시간을 내 연습함.", "제한 시간 내에 끝내 완성함.", "마침내 완성함.", "결과가 나와 기록함.", "안내 문구를 씀.", "동아리 내 역할을 맡음."]) {
+    assert.equal(firstPersonIn(s), null, s);
+  }
+});
+test("안전망: '나의'만 '자신의'로, 작품 이름 따옴표는 정보·진로탐색에서 그대로, 주제선택은 바꾼다", () => {
+  assert.equal(capComment("나의 강점을 찾음."), "자신의 강점을 찾음.");
+  assert.equal(capComment("하나의 작품과 나만의 규칙을 만듦."), "하나의 작품과 자신만의 규칙을 만듦.");
+  assert.equal(capComment("나 전달법으로 말함. 내 마음을 봄."), "나 전달법으로 말함. 내 마음을 봄.");
+  const app = "'나의 하루 기록' 앱을 만들며 나의 습관을 살핌.";
+  assert.equal(capComment(app), "'나의 하루 기록' 앱을 만들며 자신의 습관을 살핌.");
+  assert.equal(capComment("'나의 뇌구조 그리기'에 참여함.", 450, { fixQuoted: true }), "'자신의 뇌구조 그리기'에 참여함.");
+  assert.equal(observerView("\u2018나의 앱\u2019 나의 글"), "\u2018나의 앱\u2019 자신의 글");
+  // 작품 이름 속 1인칭은 느슨한 기준에서만 봐준다
+  assert.deepEqual(styleIssues("'나의 하루 기록' 앱을 만듦."), []);
+  assert.ok(styleIssues("'나의 뇌구조 그리기'에 참여함.", { strict: true }).some((s) => s.includes("스스로 쓴 듯한")));
+});
+test("활동 이름에는 1인칭이 없고, '나 전달법'은 남아 있다", () => {
+  const names = MT_DOMAINS.flatMap((d) => d.activities.map((a) => a.name));
+  for (const n of names) assert.equal(firstPersonIn(n), null, n);
+  assert.ok(names.some((n) => n.startsWith("나 전달법")));
+});
+test("styleIssues: '통해'·'바탕으로' 두 번, '자신의' 두 번, 금지어, 같은 틀 반복", () => {
+  const has = (t: string, word: string) => assert.ok(styleIssues(t).some((s) => s.includes(word)), `${word}: ${styleIssues(t)}`);
+  has("놀이를 통해 규칙을 배움. 대화를 통해 마음을 나눔.", "통해");
+  has("자료를 바탕으로 글을 씀. 의견을 바탕으로 앱을 고침.", "바탕으로");
+  has("자신의 강점을 찾고 자신의 마음을 살핌.", "두 번 썼다");
+  has("친구와 관계를 도모함.", "도모하다");
+  assert.deepEqual(styleIssues("놀이를 통해 규칙을 배움. 자료를 바탕으로 글을 씀."), []);
+  // 2026-12-17 교사가 지적한 틀: 문장마다 '활동에서/활동을 통해 ~하며 ~하는 (역량)을 ~함'
+  const framed =
+    "강점을 찾는 활동에서 장점을 적으며 자신을 이해하는 법을 익힘. 문화 차이를 살피는 활동을 통해 예시를 찾으며 다름을 존중하는 태도를 키움. 규칙을 만드는 활동에서 의견을 내며 함께 지키는 자세를 기름.";
+  has(framed, "같은 틀");
+  has("감정을 그리며 전략을 세움. 글귀를 만들며 덕목을 익힘. 규칙을 정하며 의견을 냄. 노래를 만듦.", "같은 틀");
+  assert.ok(!styleIssues("감정을 그리며 전략을 세움. 글귀를 만들며 덕목을 익힘.").some((s) => s.includes("같은 틀")));
+});
+test("maskNames: 글 속 학번·이름을 가리고, 흔한 낱말은 건드리지 않는다", () => {
+  const who = { studentId: "10101", own: "김하늘", others: ["박바다", "김하늘", "이솔"] };
+  assert.equal(maskNames("요리사 김하늘 씨가 박바다와 일함. 10101 하늘 씨는", who), "요리사 학생 씨가 친구와 일함. 학생 학생 씨는");
+  assert.equal(maskNames("하늘이 맑은 날 1010123 이솔", who), "하늘이 맑은 날 1010123 이솔");
+  assert.equal(maskNames("기자 이솔 씨. 이솔씨는 웃음. 바이솔", { own: "이솔" }), "기자 학생 씨. 학생씨는 웃음. 바이솔");
+  assert.equal(maskNames("그대로", {}), "그대로");
+});
+test("프롬프트: 관찰자 시점·활동 이름 풀기·같은 틀 금지가 세 과목 모두에 들어간다", () => {
+  for (const f of ["mt-domain", "hai-stage", "info-pa"] as const) {
+    const p = buildCommentPrompt("과목", "요약", f === "mt-domain", "", f);
+    assert.match(p, /'자신의'로 바꾸거나/);
+    assert.match(p, /자신의 강점을 찾아보는 활동에서/);
+    assert.match(p, /틀을 되풀이하지 않는다/);
+    assert.match(p, /쓰지 않을 말: 여정/);
+  }
+});
+test("mergesActivities: 이름을 바꾼 활동도 머리말로 잡고, '자신의'만으로는 안 걸린다", () => {
+  assert.ok(mergesActivities("학교 감정 지도와 자신의 강점을 정리함."));
+  assert.ok(mergesActivities("자신의 뇌구조와 인생 그래프를 그림."));
+  assert.ok(!mergesActivities("상황별 감정 조절 전략과 자신의 마음을 살핌."));
+  assert.ok(!mergesActivities("학교 감정 지도와 자신의 경험을 함께 살핌."));
 });
 test("mergesActivities: 서로 다른 활동을 '와/과'로 묶으면 잡고, 한 활동 안의 '와/과'는 통과", () => {
   assert.ok(mergesActivities("학교 감정 지도와 상황별 감정 조절 전략을 구체적으로 세우며 다스리는 법을 배움."));
@@ -290,7 +351,7 @@ test("주제선택 요약: 영역마다 활동 2개까지, 의견형 답 있는 
   const a = summarizeMtDomains(records, { seed: "10101" });
   const selfActs = a.split("\n").filter((l) => l.startsWith("  - "));
   assert.equal(selfActs.length, 2);
-  assert.match(selfActs[0], /나의 강점 찾기.*\[대표 활동\]/);
+  assert.match(selfActs[0], /자신의 강점 찾아보기.*\[대표 활동\]/);
   assert.match(a, /학생 의견: 끈기/);
   const endingLine = (s: string) => s.split("\n").at(-1);
   assert.match(endingLine(a) ?? "", /끝맺음 후보/);
