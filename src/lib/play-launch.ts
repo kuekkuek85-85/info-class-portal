@@ -14,6 +14,16 @@ import { asGameScore, isPlayReady, PLAY_HTML, PLAY_PATH, PLAY_SCORE, PLAY_WINDOW
  *
  * 돌려주는 값: 창이 막혔으면 null, 열렸으면 귀를 닫는 함수.
  */
+/**
+ * 아이폰·아이패드인가 (브라우저 종류와 상관없이 모두 같은 엔진).
+ * 여기서는 새 탭이 앞으로 오면 수업 탭이 멈춰 게임 코드를 건네지 못한다(12/17 1-4 수업).
+ * 그래서 새 탭을 열지 않고 수업 화면 위에서 바로 실행한다. 아이패드는 맥으로 보여 터치로 가린다.
+ */
+export function isAppleTouch(nav: { userAgent?: string; maxTouchPoints?: number } | undefined = globalThis.navigator): boolean {
+  const ua = nav?.userAgent ?? "";
+  return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && (nav?.maxTouchPoints ?? 0) > 1);
+}
+
 /** 새 탭(같은 이름 하나)에 지금 연결된 게임의 귀 닫기 */
 let activeTabStop: (() => void) | null = null;
 
@@ -21,6 +31,7 @@ export function launchPlayWindow(
   payload: { html: string; title: string } | Promise<{ html: string; title: string }>,
   options?: { onScore?: (score: number) => void; tab?: boolean },
 ): (() => void) | null {
+  if (isAppleTouch()) return null;
   /*
    * tab (38차 교사 요청 "친구 게임 할 때는 새 탭으로"): 창 크기 지정 없이 열면 새 탭이 된다.
    * 이름을 하나로 고정해 누를 때마다 탭이 쌓이지 않고 같은 탭에서 새 게임이 열린다.

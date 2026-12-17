@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 import { buildSandboxDoc } from "@/lib/html-sandbox";
-import { launchPlayWindow } from "@/lib/play-launch";
+import { isAppleTouch, launchPlayWindow } from "@/lib/play-launch";
 import { asGameScore } from "@/lib/play-window";
 
 /**
@@ -46,6 +47,8 @@ export function HtmlPlayer({
 }) {
   const [run, setRun] = useState(0);
   const [notice, setNotice] = useState("");
+  /** 아이폰·아이패드: 새 탭 대신 이 화면 위에 크게 띄운다 */
+  const [overlay, setOverlay] = useState(false);
   const [score, setScore] = useState<number | null>(null);
   const scoreRef = useRef(onScore);
   useEffect(() => {
@@ -66,6 +69,13 @@ export function HtmlPlayer({
 
   const openWindow = () => {
     onLaunch?.();
+    if (isAppleTouch()) {
+      setNotice("");
+      setScore(null);
+      setOverlay(true);
+      setRun((n) => n + 1);
+      return;
+    }
     stopListening.current?.();
     tabListenerStop?.();
     // 38차 교사 요청: 학생 게임은 새 탭으로 연다 (점수는 /play 탭이 이 탭으로 넘겨준다)
@@ -95,15 +105,15 @@ export function HtmlPlayer({
           disabled={empty}
           className="pill pill-primary t-body-sm disabled:opacity-50"
         >
-          ▶ 새 탭에서 게임하기
+          ▶ 게임하기
         </button>
         {/* 「이 화면에서 실행」은 숨긴다(12/4 교사 요청). 팝업이 막혀 이 화면에서 돌 때만 다시 실행·멈추기를 띄운다 */}
-        {playing && (
+        {playing && !overlay && (
           <button type="button" onClick={() => setRun((n) => n + 1)} className="pill pill-secondary t-body-sm">
             ↻ 다시 실행
           </button>
         )}
-        {playing && (
+        {playing && !overlay && (
           <button type="button" onClick={() => setRun(0)} className="pill pill-secondary t-body-sm">
             ■ 멈추기
           </button>
@@ -117,12 +127,44 @@ export function HtmlPlayer({
           점수 전송 확인: {score.toLocaleString()}점
         </p>
       )}
-      {playing && <InlinePlayFrame key={run} html={html} title={title} onScore={gotScore} />}
-      {playing && (
+      {playing && !overlay && <InlinePlayFrame key={run} html={html} title={title} onScore={gotScore} />}
+      {playing && !overlay && (
         <p className="t-caption text-muted">
           키보드로 하는 게임은 게임 화면을 한 번 눌러야 움직여요. 화면이 멈추면 「멈추기」를 눌러요.
         </p>
       )}
+      {playing &&
+        overlay &&
+        createPortal(
+          // 포털 안의 누름이 바깥 게임 보기 창(바탕 누르면 닫힘)으로 번지지 않게 막는다
+          <div
+            className="fixed inset-0 z-[100] flex flex-col bg-inverse-canvas"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="flex h-11 shrink-0 items-center gap-2 bg-canvas px-3">
+              <span className="t-body-sm min-w-0 flex-1 truncate font-semibold">{title}</span>
+              {score !== null && (
+                <span className="t-caption shrink-0 rounded-full bg-lilac px-2 py-1 font-semibold" role="status">
+                  {score.toLocaleString()}점
+                </span>
+              )}
+              <button type="button" onClick={() => setRun((n) => n + 1)} className="pill pill-secondary t-caption shrink-0">
+                ↻ 다시
+              </button>
+              <button type="button" onClick={() => setRun(0)} className="pill pill-primary t-caption shrink-0">
+                닫기
+              </button>
+            </div>
+            <InlinePlayFrame
+              key={run}
+              html={html}
+              title={title}
+              onScore={gotScore}
+              className="min-h-0 w-full flex-1 border-0 bg-white"
+            />
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }
@@ -137,10 +179,12 @@ export function InlinePlayFrame({
   html,
   title,
   onScore,
+  className = "h-[560px] w-full rounded-lg border-2 border-ink bg-white",
 }: {
   html: string;
   title: string;
   onScore?: (score: number) => void;
+  className?: string;
 }) {
   const ref = useRef<HTMLIFrameElement>(null);
   const scoreRef = useRef(onScore);
@@ -164,7 +208,7 @@ export function InlinePlayFrame({
       srcDoc={buildSandboxDoc(html)}
       referrerPolicy="no-referrer"
       allow=""
-      className="h-[560px] w-full rounded-lg border-2 border-ink bg-white"
+      className={className}
     />
   );
 }
