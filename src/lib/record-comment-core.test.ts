@@ -262,7 +262,7 @@ test("styleIssues: 같은 끝맺음 반복·나열식·대시를 잡고, 다양�
   // 느슨한 기준(정보·진로탐색)에서는 이 문장이 걸리지 않는다
   // 압축 이름 검사(감정 지도)는 따로 본다. 여기서는 묶음 검사만 본다.
   assert.deepEqual(styleIssues(merged).filter((s) => !s.includes("명사 나열")), []);
-  const good = "감정을 다스리는 방법을 세움. 소중한 덕목을 골라 손글씨로 꾸미며 공감하는 법을 배움. 상벌점 규칙을 친구들과 함께 정함. 실패를 노래로 바꾸며 회복탄력성을 키움.";
+  const good = "감정을 다스리는 방법을 세움. 소중한 덕목을 골라 캘리그래피로 꾸미며 공감하는 법을 배움. 상벌점 규칙을 친구들과 함께 정함. 실패를 노래로 바꾸며 회복탄력성을 키움.";
   assert.deepEqual(styleIssues(good), []);
   const listy = "감정을 표현하고, 지도를 그리고, 전략을 세우며, 친구와 나누고 돌아보며 성실히 참여함. 규칙을 정함.";
   assert.ok(styleIssues(listy).some((s) => s.includes("연결어미")));
@@ -332,7 +332,7 @@ test("담백하게: 과장·평가 꾸밈말은 금지어로 잡고, 긴 문장�
   assert.ok(infoLong.length > SENTENCE_MAX.loose);
   assert.ok(styleIssues(infoLong).some((s) => s.includes("70자")));
   // 교사가 든 예문은 통과한다
-  assert.deepEqual(styleIssues("관계에서 소중한 덕목으로 신뢰를 골라 손글씨로 꾸미며 타인을 존중하는 태도를 보임.", { strict: true }), []);
+  assert.deepEqual(styleIssues("관계에서 소중한 덕목으로 신뢰를 골라 캘리그래피로 꾸미며 타인을 존중하는 태도를 보임.", { strict: true }), []);
 });
 test("프롬프트: 담백한 문장 틀과 평이한 역량 서술을 세 과목 모두에 지시한다", () => {
   for (const f of ["mt-domain", "hai-stage", "info-pa"] as const) {
@@ -398,6 +398,8 @@ test("쉬운 말: 내용을 앞에, '같은 ~'과 어려운 한자어 역량 금
   // plain 이 없으면(정보) 이 검사는 하지 않는다
   assert.ok(!styleIssues(before).some((s) => s.includes("같은 특성") || s.includes("한자어")));
   assert.ok(styleIssues("공동체 의식을 기름.", { plain: true }).some((s) => s.includes("한자어")));
+  assert.ok(styleIssues("신뢰를 골라 손" + "글씨로 꾸밈.", { plain: true }).some((s) => s.includes("'캘리그래피'로 바꿔라")));
+  assert.match(buildCommentPrompt("과목", "요약", true, "", "mt-domain"), /'캘리그래피'로 쓴다/);
   // '같은' 군더더기: 예시·비유형은 모두 잡고, '동일한' 뜻(같은 반, 같은 모둠)은 둔다
   for (const t of ["자리 이동과 같은 구체적인 상황을 들어 기준을 제안함.", "배려와 같은 가치를 골라 꾸밈.", "끈기 같은 강점을 꼽음.", "수학과 배려심 같은 특성을 정리함."]) {
     assert.ok(styleIssues(t, { plain: true }).some((s) => s.includes("'같은 ~'")), t);
