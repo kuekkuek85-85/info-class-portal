@@ -890,11 +890,12 @@ function DetailModal({
                   ? "이 게임은 아직 점수가 안 와요. 끝까지 하면 점수가 저절로 저장돼요."
                   : "이 게임은 아직 점수가 안 와요. 끝까지 해도 「점수 전송 확인」이 안 뜨면 오류 칸에 적어 주세요."
                 : noFeedback
-                  ? `내 최고 기록: ${best.toLocaleString()}점 (자동 저장돼요)`
+                  ? work.isMine ? `내 최고 기록: ${best.toLocaleString()}점 (내 게임이라 순위에는 안 들어가요)` : `내 최고 기록: ${best.toLocaleString()}점 (자동 저장돼요)`
                   : `이 게임 내 최고 기록: ${best.toLocaleString()}점 (연습 기록, 자동 저장돼요)`}
             </p>
           )}
-          {practice && !work.isMine && <PracticeLeaderboard artifactId={work.id} refreshKey={boardKey} />}
+          {/* 12/18 교사: 내 게임도 순위표는 보인다 (내 점수만 순위에 안 들어간다) */}
+          {practice && (work.isMine ? <PracticeLeaderboard mine /> : <PracticeLeaderboard artifactId={work.id} refreshKey={boardKey} />)}
 
           {/* 38차 내 게임: 피드백 칸 없이 (내 게임에 쓰는 일을 막는다) */}
           {work.isMine ? (
