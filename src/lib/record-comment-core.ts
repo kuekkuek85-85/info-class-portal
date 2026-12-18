@@ -151,20 +151,28 @@ export interface StudentSessionRecord {
  * 이름은 교사가 쓰는 글에 그대로 들어가므로 '나의·내·나를' 대신 관찰자 시점으로 적는다
  * (2026-12-17 교사 요청). '나 전달법'은 정식 용어라 그대로 둔다.
  */
-export const MT_DOMAINS: { name: string; competency: string; activities: { name: string; keys: string[] }[] }[] = [
+/**
+ * 활동마다 name(내부 이름, 머리말 검사에 쓴다)과 say(프롬프트에 싣는 풀어 쓴 표현)를 둔다.
+ * 2026-12-18 교사: '관계 덕목 캘리그래피'처럼 명사만 붙인 압축 이름은 문장에 그대로 쓰지 말고 풀어 쓴다.
+ */
+export const MT_DOMAINS: {
+  name: string;
+  competency: string;
+  activities: { name: string; say?: string; keys: string[] }[];
+}[] = [
   {
     name: "자기",
     competency: "자기 감정을 알아차리고 표현하는 힘, 자기 이해",
     activities: [
-      { name: "감정 낱말 퀴즈", keys: ["word_quiz"] },
-      { name: "감정 낱말로 경험 적어 보기", keys: ["word1", "word2", "word3", "share_feel", "share_line"] },
+      { name: "감정 낱말 퀴즈", say: "감정을 나타내는 낱말의 뜻을 맞히는 퀴즈 풀기", keys: ["word_quiz"] },
+      { name: "감정 낱말로 경험 적어 보기", say: "감정을 나타내는 낱말을 골라 겪은 일 적어 보기", keys: ["word1", "word2", "word3", "share_feel", "share_line"] },
       { name: "애니메이션 속 감정 캐릭터 살펴보기", keys: ["io_me", "io_why", "io_line", "io_grow", "io_anxiety"] },
       { name: "영화·예능 장면에서 마음 찾아보기", keys: ["scene_what", "scene_why", "scene_help", "scene_link", "scene_photo"] },
-      { name: "AI의 감정 추측과 실제 마음 비교하기", keys: ["draft", "lens", "verdict", "compare_hit", "compare_why"] },
+      { name: "AI의 감정 추측과 실제 마음 비교하기", say: "AI가 추측한 감정과 실제 마음 비교하기", keys: ["draft", "lens", "verdict", "compare_hit", "compare_why"] },
       { name: "디자인 도구로 감정 캐릭터 만들기", keys: ["canva_prompt", "canva_url"] },
       // 감정 지도와 조절 전략은 서로 다른 활동이다 (2026-12-16 교사: 한 덩어리로 묶이면 억지스럽다)
-      { name: "학교 감정 지도 그리기", keys: ["map_most", "map_marks", "map_hard"] },
-      { name: "상황별 감정 조절 전략 세우기", keys: ["map_strategy", "map_mine"] },
+      { name: "학교 감정 지도 그리기", say: "학교 곳곳에서 드는 감정을 지도에 표시하기", keys: ["map_most", "map_marks", "map_hard"] },
+      { name: "상황별 감정 조절 전략 세우기", say: "상황에 따라 감정을 다스리는 방법 세우기", keys: ["map_strategy", "map_mine"] },
       { name: "마음을 회복시키는 색·공간·물건 정하기", keys: ["heal_color", "heal_place", "heal_thing", "plan_when", "plan_how"] },
       { name: "자신의 강점 찾아보기", keys: ["strength_kw", "strength_line"] },
     ],
@@ -181,23 +189,23 @@ export const MT_DOMAINS: { name: string; competency: string; activities: { name:
         name: "갈등 상황에서 양쪽 입장과 바람 나눠 보기",
         keys: ["a4_conflict_situation", "a4_conflict_side", "a4_conflict_stance", "a4_conflict_feeling", "a4_conflict_want", "a4_conflict_fb", "a4_conflict_analysis"],
       },
-      { name: "관계 덕목 캘리그래피 만들기", keys: ["a4_virtue", "a4_calli_image", "a4_calli_url"] },
-      { name: "공감 문장 만들기와 감정 대화 잇기", keys: ["a5_empathy", "a5_empathy_fb", "a5_bubble", "a5_dialogue", "a5_comic_prompt"] },
-      { name: "위로 챗봇 설계하고 대화하기", keys: ["cb_situation", "cb_persona", "cb_tone", "cb_ask", "cb_help", "cb_chat"] },
+      { name: "관계 덕목 캘리그래피 만들기", say: "관계에서 소중한 덕목 하나를 골라 캘리그래피로 표현하기", keys: ["a4_virtue", "a4_calli_image", "a4_calli_url"] },
+      { name: "공감 문장 만들기와 감정 대화 잇기", say: "공감하는 말을 지어 보고 감정을 나누는 대화 이어 쓰기", keys: ["a5_empathy", "a5_empathy_fb", "a5_bubble", "a5_dialogue", "a5_comic_prompt"] },
+      { name: "위로 챗봇 설계하고 대화하기", say: "위로해 주는 챗봇을 설계하고 대화해 보기", keys: ["cb_situation", "cb_persona", "cb_tone", "cb_ask", "cb_help", "cb_chat"] },
     ],
   },
   {
     name: "공동체",
     competency: "협력하는 태도, 함께 정한 규칙을 존중하는 공동체 의식",
     activities: [
-      { name: "그림 맞히기 게임", keys: ["sk_word", "sk_feel", "sk_perspective", "sk_fun"] },
-      { name: "말 없이 이어 그리는 릴레이 그림", keys: ["relay", "relay_reflect"] },
+      { name: "그림 맞히기 게임", say: "친구가 그린 그림을 보고 낱말을 맞히는 게임", keys: ["sk_word", "sk_feel", "sk_perspective", "sk_fun"] },
+      { name: "말 없이 이어 그리는 릴레이 그림", say: "말 없이 한 장의 그림을 차례로 이어 그리기", keys: ["relay", "relay_reflect"] },
       { name: "협력과 배신을 고르는 딜레마 게임", keys: ["pd_game", "pd_reflect"] },
-      { name: "숫자 줄기 잇기 게임(STREAMS)", keys: ["st_game", "st_strategy", "st_feel"] },
-      { name: "우리 학교 상점·벌점 규칙 만들기", keys: ["rule_ideas", "rule_feedback", "rule_result"] },
-      { name: "밸런스 게임", keys: ["bal_poll"] },
-      { name: "모두가 이기는 방법을 찾는 윈윈 게임", keys: ["ww_poll", "ww_reflect"] },
-      { name: "집단지성 퀴즈", keys: ["cq_poll"] },
+      { name: "숫자 줄기 잇기 게임(STREAMS)", say: "숫자를 칸에 놓아 길게 이어지는 줄을 만드는 게임", keys: ["st_game", "st_strategy", "st_feel"] },
+      { name: "우리 학교 상점·벌점 규칙 만들기", say: "학교 상점과 벌점 기준을 직접 정해 보기", keys: ["rule_ideas", "rule_feedback", "rule_result"] },
+      { name: "밸런스 게임", say: "두 가지 중 하나를 고르고 까닭을 나누는 게임", keys: ["bal_poll"] },
+      { name: "모두가 이기는 방법을 찾는 윈윈 게임", say: "모두가 이기는 방법을 찾는 게임", keys: ["ww_poll", "ww_reflect"] },
+      { name: "집단지성 퀴즈", say: "친구들과 생각을 모아 퀴즈 풀기", keys: ["cq_poll"] },
     ],
   },
   {
@@ -209,10 +217,10 @@ export const MT_DOMAINS: { name: string; competency: string; activities: { name:
         keys: ["fail_pick", "fail_comic", "reframe", "learn_line", "brag_title", "lyric_line", "suno_prompt", "song_url", "build_url", "stars"],
       },
       { name: "다시 일어서는 모습을 한 문장으로 정리하기", keys: ["closing_line"] },
-      { name: "자신의 뇌구조 그려 보기", keys: ["brain_emotions"] },
+      { name: "자신의 뇌구조 그려 보기", say: "머릿속을 차지한 생각을 그림으로 나누어 그려 보기", keys: ["brain_emotions"] },
       { name: "바라는 행복과 가치 돌아보기", keys: ["happy_values", "happy_life", "happy_efforts", "happy_cheer"] },
-      { name: "마음 건강·스마트폰과 AI 과의존 자가진단", keys: ["selftest_feel"] },
-      { name: "인생 그래프 그리기", keys: ["lifegraph_crisis"] },
+      { name: "마음 건강·스마트폰과 AI 과의존 자가진단", say: "스마트폰과 AI를 얼마나 기대어 쓰는지 스스로 점검하기", keys: ["selftest_feel"] },
+      { name: "인생 그래프 그리기", say: "지금까지 겪은 일의 오르내림을 선으로 그려 보기", keys: ["lifegraph_crisis"] },
       { name: "마음 건강을 지키는 실천 방법 세우기", keys: ["mh_practice"] },
       { name: "도움 요청할 곳 찾고 요청하는 말 연습하기", keys: ["mh_help_research", "mh_help_msg"] },
       { name: "수업 활동 돌아보기", keys: ["portfolio"] },
@@ -327,7 +335,7 @@ export function summarizeMtDomains(records: StudentSessionRecord[], opts: { seed
     picked.forEach(({ act, got, chars, opinions }, i) => {
       const kinds = [...new Set(got.map(outputKind))];
       const amount = chars > 0 ? `, 글 약 ${Math.round(chars / 10) * 10 || chars}자` : "";
-      body.push(`  - ${act.name} (낸 것: ${kinds.join("·")}${amount})${i === 0 ? " [대표 활동]" : ""}`);
+      body.push(`  - ${act.say ?? act.name} (낸 것: ${kinds.join("·")}${amount})${i === 0 ? " [대표 활동]" : ""}`);
       for (const k of opinions) {
         const t = flattenAnswer(shared.get(k) ?? "").replace(/\s+/g, " ");
         if (t) body.push(`    학생 의견: ${t.length > MT_SHARE_MAX ? `${t.slice(0, MT_SHARE_MAX)}…` : t}`);
@@ -375,7 +383,7 @@ export const MT_STYLE_EXAMPLE =
   "디자인 도구로 감정 캐릭터를 만들며 감정을 표현하는 방법을 익힘. " +
   "상황별 감정 조절 전략을 세워 마음을 다스리는 힘을 기름. " +
   "갈등 상황을 양쪽 입장으로 나누어 살피며 다른 관점을 이해함. " +
-  "관계 덕목 캘리그래피에서 '신뢰'를 골라 글씨로 표현하며 타인과 소통하는 태도를 보임. " +
+  "관계에서 소중한 덕목으로 신뢰를 골라 손글씨로 꾸미며 타인을 존중하는 태도를 보임. " +
   "학교 상점과 벌점 기준을 직접 제안하며 규칙을 존중하는 마음을 키움. " +
   "실패 경험을 노랫말로 바꾸어 곡을 만들며 다시 일어서는 법을 깨달음.";
 
@@ -389,7 +397,7 @@ const MT_FORMAT_RULE = [
   "- 학생의 감정·속마음·개인 사정은 쓰지 않는다. 참여한 활동과 만든 것(글·그림·링크), 의견형 답(학생 의견)만 쓴다.",
   "- 사람 이름(친구·선생님)은 쓰지 않는다. 학생 의견이 장난스럽거나 부정적이면 그 내용은 옮기지 말고 참여 사실만 쓴다.",
   "- 상표 이름(캔바·Suno 등)은 일반 명칭(디자인 도구, 음악 생성 AI)으로 쓴다.",
-  "- 학생이 만든 작품(산출물)의 이름은 작은따옴표로 감싼다. (예: '관계 덕목 캘리그래피') 감정 글·마음일기 원문은 절대 따옴표로 옮기지 않는다.",
+  "- 학생이 만든 작품(산출물)의 이름은 작은따옴표로 감싼다. (예: 학생이 지은 노래 제목) 감정 글·마음일기 원문은 절대 따옴표로 옮기지 않는다.",
   "- 문장 끝은 '기름'을 되풀이하지 말고 영역마다 다르게 맺는다. (예: ~하는 태도를 보임, ~하는 방법을 익힘, ~을 이해함, ~을 기름, ~하는 법을 배움, ~을 키움)",
   "- 줄바꿈 없이 띄어쓰기 한 칸으로 이어 쓴다. 전체 420자 안팎, 450자를 넘기지 않는다.",
   "- 기록에 있는 활동만 쓴다. 없는 활동은 지어내지 않는다.",
@@ -964,10 +972,11 @@ const AI_WORDS: [string, RegExp][] = [
  */
 const COMMON_STYLE_RULE = [
   `[문장 다듬기] 교사가 직접 관찰해 쓴 것처럼 담백하게 쓴다. 장황하게 늘이거나 대단하게 꾸미지 않는다. 과장과 평가하는 꾸밈말(단단히, 따뜻하게, 폭넓게 등)로 문장을 부풀리지 않는다. 쓰지 않을 말: ${AI_WORDS.map(([w]) => w).join(", ")}.`,
-  "- 문장 틀: [무슨 활동에서 / 무엇을 하며] + [구체적으로 한 것 하나] + [드러난 역량을 짧게]. 한 문장에 활동 하나, 역량 하나만 담고, 한 문장은 70자 안팎으로 쓴다. (예: 관계 덕목 캘리그래피에서 '신뢰'를 골라 글씨로 표현하며 타인과 소통하는 태도를 보임.)",
+  "- 문장 틀: [무슨 활동에서 / 무엇을 하며] + [구체적으로 한 것 하나] + [드러난 역량을 짧게]. 한 문장에 활동 하나, 역량 하나만 담고, 한 문장은 70자 안팎으로 쓴다. (예: 관계에서 소중한 덕목으로 신뢰를 골라 손글씨로 꾸미며 타인을 존중하는 태도를 보임.)",
   "- 역량은 짧고 평이하게 맺는다. (예: ~하는 태도를 보임, ~하는 방법을 익힘, ~을 이해함, ~을 기름) '~하는 ~하며 ~한'처럼 꾸밈말과 연결어미를 겹쳐 잇지 않는다.",
   "- 교사가 학생을 보고 쓰는 글이다. '나의, 내, 나를, 내가'는 쓰지 않고 '자신의'로 바꾸거나 뺀다. '자신의'는 한 문장에 한 번만 쓴다. ('나 전달법'은 활동 용어라 그대로 쓴다)",
   "- 활동 이름을 '~하기 활동에서'처럼 그대로 붙이거나 따옴표로 감싸지 않고 동사로 풀어 쓴다. (나쁜 예: 자신의 강점 찾기 활동을 통해 → 좋은 예: 자신의 강점을 찾아보는 활동에서 / 자신의 강점으로 끈기를 꼽고)",
+  "- 활동 이름을 명사 나열로 쓰지 말고 무엇을 했는지 풀어 쓴다. (나쁜 예: 관계 덕목 캘리그래피에서 → 좋은 예: 관계에서 소중한 덕목 하나를 골라 캘리그래피로 표현하는 활동에서 / 관계에서 중요한 가치를 손글씨로 꾸며 보며) 작은따옴표는 학생이 붙인 작품 제목에만 쓴다.",
   "- 문장을 여는 말은 저마다 다르게 고른다. 모든 문장을 '~ 활동에서', '~ 활동을 통해'로 열지 말고 한 일, 만든 것, 고른 내용으로도 연다.",
   "- '~을 통해, ~을 바탕으로, ~에 대해'는 글 전체에서 저마다 한 번까지만 쓴다.",
   "- 명사 앞에 세 어절이 넘는 긴 꾸밈말을 달지 않는다. (나쁜 예: 스스로를 긍정적으로 바라보는 자기 이해의 방법을 익힘 → 좋은 예: 자신을 긍정적으로 바라보게 됨) 이중 피동('~되어지다')과 명사만 줄줄이 엮은 말도 쓰지 않는다.",
@@ -1043,6 +1052,25 @@ export function observerView(text: string, keepQuoted = true): string {
   }
   return out + fix(text.slice(at));
 }
+
+/**
+ * 명사만 붙인 압축 활동 이름 (2026-12-18 교사: 풀어서 쓴다). 결과에 그대로 나오면 다시 쓰게 한다.
+ * 작은따옴표 안 학생 작품 제목은 정보·진로탐색에서 검사하지 않는다(주제선택 따옴표는 활동 이름이라 본다).
+ */
+export const COMPRESSED_NAMES: [string, RegExp][] = [
+  ["관계 덕목 캘리그래피", /관계\s?덕목\s?캘리그래피/],
+  ["감정 낱말 카드·퀴즈", /감정\s?낱말\s?(?:카드|퀴즈)/],
+  ["감정 지도", /감정\s?지도/],
+  ["뇌구조 그리기", /뇌\s?구조\s?그리기/],
+  ["인생 그래프", /인생\s?그래프/],
+  ["자가진단", /자가\s?진단/],
+  ["집단지성 퀴즈", /집단\s?지성\s?퀴즈/],
+  ["밸런스 게임", /밸런스\s?게임/],
+  ["윈윈 게임", /윈윈\s?게임/],
+  ["릴레이 그림", /릴레이\s?그림/],
+  ["STREAMS", /STREAMS/i],
+  ["MVP", /MVP/],
+];
 
 /** 같은 틀로 된 문장이 세 개 이상이고 글의 60% 이상이면 그 틀의 이름을 돌려준다 */
 // 2026-12-18: 교사가 '[활동] + [한 것] + [역량]' 틀을 기본으로 정해 '~하며'·'역량으로 맺기' 반복은 더 잡지 않는다.
@@ -1121,6 +1149,8 @@ export function styleIssues(text: string, opts: { strict?: boolean } = {}): stri
   // 생기부에는 부정적인 평가를 쓰지 않는다 (2026-12-18 교사: 하 학생도 노력·과정 중심으로)
   const negative = body.match(/부족|미흡|소극적|불성실|산만|아쉬[운웠움]|아쉽/g);
   if (negative) issues.push(`부정적인 말을 썼다(${[...new Set(negative)].join(", ")}). 노력과 과정 중심으로 바꿔라`);
+  const compressed = COMPRESSED_NAMES.filter(([, re]) => re.test(body)).map(([w]) => w);
+  if (compressed.length > 0) issues.push(`활동 이름을 명사 나열로 썼다(${compressed.join(", ")}). 무엇을 했는지 풀어 써라`);
   const aiWords = AI_WORDS.filter(([, re]) => re.test(body)).map(([w]) => w);
   if (aiWords.length > 0) issues.push(`쓰지 않을 말을 썼다: ${aiWords.join(", ")}`);
   if (/[\u2014\u2013]/.test(text)) issues.push("긴 대시를 썼다");

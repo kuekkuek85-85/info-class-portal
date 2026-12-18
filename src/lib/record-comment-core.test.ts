@@ -260,8 +260,9 @@ test("styleIssues: 같은 끝맺음 반복·나열식·대시를 잡고, 다양�
   assert.ok(m.some((s) => s.includes("묶었다")));
   assert.ok(m.some((s) => s.includes("문장이 길다")));
   // 느슨한 기준(정보·진로탐색)에서는 이 문장이 걸리지 않는다
-  assert.deepEqual(styleIssues(merged), []);
-  const good = "감정 지도를 그려 감정 조절 전략을 세움. '관계 덕목 캘리그래피'를 만들며 공감하는 법을 배움. 상벌점 규칙을 친구들과 함께 정함. 실패를 노래로 바꾸며 회복탄력성을 키움.";
+  // 압축 이름 검사(감정 지도)는 따로 본다. 여기서는 묶음 검사만 본다.
+  assert.deepEqual(styleIssues(merged).filter((s) => !s.includes("명사 나열")), []);
+  const good = "감정을 다스리는 방법을 세움. 소중한 덕목을 골라 손글씨로 꾸미며 공감하는 법을 배움. 상벌점 규칙을 친구들과 함께 정함. 실패를 노래로 바꾸며 회복탄력성을 키움.";
   assert.deepEqual(styleIssues(good), []);
   const listy = "감정을 표현하고, 지도를 그리고, 전략을 세우며, 친구와 나누고 돌아보며 성실히 참여함. 규칙을 정함.";
   assert.ok(styleIssues(listy).some((s) => s.includes("연결어미")));
@@ -324,14 +325,14 @@ test("담백하게: 과장·평가 꾸밈말은 금지어로 잡고, 긴 문장�
   ]) assert.ok(styleIssues(t).some((s) => s.includes(w)), `${t} -> ${styleIssues(t)}`);
   // 작품 이름 따옴표 안은 정보·진로탐색에서 보지 않는다
   assert.deepEqual(styleIssues("'매우 빠른 알림 앱'을 만듦."), []);
-  const long = "쉬는 시간과 점심시간에 학교 곳곳에서 느낀 여러 가지 감정을 떠올려 장소마다 색과 낱말로 정리한 학교 감정 지도를 완성하며 자기 감정을 알아차리는 힘을 기름.";
+  const long = "쉬는 시간과 점심시간에 학교 곳곳에서 느낀 여러 가지 감정을 떠올려 장소마다 색과 낱말로 정리한 학교 지도를 완성하며 자기 감정을 알아차리는 힘을 기름.";
   assert.ok(long.length > SENTENCE_MAX.strict);
   assert.ok(styleIssues(long, { strict: true }).some((s) => s.includes("문장이 길다")));
   const infoLong = "가속도 센서로 뚜껑의 기울기를 감지하면 LED 화면에 하트 모양과 점수를 띄우고 스피커로 칭찬 멜로디가 울리게 하며 같은 쓰레기를 두 번 세지 않도록 멈춤 시간을 두는 프로그램을 짬.";
   assert.ok(infoLong.length > SENTENCE_MAX.loose);
   assert.ok(styleIssues(infoLong).some((s) => s.includes("70자")));
   // 교사가 든 예문은 통과한다
-  assert.deepEqual(styleIssues("관계 덕목 캘리그래피에서 '신뢰'를 골라 글씨로 표현하며 타인과 소통하는 태도를 보임.", { strict: true }), []);
+  assert.deepEqual(styleIssues("관계에서 소중한 덕목으로 신뢰를 골라 손글씨로 꾸미며 타인을 존중하는 태도를 보임.", { strict: true }), []);
 });
 test("프롬프트: 담백한 문장 틀과 평이한 역량 서술을 세 과목 모두에 지시한다", () => {
   for (const f of ["mt-domain", "hai-stage", "info-pa"] as const) {
@@ -364,6 +365,28 @@ test("서술 강도: 수준별 지시와 부정적인 말 검사", () => {
   assert.deepEqual(styleIssues("감정을 글로 표현하려고 노력함."), []);
   // 상 학생에게 허용하는 사실형 부사
   assert.deepEqual(styleIssues("근거를 들어 꼼꼼하게 설명함."), []);
+});
+test("압축 활동 이름: 결과에 나오면 잡고, 요약에는 풀어 쓴 표현이 실린다", () => {
+  for (const [t, w] of [
+    ["관계 덕목 캘리그래피에서 신뢰를 골라 꾸밈.", "관계 덕목 캘리그래피"],
+    ["학교 감정 지도를 완성함.", "감정 지도"],
+    ["뇌구조 그리기에 참여함.", "뇌구조 그리기"],
+    ["인생 그래프를 그림.", "인생 그래프"],
+    ["AI 과의존 자가진단을 함.", "자가진단"],
+  ]) assert.ok(styleIssues(t).some((s) => s.includes("명사 나열") && s.includes(w)), `${t} -> ${styleIssues(t)}`);
+  // 풀어 쓴 문장과 정보·진로탐색 작품 제목 따옴표는 통과
+  assert.deepEqual(styleIssues("관계에서 소중한 덕목 하나를 골라 캘리그래피로 표현함."), []);
+  assert.deepEqual(styleIssues("'MVP 알림 앱'을 만듦."), []);
+  assert.ok(styleIssues("'관계 덕목 캘리그래피'를 만듦.", { strict: true }).some((s) => s.includes("명사 나열")));
+  const s = summarizeMtDomains([{ lessonNo: 1, title: "t", activityLabels: [], written: true, reflectionAnswers: [], worksheetAnswers: [], filled: [{ key: "a4_virtue", kind: "text", len: 20 }] }]);
+  assert.match(s, /관계에서 소중한 덕목 하나를 골라 캘리그래피로 표현하기/);
+  assert.doesNotMatch(s, /관계 덕목 캘리그래피/);
+  for (const d of MT_DOMAINS) for (const a of d.activities) {
+    const shown = a.say ?? a.name;
+    assert.deepEqual(styleIssues(shown).filter((x) => x.includes("명사 나열")), [], shown);
+  }
+  assert.match(buildCommentPrompt("과목", "요약", false, "", "hai-stage"), /명사 나열로 쓰지 말고 무엇을 했는지 풀어 쓴다/);
+  assert.ok(!MT_STYLE_EXAMPLE.includes("관계 덕목 캘리그래피"));
 });
 test("프롬프트: 관찰자 시점·활동 이름 풀기·같은 틀 금지가 세 과목 모두에 들어간다", () => {
   for (const f of ["mt-domain", "hai-stage", "info-pa"] as const) {
