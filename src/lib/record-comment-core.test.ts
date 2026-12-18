@@ -409,7 +409,9 @@ test("쉬운 말: 내용을 앞에, '같은 ~'과 어려운 한자어 역량 금
   }
   assert.match(buildCommentPrompt("과목", "요약", true, "", "mt-domain"), /나라마다 다른 뜻을 가지고 있다는 사례를 찾아보며/);
   assert.deepEqual(styleIssues("같은 손가락이라도 나라마다 다른 뜻을 가지고 있다는 사례를 찾아보며 문화를 이해함.", { strict: true, plain: true }), []);
-  assert.deepEqual(styleIssues("같은 손 흔들기 동작이라도 나라마다 뜻이 다른 사례를 찾아보며 다른 관점을 이해함.", { strict: true, plain: true }), []);
+  assert.deepEqual(styleIssues("같은 손을 흔드는 동작이라도 나라마다 뜻이 다른 사례를 찾아보며 다른 관점을 이해함.", { strict: true, plain: true }), []);
+  assert.ok(styleIssues("같은 손 흔들기 동작이라도 뜻이 다름.", { plain: true }).some((s) => s.includes("'~기 동작'")));
+  assert.ok(styleIssues("엄지 세우기 동작을 조사함.", { plain: true }).some((s) => s.includes("'~기 동작'")));
   assert.ok(styleIssues("끈기 같은 강점을 꼽고 친구라도 도움.", { plain: true }).some((s) => s.includes("'같은 ~'")));
   assert.ok(styleIssues("손동작의 의미가 다름을 스스로 조사하며 비교함.", { plain: true }).some((s) => s.includes("명사형 목적어")));
   // '다르다는 사례' -> '다른 사례', '손짓' -> '손동작' (교사 문장 '가지고 있다는 사례'는 통과)
