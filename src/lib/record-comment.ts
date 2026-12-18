@@ -340,7 +340,9 @@ export async function generateComment(
     // 주제선택은 짧은 문장 기준(연결어미 하나·90자·활동 묶기 금지)으로 더 엄하게 본다
     const strict = scope.kind === "mt";
     let best = first;
-    let issues = styleIssues(first, { strict });
+    // 주제선택·진로탐색은 쉬운 말 검사도 한다 (정보는 마감이라 그대로)
+    const plain = scope.kind !== "info";
+    let issues = styleIssues(first, { strict, plain });
     for (let i = 0; i < MAX_REWRITES && issues.length > 0; i += 1) {
       if (opts?.deadline !== undefined && opts.deadline - Date.now() <= TIMEOUT_MS) break;
       const retry = await callGemini(
@@ -348,7 +350,7 @@ export async function generateComment(
       );
       const next = retry !== null ? capComment(retry, max, { fixQuoted }) : "";
       if (!next) continue;
-      const nextIssues = styleIssues(next, { strict });
+      const nextIssues = styleIssues(next, { strict, plain });
       if (nextIssues.length < issues.length) {
         best = next;
         issues = nextIssues;

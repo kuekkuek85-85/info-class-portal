@@ -253,7 +253,7 @@ test("공통 문체 규칙은 세 과목 프롬프트 모두에, 교사 예시�
 });
 test("styleIssues: 같은 끝맺음 반복·나열식·대시를 잡고, 다양한 끝맺음은 통과", () => {
   // 문체 예시는 엄한 기준(주제선택)도 통과해야 한다
-  assert.deepEqual(styleIssues(MT_STYLE_EXAMPLE, { strict: true }), []);
+  assert.deepEqual(styleIssues(MT_STYLE_EXAMPLE, { strict: true, plain: true }), []);
   // 교사가 지적한 2차 생성 결과: 두 활동을 한 목적어로 묶고, 문장이 길다
   const merged = "디자인 도구로 감정 캐릭터를 표현하고 학교 감정 지도와 상황별 감정 조절 전략을 세우는 활동에 성실히 참여하며 자기 감정을 알아차리고 표현하는 힘을 기름.";
   const m = styleIssues(merged, { strict: true });
@@ -387,6 +387,26 @@ test("압축 활동 이름: 결과에 나오면 잡고, 요약에는 풀어 쓴 
   }
   assert.match(buildCommentPrompt("과목", "요약", false, "", "hai-stage"), /명사 나열로 쓰지 말고 무엇을 했는지 풀어 쓴다/);
   assert.ok(!MT_STYLE_EXAMPLE.includes("관계 덕목 캘리그래피"));
+});
+test("쉬운 말: 내용을 앞에, '같은 ~'과 어려운 한자어 역량 금지 (주제선택·진로탐색만)", () => {
+  const before = "자신의 강점을 찾아보는 활동에서 수학과 배려심 같은 특성을 스스로 정리하며 자기 이해의 방법을 익힘.";
+  const after = "수학, 배려심을 자신의 강점으로 꼽으며 자기를 이해하는 시간을 가짐.";
+  const b = styleIssues(before, { strict: true, plain: true });
+  assert.ok(b.some((s) => s.includes("같은 특성")), String(b));
+  assert.ok(b.some((s) => s.includes("~의 방법을 익힘")), String(b));
+  assert.deepEqual(styleIssues(after, { strict: true, plain: true }), []);
+  // plain 이 없으면(정보) 이 검사는 하지 않는다
+  assert.ok(!styleIssues(before).some((s) => s.includes("같은 특성") || s.includes("한자어")));
+  assert.ok(styleIssues("공동체 의식을 기름.", { plain: true }).some((s) => s.includes("한자어")));
+  // 끝맺음: 시간을 가짐 / 기회를 가짐은 다르고, 시간을 가짐 두 번은 걸린다
+  assert.deepEqual(styleIssues("규칙을 정하는 시간을 가짐. 친구 의견을 듣는 기회를 가짐.", { plain: true }), []);
+  assert.ok(styleIssues("규칙을 정하는 시간을 가짐. 친구 의견을 듣는 시간을 가짐.", { plain: true }).some((s) => s.includes("시간을 가짐")));
+  // 프롬프트: 주제선택·진로탐색에만
+  const mt = buildCommentPrompt("과목", "요약", true, "", "mt-domain");
+  const hai = buildCommentPrompt("과목", "요약", false, "", "hai-stage");
+  const info = buildCommentPrompt("과목", "요약", false, "", "info-pa");
+  for (const p of [mt, hai]) assert.match(p, /\[쉬운 말\][\s\S]*문장 맨 앞에 먼저 쓰고/);
+  assert.doesNotMatch(info, /\[쉬운 말\]/);
 });
 test("프롬프트: 관찰자 시점·활동 이름 풀기·같은 틀 금지가 세 과목 모두에 들어간다", () => {
   for (const f of ["mt-domain", "hai-stage", "info-pa"] as const) {
