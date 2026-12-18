@@ -345,7 +345,8 @@ export async function generateComment(
     const plain = scope.kind !== "info";
     // 진로탐색: 학생이 붙인 고유한 앱 이름이 그대로 나오면 다시 쓴다 (2026-12-18 교사)
     const avoid = scope.kind === "hai" ? haiNamesToAvoid(raw) : [];
-    let issues = styleIssues(first, { strict, plain, avoid });
+    const noPeer = scope.kind === "hai";
+    let issues = styleIssues(first, { strict, plain, avoid, noPeer });
     for (let i = 0; i < MAX_REWRITES && issues.length > 0; i += 1) {
       if (opts?.deadline !== undefined && opts.deadline - Date.now() <= TIMEOUT_MS) break;
       const retry = await callGemini(
@@ -353,7 +354,7 @@ export async function generateComment(
       );
       const next = retry !== null ? capComment(retry, max, { fixQuoted }) : "";
       if (!next) continue;
-      const nextIssues = styleIssues(next, { strict, plain, avoid });
+      const nextIssues = styleIssues(next, { strict, plain, avoid, noPeer });
       if (nextIssues.length < issues.length) {
         best = next;
         issues = nextIssues;

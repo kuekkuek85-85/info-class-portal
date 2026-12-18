@@ -436,29 +436,27 @@ export const HAI_STAGES: { name: string; keys: { key: string; label?: string; te
     ],
   },
   {
-    name: "피드백 반영(AI·동료·교사)과 디버깅",
+    /*
+     * 2026-12-18 교사: 피드백을 받아 실제로 자기 앱을 고친 학생만 한 문장 더.
+     * 출처가 기록으로 확인되는 칸만 싣는다 (AI 질문 -> fix2, 선생님 -> fix3·fix_teacher, 친구 -> fix5).
+     * 스스로 점검(fix1·grill_a2), 출처가 섞인 칸(fix4·fix6), 계획(fix_plan·will_fix)은 싣지 않는다.
+     */
+    name: "피드백 반영",
     keys: [
-      { key: "grill_a2", label: "생각과 다르게 나온 점(스스로 점검)", textOk: true },
-      { key: "fix1", label: "스스로 보고 고친 것", textOk: true },
-      { key: "ai_review", label: "AI 검토를 받음", textOk: false },
-      { key: "fix2", label: "AI 질문을 보고 고친 것", textOk: true },
-      { key: "fix3", label: "선생님 피드백을 보고 고친 것", textOk: true },
-      { key: "fix_teacher", label: "선생님 피드백 중 반영한 것", textOk: true },
-      { key: "fix_plan", label: "피드백을 보고 세운 수정 계획", textOk: true },
-      { key: "fix4", label: "실제로 고친 내용", textOk: true },
-      { key: "fix5", label: "친구 피드백을 보고 고친 것", textOk: true },
-      { key: "will_fix", label: "다음에 고칠 것", textOk: true },
-      { key: "fix6", label: "반영한 개선점", textOk: true },
+      { key: "fix2", label: "AI 검토(AI가 준 질문)를 보고 고친 것", textOk: true },
+      { key: "fix3", label: "교사 검토(선생님 피드백)를 보고 고친 것", textOk: true },
+      { key: "fix_teacher", label: "교사 검토(선생님 피드백)를 보고 고친 것", textOk: true },
+      { key: "fix5", label: "동료 검토(친구가 준 의견)를 보고 고친 것", textOk: true },
     ],
   },
   {
+    // 2026-12-18 교사: 친구 앱을 살펴보거나 평가한 활동은 쓰지 않는다 (공유까지만)
     name: "발표·공유",
     keys: [
       { key: "final_pitch", label: "발표에서 소개한 앱", textOk: true },
       { key: "script", label: "발표 대본", textOk: true },
       { key: "slides_url", label: "발표 슬라이드 제출", textOk: false },
       { key: "rehearsal_done", label: "발표 리허설 점검", textOk: false },
-      { key: "rv_done", label: "친구 앱 검토를 마침", textOk: false },
     ],
   },
 ];
@@ -497,14 +495,14 @@ function latestAnswers(records: StudentSessionRecord[]): Map<string, string> {
 export function summarizeHaiStages(records: StudentSessionRecord[]): string {
   const answers = latestAnswers(records);
   const filled = filledByKey(records);
-  const peer = Math.max(0, ...records.map((r) => r.peerReviews ?? 0));
   const lines: string[] = [];
   let order = 0;
   for (const stage of HAI_STAGES) {
     const body: string[] = [];
     for (const k of stage.keys) {
       const value = answers.get(k.key);
-      const done = !!value || filled.has(k.key);
+      // 피드백 반영 칸은 실제로 적은 글이 있을 때만 (빈 표시·했음만으로는 고쳤다고 쓰지 않는다)
+      const done = stage.name === "피드백 반영" ? !!value : !!value || filled.has(k.key);
       if (!done) continue;
       if (k.textOk && value) {
         const text = k.key === "script" ? value.replace(/\[[^\]]+\]/g, " ") : value;
@@ -513,7 +511,6 @@ export function summarizeHaiStages(records: StudentSessionRecord[]): string {
         body.push(`  ${k.label}`);
       }
     }
-    if (stage.name === "발표·공유" && peer > 0) body.push(`  친구 앱 ${peer}개를 평가함`);
     if (body.length === 0) continue;
     order += 1;
     lines.push(`[${order}문장 근거: ${stage.name}]`, ...body);
@@ -531,11 +528,11 @@ const HAI_FORMAT_RULE = [
   "- [활동 기록]의 'N문장 근거' 덩어리 하나로 한 문장씩, 순서대로 쓴다. 근거 덩어리 수만큼만 쓰고, 없는 단계의 문장은 쓰지 않는다.",
   "- 아이디어 발견·구상과 기획: 어떤 불편을 발견해 어떤 앱으로 줄였는지, 꼭 필요한 기능을 어떻게 골랐는지 쓴다.",
   "- 구현: AI 디자인 도구에 프롬프트를 써서 앱 화면을 만든 과정을 쓴다.",
-  "- 피드백 반영과 디버깅: AI·친구·선생님 피드백 중 학생이 실제로 받은 것과, 그것을 보고 무엇을 고쳤는지 구체적으로 쓴다. 고친 기록이 없으면 고쳤다고 쓰지 말고, 찾아낸 점까지만 쓴다.",
-  "- 발표·공유: 발표 자료와 대본으로 앱을 소개하고 친구 앱을 평가한 활동을 쓴다.",
+  "- 피드백 반영(이 덩어리가 있을 때만): 기록에 적힌 피드백 출처(AI 검토 / 교사 검토 / 동료 검토)를 밝히고 그것을 보고 무엇을 고쳤는지 구체적으로 한 문장으로 쓴다. (예: 동료 검토에서 받은 의견을 반영해 버튼 배치를 바꾸고 글씨를 키워 앱을 수정함.) 적힌 내용이 실제로 고친 것이 아니면(안 고침, 모름, 계획만) 이 문장은 쓰지 않는다. 기록에 없는 출처나 고친 점은 지어내지 않는다.",
+  "- 발표·공유: 발표 자료와 대본으로 앱을 소개하거나 게시해 공유한 활동까지만 쓴다. 친구 앱을 살펴보거나 평가·체험·감상한 활동은 쓰지 않는다.",
   "- 앱 이름은 [앱 주제]에 있는 학생이 붙인 이름(고유한 이름, 영어·신조어, 버전 번호, 긴 설명)을 그대로 쓰지 말고 기능이 드러나는 짧은 일반 이름으로 바꿔 작은따옴표로 감싸 한 번 이상 쓴다. 이미 일반적인 이름이면 그대로 써도 된다. (예: '냠냠알리미 2.0' -> '급식 안내 앱', '오늘 날짜를 누르면 급식 메뉴가 뜨는 앱' -> '급식 메뉴 안내 앱', '자동차 게임' -> '자동차 경주 게임') 이름 뒤에 '앱'을 한 번 더 붙이지 않고, 이름과 기능 설명이 같은 말을 되풀이하지 않게 한다. 다른 말에는 따옴표를 쓰지 않는다.",
   "- 상표 이름(캔바 등)은 일반 명칭(AI 디자인 도구)으로 쓴다. 링크 주소는 쓰지 않는다.",
-  "- 각 문장은 '~함'으로 끝내고, 줄바꿈 없이 띄어쓰기 한 칸으로 이어 쓴다. 4문장이면 350자 안팎, 400자를 넘기지 않는다.",
+  "- 각 문장은 '~함'으로 끝내고, 줄바꿈 없이 띄어쓰기 한 칸으로 이어 쓴다. 4~5문장, 400자를 넘기지 않는다.",
   "- 학생 기록에 있는 내용만 근거로 쓴다. 없는 내용은 지어내지 않는다.",
 ].join("\n");
 
@@ -1170,7 +1167,10 @@ export const SENTENCE_MAX = { strict: 80, loose: 100 } as const;
  * 'A와 B를 ~하는 활동'처럼 서로 다른 활동을 한 목적어로 묶은 꼴도 잡는다.
  * 작은따옴표 안은 정보·진로탐색이면 학생 작품 이름이라 1인칭·금지어 검사에서 뺀다. 주제선택은 활동 이름이라 본다.
  */
-export function styleIssues(text: string, opts: { strict?: boolean; plain?: boolean; avoid?: string[] } = {}): string[] {
+export function styleIssues(
+  text: string,
+  opts: { strict?: boolean; plain?: boolean; avoid?: string[]; noPeer?: boolean } = {},
+): string[] {
   const issues: string[] = [];
   const sentences = text
     .split(/(?<=[.!?])\s+/)
@@ -1229,6 +1229,11 @@ export function styleIssues(text: string, opts: { strict?: boolean; plain?: bool
   const aiWords = AI_WORDS.filter(([, re]) => re.test(body)).map(([w]) => w);
   if (aiWords.length > 0) issues.push(`쓰지 않을 말을 썼다: ${aiWords.join(", ")}`);
   if (/[\u2014\u2013]/.test(text)) issues.push("긴 대시를 썼다");
+  // 친구 앱을 살펴보거나 평가한 문장 (진로탐색, 2026-12-18 교사: 공유까지만)
+  if (opts.noPeer) {
+    const peerSent = sentences.filter((s) => /(?:친구|동료|다른 학생|급우)[가-힣]*\s(?:\S+\s){0,4}?(?:앱|작품|결과물)[^.]*(?:평가|살펴|체험|감상|검토|의견을 남)|앱\s?(?:\d+|[가-힣]+\s?)개를?\s(?:[가-힣]+\s)?(?:평가|살펴|체험)/.test(s));
+    if (peerSent.length > 0) issues.push(`친구 앱을 살펴보거나 평가한 문장은 쓰지 않는다: ${peerSent.map((s) => `「${s}」`).join(" ")}`);
+  }
   // 학생이 붙인 앱 이름을 그대로 썼는지 (진로탐색, 2026-12-18 교사)
   const kept = (opts.avoid ?? []).filter((a) => a.length >= 2 && text.includes(a));
   if (kept.length > 0) issues.push(`학생이 붙인 앱 이름(${kept.map((a) => `'${a}'`).join(", ")})을 그대로 썼다. 기능이 드러나는 일반 이름으로 바꿔 작은따옴표로 써라`);

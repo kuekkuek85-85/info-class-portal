@@ -235,14 +235,28 @@ test("진로탐색: 앱 주제 머리 + 단계 덩어리, 링크·AI 검토는 �
       filled: [{ key: "build_url", kind: "text", len: 26 }],
     }),
     erec(104, { filled: [{ key: "ai_review", kind: "ai_review", len: 500 }], worksheetAnswers: [{ key: "fix4", label: "x", value: "알림 시간을 고침" }] }),
+    erec(105, { worksheetAnswers: [{ key: "fix5", label: "x", value: "버튼을 크게 바꿈" }] }),
     erec(106, { worksheetAnswers: [{ key: "final_pitch", label: "x", value: "우산 알림 앱" }], peerReviews: 3 }),
   ]);
   assert.match(s, /^\[앱 주제\] '우산 알림 앱' \(발표 단계 기준/);
   assert.match(s, /\[1문장 근거: 아이디어 발견·구상과 기획\]/);
   assert.match(s, /\[2문장 근거: 구현\]\n  만든 앱 링크 제출/);
   assert.doesNotMatch(s, /secret\.example/);
-  assert.match(s, /AI 검토를 받음/);
-  assert.match(s, /친구 앱 3개를 평가함/);
+  // 2026-12-18 교사: 친구 앱 평가는 빼고, 출처가 확인되는 피드백 반영만 싣는다
+  assert.match(s, /\[3문장 근거: 피드백 반영\]\n  동료 검토\(친구가 준 의견\)를 보고 고친 것: 버튼을 크게 바꿈/);
+  assert.doesNotMatch(s, /친구 앱|평가함|AI 검토를 받음|알림 시간을 고침/);
+  // 고친 기록이 없으면 피드백 덩어리도 없다
+  const noFix = summarizeHaiStages([erec(102, { worksheetAnswers: [{ key: "mvp_one", label: "x", value: "날씨 앱" }] }), erec(104, { filled: [{ key: "ai_review", kind: "ai_review", len: 500 }] })]);
+  assert.doesNotMatch(noFix, /피드백 반영/);
+  // 검사: 친구 앱 평가 문장은 다시 쓰게 한다
+  for (const t of ["발표 자료로 앱을 소개하고 친구들의 앱 21개를 꼼꼼히 살펴보며 평가함.", "친구들이 만든 열 개의 앱을 살펴보며 의견을 남기는 평가 활동에 참여함.", "다른 친구들이 만든 11개 앱을 살펴보며 기능과 사용성을 비교 평가함."]) {
+    assert.ok(styleIssues(t, { noPeer: true }).some((x) => x.includes("친구 앱")), t);
+  }
+  assert.deepEqual(styleIssues("동료 검토에서 받은 의견을 반영해 버튼 배치를 바꾸고 글씨를 키워 앱을 수정함.", { noPeer: true }), []);
+  assert.deepEqual(styleIssues("발표 슬라이드와 대본으로 앱을 소개하고 게시해 공유함.", { noPeer: true }), []);
+  const p = buildCommentPrompt("진로탐색", "요약", false, "", "hai-stage");
+  assert.match(p, /친구 앱을 살펴보거나 평가·체험·감상한 활동은 쓰지 않는다/);
+  assert.match(p, /동료 검토에서 받은 의견을 반영해 버튼 배치를 바꾸고 글씨를 키워 앱을 수정함/);
 });
 test("선택과목 프롬프트 형식: 주제선택은 영역 형식 + 민감 가드, 진로탐색은 단계 형식", () => {
   const mt = buildCommentPrompt("주제선택 화 2기", "[1문장 근거: 자기 영역]", true, "", "mt-domain");
