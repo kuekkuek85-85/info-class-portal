@@ -408,6 +408,8 @@ test("쉬운 말: 내용을 앞에, '같은 ~'과 어려운 한자어 역량 금
     assert.ok(!styleIssues(t, { plain: true }).some((s) => s.includes("명사형 목적어")), t);
   }
   assert.match(buildCommentPrompt("과목", "요약", true, "", "mt-domain"), /나라마다 다른 뜻을 가지고 있다는 사례를 찾아보며/);
+  assert.deepEqual(styleIssues("같은 손가락이라도 나라마다 다른 뜻을 가지고 있다는 사례를 찾아보며 문화를 이해함.", { strict: true, plain: true }), []);
+  assert.ok(styleIssues("손짓의 의미가 다름을 스스로 조사하며 비교함.", { plain: true }).some((s) => s.includes("명사형 목적어")));
   // '같은' 군더더기: 예시·비유형은 모두 잡고, '동일한' 뜻(같은 반, 같은 모둠)은 둔다
   for (const t of ["자리 이동과 같은 구체적인 상황을 들어 기준을 제안함.", "배려와 같은 가치를 골라 꾸밈.", "끈기 같은 강점을 꼽음.", "수학과 배려심 같은 특성을 정리함."]) {
     assert.ok(styleIssues(t, { plain: true }).some((s) => s.includes("'같은 ~'")), t);
