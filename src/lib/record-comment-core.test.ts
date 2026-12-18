@@ -245,6 +245,10 @@ test("진로탐색: 앱 주제 머리 + 단계 덩어리, 링크·AI 검토는 �
   // 2026-12-18 교사: 친구 앱 평가는 빼고, 출처가 확인되는 피드백 반영만 싣는다
   assert.match(s, /\[3문장 근거: 피드백 반영\]\n  동료 검토\(친구가 준 의견\)를 보고 고친 것: 버튼을 크게 바꿈/);
   assert.doesNotMatch(s, /친구 앱|평가함|AI 검토를 받음|알림 시간을 고침/);
+  // 고친 점 칸에 링크만 붙여 넣었으면 싣지 않고, 링크 주소는 AI 로 보내지 않는다
+  const link = summarizeHaiStages([erec(102, { worksheetAnswers: [{ key: "mvp_one", label: "x", value: "날씨 앱" }, { key: "fix3", label: "x", value: "abc-12.my.canva.site/xyz" }, { key: "fix5", label: "x", value: "https://canva.link/abc 글씨를 키움" }] })]);
+  assert.doesNotMatch(link, /canva|교사 검토/);
+  assert.match(link, /동료 검토\(친구가 준 의견\)를 보고 고친 것: 글씨를 키움/);
   // 고친 기록이 없으면 피드백 덩어리도 없다
   const noFix = summarizeHaiStages([erec(102, { worksheetAnswers: [{ key: "mvp_one", label: "x", value: "날씨 앱" }] }), erec(104, { filled: [{ key: "ai_review", kind: "ai_review", len: 500 }] })]);
   assert.doesNotMatch(noFix, /피드백 반영/);

@@ -479,6 +479,9 @@ export function pickHaiAppName(answers: Record<string, string | undefined>): { n
   return null;
 }
 
+/** 글 칸 속 링크 주소 (https://..., 캔바 게시 주소, 흔한 도메인) */
+const LINK_IN_TEXT = /https?:\/\/\S+|(?:[\w-]+\.)+(?:canva\.site|canva\.link|com|net|kr|site|link|app|io)(?:\/\S*)?/gi;
+
 /** 칸마다 마지막(가장 늦은 차시) 값으로 (진로탐색은 한 활동 통을 모든 차시가 같이 쓴다) */
 function latestAnswers(records: StudentSessionRecord[]): Map<string, string> {
   const map = new Map<string, string>();
@@ -500,7 +503,8 @@ export function summarizeHaiStages(records: StudentSessionRecord[]): string {
   for (const stage of HAI_STAGES) {
     const body: string[] = [];
     for (const k of stage.keys) {
-      const value = answers.get(k.key);
+      // 글 칸에 잘못 붙여 넣은 링크 주소는 AI 로 보내지 않는다 (2026-12-18: 고친 점 칸에 앱 링크만 낸 학생)
+      const value = (answers.get(k.key) ?? "").replace(LINK_IN_TEXT, " ").replace(/\s+/g, " ").trim();
       // 피드백 반영 칸은 실제로 적은 글이 있을 때만 (빈 표시·했음만으로는 고쳤다고 쓰지 않는다)
       const done = stage.name === "피드백 반영" ? !!value : !!value || filled.has(k.key);
       if (!done) continue;
