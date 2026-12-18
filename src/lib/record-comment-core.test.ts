@@ -409,7 +409,13 @@ test("쉬운 말: 내용을 앞에, '같은 ~'과 어려운 한자어 역량 금
   }
   assert.match(buildCommentPrompt("과목", "요약", true, "", "mt-domain"), /나라마다 다른 뜻을 가지고 있다는 사례를 찾아보며/);
   assert.deepEqual(styleIssues("같은 손가락이라도 나라마다 다른 뜻을 가지고 있다는 사례를 찾아보며 문화를 이해함.", { strict: true, plain: true }), []);
-  assert.ok(styleIssues("손짓의 의미가 다름을 스스로 조사하며 비교함.", { plain: true }).some((s) => s.includes("명사형 목적어")));
+  assert.ok(styleIssues("손동작의 의미가 다름을 스스로 조사하며 비교함.", { plain: true }).some((s) => s.includes("명사형 목적어")));
+  // '다르다는 사례' -> '다른 사례', '손짓' -> '손동작' (교사 문장 '가지고 있다는 사례'는 통과)
+  assert.ok(styleIssues("같은 손동작이라도 문화마다 뜻이 다르다는 사례를 조사하며 비교함.", { plain: true }).some((s) => s.includes("다른 사례")));
+  assert.ok(styleIssues("나라마다 다른 손짓을 찾아보며 비교함.", { plain: true }).some((s) => s.includes("손동작")));
+  assert.ok(styleIssues("손가락짓의 뜻을 찾아보며 비교함.", { plain: true }).some((s) => s.includes("손동작")));
+  assert.deepEqual(styleIssues("같은 손동작이라도 문화마다 뜻이 다른 사례를 조사하며 다른 관점을 이해함.", { strict: true, plain: true }), []);
+  assert.deepEqual(styleIssues("몸짓으로 감정을 표현해 봄.", { plain: true }), []);
   // '같은' 군더더기: 예시·비유형은 모두 잡고, '동일한' 뜻(같은 반, 같은 모둠)은 둔다
   for (const t of ["자리 이동과 같은 구체적인 상황을 들어 기준을 제안함.", "배려와 같은 가치를 골라 꾸밈.", "끈기 같은 강점을 꼽음.", "수학과 배려심 같은 특성을 정리함."]) {
     assert.ok(styleIssues(t, { plain: true }).some((s) => s.includes("'같은 ~'")), t);
