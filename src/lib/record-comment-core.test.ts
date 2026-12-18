@@ -398,6 +398,13 @@ test("쉬운 말: 내용을 앞에, '같은 ~'과 어려운 한자어 역량 금
   // plain 이 없으면(정보) 이 검사는 하지 않는다
   assert.ok(!styleIssues(before).some((s) => s.includes("같은 특성") || s.includes("한자어")));
   assert.ok(styleIssues("공동체 의식을 기름.", { plain: true }).some((s) => s.includes("한자어")));
+  // '같은' 군더더기: 예시·비유형은 모두 잡고, '동일한' 뜻(같은 반, 같은 모둠)은 둔다
+  for (const t of ["자리 이동과 같은 구체적인 상황을 들어 기준을 제안함.", "배려와 같은 가치를 골라 꾸밈.", "끈기 같은 강점을 꼽음.", "수학과 배려심 같은 특성을 정리함."]) {
+    assert.ok(styleIssues(t, { plain: true }).some((s) => s.includes("'같은 ~'")), t);
+  }
+  for (const t of ["같은 반 친구들과 규칙을 정함.", "같은 모둠에서 의견을 나눔.", "같은 주제로 발표함."]) {
+    assert.deepEqual(styleIssues(t, { plain: true }), [], t);
+  }
   // 끝맺음: 시간을 가짐 / 기회를 가짐은 다르고, 시간을 가짐 두 번은 걸린다
   assert.deepEqual(styleIssues("규칙을 정하는 시간을 가짐. 친구 의견을 듣는 기회를 가짐.", { plain: true }), []);
   assert.ok(styleIssues("규칙을 정하는 시간을 가짐. 친구 의견을 듣는 시간을 가짐.", { plain: true }).some((s) => s.includes("시간을 가짐")));
