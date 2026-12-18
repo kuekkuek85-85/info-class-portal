@@ -416,6 +416,14 @@ test("쉬운 말: 내용을 앞에, '같은 ~'과 어려운 한자어 역량 금
   assert.ok(styleIssues("손가락짓의 뜻을 찾아보며 비교함.", { plain: true }).some((s) => s.includes("손동작")));
   assert.deepEqual(styleIssues("같은 손동작이라도 문화마다 뜻이 다른 사례를 조사하며 다른 관점을 이해함.", { strict: true, plain: true }), []);
   assert.deepEqual(styleIssues("몸짓으로 감정을 표현해 봄.", { plain: true }), []);
+  // 명사형 목적어: 뒤 동사와 상관없이 (교사 예시: 안 됨을 배움 -> 안 된다는 사실을 배움)
+  for (const t of ["자신의 이익만 좇으면 안 됨을 배움.", "규칙이 필요함을 알게 됨.", "생각이 다를 수 있음을 인정함.", "관계가 좋아짐을 느낌.", "몸짓의 뜻이 다르게 쓰임을 확인함."]) {
+    assert.ok(styleIssues(t, { plain: true }).some((s) => s.includes("명사형 목적어")), t);
+  }
+  for (const t of ["자신의 이익만 좇으면 안 된다는 사실을 배움.", "친구의 마음을 이해함.", "기쁨을 나눔.", "믿음을 쌓음.", "도움을 주고받음.", "게임을 함.", "마음가짐을 다짐.", "편안함을 느낌.", "소중함을 알게 됨.", "슬픔을 표현함."]) {
+    assert.ok(!styleIssues(t, { plain: true }).some((s) => s.includes("명사형 목적어")), t);
+  }
+  assert.match(buildCommentPrompt("과목", "요약", true, "", "mt-domain"), /자신의 이익만 좇으면 안 된다는 사실을 배움/);
   // '같은' 군더더기: 예시·비유형은 모두 잡고, '동일한' 뜻(같은 반, 같은 모둠)은 둔다
   for (const t of ["자리 이동과 같은 구체적인 상황을 들어 기준을 제안함.", "배려와 같은 가치를 골라 꾸밈.", "끈기 같은 강점을 꼽음.", "수학과 배려심 같은 특성을 정리함."]) {
     assert.ok(styleIssues(t, { plain: true }).some((s) => s.includes("'같은 ~'")), t);
