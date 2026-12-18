@@ -5,7 +5,7 @@ import {
   summarizeInfoPerformance, buildCommentPrompt, INFO_COMMENT_MAX, analyzeMakecode, scoreExcellence,
   pickExcellent, EXCELLENT_MAX, EXCELLENT_MIN, easyWords, quoteProjectTopic,
   isSensitiveSubject, isTeacherOrTestSeat, summarizeMtDomains, summarizeHaiStages, pickHaiAppName, ELECTIVE_COMMENT_MAX,
-  styleIssues, MT_STYLE_EXAMPLE, mergesActivities, firstPersonIn, observerView, MT_DOMAINS, maskNames, SENTENCE_MAX,
+  styleIssues, MT_STYLE_EXAMPLE, isProperAppName, haiNamesToAvoid, mergesActivities, firstPersonIn, observerView, MT_DOMAINS, maskNames, SENTENCE_MAX,
   estimateLevel, levelLine, isLevel,
 } from "./record-comment-core.ts";
 
@@ -209,6 +209,20 @@ test("진로탐색 앱 이름: 발표(final_pitch) > 발표 대본 도입 > 기�
   );
   assert.deepEqual(pickHaiAppName({ mvp_one: "날씨 앱", script: "[문제] 이 앱은 ..." }), { name: "날씨 앱", from: "기획" });
   assert.equal(pickHaiAppName({}), null);
+});
+test("진로탐색 앱 이름 일반화: 고유 이름은 결과에 그대로 쓰면 다시 쓴다", () => {
+  assert.ok(isProperAppName("냠냠알리미 2.0"));
+  assert.ok(isProperAppName("오늘 날짜를 누르면 급식 메뉴가 뜨는 앱"));
+  assert.ok(isProperAppName("수학대리로봇"));
+  assert.ok(!isProperAppName("급식 메뉴 알림 앱"));
+  assert.ok(!isProperAppName("자동차 게임"));
+  assert.deepEqual(haiNamesToAvoid("[앱 주제] '냠냠알리미 2.0' (발표 단계 기준)\n..."), ["냠냠알리미 2.0"]);
+  assert.deepEqual(haiNamesToAvoid("[앱 주제] '급식 메뉴 알림 앱' (기획 단계 기준)"), []);
+  const avoid = ["냠냠알리미 2.0"];
+  assert.ok(styleIssues("'냠냠알리미 2.0'을 기획함.", { avoid }).some((s) => s.includes("일반 이름")));
+  assert.ok(!styleIssues("'급식 안내 앱'을 기획함.", { avoid }).some((s) => s.includes("일반 이름")));
+  const p = buildCommentPrompt("진로탐색", "요약", false, "", "hai-stage");
+  assert.match(p, /'냠냠알리미 2\.0' -> '급식 안내 앱'/);
 });
 test("진로탐색: 앱 주제 머리 + 단계 덩어리, 링크·AI 검토는 했음만", () => {
   const s = summarizeHaiStages([

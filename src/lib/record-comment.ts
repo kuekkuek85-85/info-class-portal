@@ -14,6 +14,7 @@ import {
   maskNames,
   MT_SHAREABLE_KEYS,
   styleIssues,
+  haiNamesToAvoid,
   summarizeHaiStages,
   summarizeInfoPerformance,
   summarizeMtDomains,
@@ -342,7 +343,9 @@ export async function generateComment(
     let best = first;
     // 주제선택·진로탐색은 쉬운 말 검사도 한다 (정보는 마감이라 그대로)
     const plain = scope.kind !== "info";
-    let issues = styleIssues(first, { strict, plain });
+    // 진로탐색: 학생이 붙인 고유한 앱 이름이 그대로 나오면 다시 쓴다 (2026-12-18 교사)
+    const avoid = scope.kind === "hai" ? haiNamesToAvoid(raw) : [];
+    let issues = styleIssues(first, { strict, plain, avoid });
     for (let i = 0; i < MAX_REWRITES && issues.length > 0; i += 1) {
       if (opts?.deadline !== undefined && opts.deadline - Date.now() <= TIMEOUT_MS) break;
       const retry = await callGemini(
@@ -350,7 +353,7 @@ export async function generateComment(
       );
       const next = retry !== null ? capComment(retry, max, { fixQuoted }) : "";
       if (!next) continue;
-      const nextIssues = styleIssues(next, { strict, plain });
+      const nextIssues = styleIssues(next, { strict, plain, avoid });
       if (nextIssues.length < issues.length) {
         best = next;
         issues = nextIssues;

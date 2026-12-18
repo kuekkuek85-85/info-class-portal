@@ -520,7 +520,9 @@ export function summarizeHaiStages(records: StudentSessionRecord[]): string {
   }
   if (order === 0) return "";
   const app = pickHaiAppName(Object.fromEntries(answers));
-  const head = app ? [`[앱 주제] '${app.name}' (${app.from} 단계 기준, 문구에는 이 이름을 작은따옴표로 쓴다)`] : [];
+  const head = app
+    ? [`[앱 주제] '${app.name}' (${app.from} 단계 기준, 학생이 붙인 이름이다. 문구에는 기능이 드러나는 일반 이름으로 바꿔 작은따옴표로 쓴다)`]
+    : [];
   return fixActivityNames([...head, ...lines].join("\n"));
 }
 
@@ -531,7 +533,7 @@ const HAI_FORMAT_RULE = [
   "- 구현: AI 디자인 도구에 프롬프트를 써서 앱 화면을 만든 과정을 쓴다.",
   "- 피드백 반영과 디버깅: AI·친구·선생님 피드백 중 학생이 실제로 받은 것과, 그것을 보고 무엇을 고쳤는지 구체적으로 쓴다. 고친 기록이 없으면 고쳤다고 쓰지 말고, 찾아낸 점까지만 쓴다.",
   "- 발표·공유: 발표 자료와 대본으로 앱을 소개하고 친구 앱을 평가한 활동을 쓴다.",
-  "- 학생이 만든 앱 주제는 [앱 주제]의 이름 그대로 작은따옴표로 감싸 한 번 이상 쓴다. 다른 말에는 따옴표를 쓰지 않는다.",
+  "- 앱 이름은 [앱 주제]에 있는 학생이 붙인 이름(고유한 이름, 영어·신조어, 버전 번호, 긴 설명)을 그대로 쓰지 말고 기능이 드러나는 짧은 일반 이름으로 바꿔 작은따옴표로 감싸 한 번 이상 쓴다. 이미 일반적인 이름이면 그대로 써도 된다. (예: '냠냠알리미 2.0' -> '급식 안내 앱', '오늘 날짜를 누르면 급식 메뉴가 뜨는 앱' -> '급식 메뉴 안내 앱', '자동차 게임' -> '자동차 경주 게임') 이름 뒤에 '앱'을 한 번 더 붙이지 않고, 이름과 기능 설명이 같은 말을 되풀이하지 않게 한다. 다른 말에는 따옴표를 쓰지 않는다.",
   "- 상표 이름(캔바 등)은 일반 명칭(AI 디자인 도구)으로 쓴다. 링크 주소는 쓰지 않는다.",
   "- 각 문장은 '~함'으로 끝내고, 줄바꿈 없이 띄어쓰기 한 칸으로 이어 쓴다. 4문장이면 350자 안팎, 400자를 넘기지 않는다.",
   "- 학생 기록에 있는 내용만 근거로 쓴다. 없는 내용은 지어내지 않는다.",
@@ -585,6 +587,25 @@ const HARD_PHRASES: [string, RegExp][] = [
   ["함양", /함양/],
   ["~능력을 신장함", /신장(?:함|하)/],
 ];
+
+/**
+ * 진로탐색 앱 이름 일반화 (2026-12-18 교사: 앱 이름이 너무 구체적이다).
+ * 학생이 붙인 이름이 일반 이름이 아니면(영어·숫자, 13자 넘는 긴 설명, '앱·게임' 같은 말로 끝나지 않음) 결과에 그대로 나오면 다시 쓰게 한다.
+ */
+export function isProperAppName(name: string): boolean {
+  const n = name.trim();
+  if (!n) return false;
+  if (/[A-Za-z0-9]/.test(n) || n.length > 12) return true;
+  // 띄어쓰기 없이 붙인 긴 이름은 지어낸 이름으로 본다 (수학대리로봇, 너래신청앱)
+  if (!/\s/.test(n) && n.length >= 6) return true;
+  return !/(?:앱|게임|사이트|어플|챗봇|프로그램|로봇)$/.test(n);
+}
+
+/** 진로탐색 요약 머리의 [앱 주제] 이름 가운데 결과에 그대로 쓰면 안 되는 것 */
+export function haiNamesToAvoid(summary: string): string[] {
+  const m = summary.match(/^\[앱 주제\] '([^'\n]+)'/m);
+  return m && isProperAppName(m[1]) ? [m[1].trim()] : [];
+}
 
 /** 주제선택·진로탐색 문구 글자 수 상한 (정보와 같게 450자 = 1350바이트, NEIS 1500바이트 안) */
 export const ELECTIVE_COMMENT_MAX = 450;
@@ -1149,7 +1170,7 @@ export const SENTENCE_MAX = { strict: 80, loose: 100 } as const;
  * 'A와 B를 ~하는 활동'처럼 서로 다른 활동을 한 목적어로 묶은 꼴도 잡는다.
  * 작은따옴표 안은 정보·진로탐색이면 학생 작품 이름이라 1인칭·금지어 검사에서 뺀다. 주제선택은 활동 이름이라 본다.
  */
-export function styleIssues(text: string, opts: { strict?: boolean; plain?: boolean } = {}): string[] {
+export function styleIssues(text: string, opts: { strict?: boolean; plain?: boolean; avoid?: string[] } = {}): string[] {
   const issues: string[] = [];
   const sentences = text
     .split(/(?<=[.!?])\s+/)
@@ -1208,6 +1229,9 @@ export function styleIssues(text: string, opts: { strict?: boolean; plain?: bool
   const aiWords = AI_WORDS.filter(([, re]) => re.test(body)).map(([w]) => w);
   if (aiWords.length > 0) issues.push(`쓰지 않을 말을 썼다: ${aiWords.join(", ")}`);
   if (/[\u2014\u2013]/.test(text)) issues.push("긴 대시를 썼다");
+  // 학생이 붙인 앱 이름을 그대로 썼는지 (진로탐색, 2026-12-18 교사)
+  const kept = (opts.avoid ?? []).filter((a) => a.length >= 2 && text.includes(a));
+  if (kept.length > 0) issues.push(`학생이 붙인 앱 이름(${kept.map((a) => `'${a}'`).join(", ")})을 그대로 썼다. 기능이 드러나는 일반 이름으로 바꿔 작은따옴표로 써라`);
   // 쉬운 말(주제선택·진로탐색, 2026-12-18 교사 2차)
   if (opts.plain) {
     const like = body.match(LIKE_FILLER);
