@@ -1957,6 +1957,35 @@ export async function setRecordCommentExcellent(input: {
     );
 }
 
+/**
+ * 서술 강도(상/중/하) 교사 지정만 바꾼다. value=null 이면 지정을 지워 자동 추정으로 돌아간다.
+ * 문구(text·status)는 건드리지 않는다(merge). 교사 전용 값이다.
+ */
+export async function setRecordCommentLevel(input: {
+  round: string;
+  subjectKey: string;
+  studentId: string;
+  classNo: ClassNo;
+  groupKey?: string;
+  value: "상" | "중" | "하" | null;
+}): Promise<void> {
+  const id = recordCommentId(input.round, input.subjectKey, input.studentId);
+  await db()
+    .collection(COLLECTIONS.recordComments)
+    .doc(id)
+    .set(
+      {
+        round: input.round,
+        subjectKey: input.subjectKey,
+        studentId: input.studentId,
+        classNo: input.classNo,
+        ...(input.groupKey ? { groupKey: input.groupKey } : {}),
+        level: input.value === null ? FieldValue.delete() : input.value,
+      },
+      { merge: true },
+    );
+}
+
 // ------------------------------------------------------- 보관·삭제 (PRD 5.2)
 
 export type PurgeTarget =

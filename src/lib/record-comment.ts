@@ -10,12 +10,14 @@ import {
   ELECTIVE_COMMENT_MAX,
   INFO_COMMENT_MAX,
   isSensitiveSubject,
+  levelLine,
   maskNames,
   MT_SHAREABLE_KEYS,
   styleIssues,
   summarizeHaiStages,
   summarizeInfoPerformance,
   summarizeMtDomains,
+  type Level,
   type StudentSessionRecord,
   type SubjectScope,
 } from "./record-comment-core";
@@ -304,7 +306,8 @@ export async function generateComment(
   /** deadline: 이 시각(ms)까지 끝내야 한다 (문체 재생성 여부를 가른다) */
   /** seed: 학번. 학생마다 대표 활동·끝맺음 순서를 갈라 주는 데만 쓰고 AI 로는 보내지 않는다 */
   /** names: 글 속에 적힌 본인·다른 학생 이름을 가리는 데만 쓴다 (AI 로는 보내지 않는다) */
-  opts?: { deadline?: number; seed?: string; names?: { own?: string; others?: string[] } },
+  /** level: 서술 강도(상/중/하). 교사 지정 또는 자동 추정 */
+  opts?: { deadline?: number; seed?: string; names?: { own?: string; others?: string[] }; level?: Level },
 ): Promise<{ text: string; source: "ai" | "fallback"; noData?: boolean }> {
   if (records.length === 0 || records.every((r) => !r.written)) {
     return { text: "", source: "fallback" };
@@ -321,7 +324,8 @@ export async function generateComment(
         : summarizeHaiStages(records);
   // 근거가 하나도 없으면 문구를 만들지 않는다 (라우트가 '자료 부족' 으로 표시)
   if (!raw) return { text: "", source: "fallback", noData: true };
-  const summary = maskNames(raw, { studentId: opts?.seed, ...opts?.names });
+  const masked = maskNames(raw, { studentId: opts?.seed, ...opts?.names });
+  const summary = opts?.level ? `${masked}\n${levelLine(opts.level)}` : masked;
   const format = scope.kind === "info" ? "info-pa" : scope.kind === "mt" ? "mt-domain" : "hai-stage";
   const max = scope.kind === "info" ? INFO_COMMENT_MAX : ELECTIVE_COMMENT_MAX;
   const prompt = buildCommentPrompt(scope.label, summary, sensitive, loadGuidelines(), format);

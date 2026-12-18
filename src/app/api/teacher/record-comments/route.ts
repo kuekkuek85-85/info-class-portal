@@ -6,15 +6,19 @@ import {
   listStudents,
   saveRecordComment,
   setRecordCommentExcellent,
+  setRecordCommentLevel,
 } from "@/lib/db";
 import { generateComment, gatherRecordsForStudents } from "@/lib/record-comment";
 import {
+  estimateLevel,
   getSubjectScope,
+  isLevel,
   isTeacherOrTestSeat,
   pickExcellent,
   scoreExcellence,
   SUBJECT_SCOPES,
   sessionInScope,
+  type Level,
   type SubjectScope,
 } from "@/lib/record-comment-core";
 import { isTeacher, requireTeacher } from "@/lib/teacher-guard";
@@ -26,6 +30,8 @@ import type { ClassNo, RecordComment } from "@/lib/types";
  *   GET  ?round=1                → 과목별 명단 + 저장된 초안 (성찰·활동 기록은 읽지 않는다)
  *   POST {action:"generate"}     → 선택한 학생들의 초안을 만들어 recordComments 에 저장
  *   POST {action:"save"}         → 교사가 손본 문구 저장
+ *   POST {action:"levels"}       → 서술 강도(상/중/하) 자동 추정 + 교사 지정 (읽기만, AI 안 부름)
+ *   POST {action:"setLevel"}     → 서술 강도 교사 지정 (value=null 이면 자동으로 되돌림). 교사 전용 값
  *
  * 쓰기는 recordComments 컬렉션뿐이다. 성찰·활동지는 읽기만 한다.
  */
@@ -59,6 +65,8 @@ interface Row {
   status: RowStatus;
   /** 정보 과목 우수(5문장) 교사 지정. 없으면 자동 추천을 따른다 */
   excellent?: boolean;
+  /** 서술 강도 교사 지정. 없으면 자동 추정 */
+  level?: Level;
 }
 
 interface RosterEntry {
@@ -149,6 +157,7 @@ export async function GET(request: Request) {
           // 우수 지정만 든 문서는 status 가 없다
           status: hit?.status ?? "none",
           ...(typeof hit?.excellent === "boolean" ? { excellent: hit.excellent } : {}),
+          ...(isLevel(hit?.level) ? { level: hit.level } : {}),
         });
       }
     });
@@ -183,9 +192,11 @@ export async function POST(request: Request) {
       body.action !== "generate" &&
       body.action !== "save" &&
       body.action !== "excellence" &&
-      body.action !== "setExcellent"
+      body.action !== "setExcellent" &&
+      body.action !== "levels" &&
+      body.action !== "setLevel"
     ) {
-      return fail("invalid_input", "action 은 generate | save | excellence | setExcellent 중 하나입니다.");
+      return fail("invalid_input", "action 은 generate | save | excellence | setExcellent | levels | setLevel 중 하나입니다.");
     }
 
     const scope = typeof body.subjectKey === "string" ? getSubjectScope(body.subjectKey) : undefined;
@@ -224,6 +235,23 @@ export async function POST(request: Request) {
       return ok();
     }
 
+    // --- 서술 강도 교사 지정: 상/중/하, null 이면 자동 추정으로 되돌림
+    if (body.action === "setLevel") {
+      const studentId = typeof body.studentId === "string" ? body.studentId : "";
+      const entry = rosterById.get(studentId);
+      if (!entry) return fail("invalid_input", "이 과목 명단에 없는 학생입니다.");
+      if (body.value !== null && !isLevel(body.value)) return fail("invalid_input", "value 는 상 | 중 | 하 | null 입니다.");
+      await setRecordCommentLevel({
+        round,
+        subjectKey: scope.subjectKey,
+        studentId,
+        classNo: entry.classNo,
+        ...(entry.groupKey ? { groupKey: entry.groupKey } : {}),
+        value: body.value,
+      });
+      return ok();
+    }
+
     // 세션당 한 번만 읽어 학생별로 나눈다
     const all = await listAllSessions();
     const inScope = all.filter((s) => sessionInScope(s, scope));
@@ -254,6 +282,33 @@ export async function POST(request: Request) {
           auto: auto.has(e.studentId),
           ...(stored.has(e.studentId) ? { stored: stored.get(e.studentId) } : {}),
         })),
+      });
+    }
+
+    // 교사가 정한 서술 강도 (없으면 자동 추정)
+    const storedLevels = async () =>
+      new Map(
+        (await listRecordComments(round))
+          .filter((c) => c.subjectKey === scope.subjectKey && isLevel(c.level))
+          .map((c) => [c.studentId, c.level as Level]),
+      );
+
+    if (body.action === "levels") {
+      const [records, stored] = await Promise.all([
+        gatherRecordsForStudents(scope, roster.map((e) => e.studentId), inScope),
+        storedLevels(),
+      ]);
+      return ok({
+        items: roster.map((e) => {
+          const auto = estimateLevel(records.get(e.studentId) ?? [], scope.kind);
+          return {
+            studentId: e.studentId,
+            auto: auto.level,
+            score: auto.score,
+            reasons: auto.reasons,
+            ...(stored.has(e.studentId) ? { stored: stored.get(e.studentId) } : {}),
+          };
+        }),
       });
     }
 
@@ -299,6 +354,7 @@ export async function POST(request: Request) {
 
     // 학생이 글 속에 쓴 이름을 가리는 데만 쓴다 (AI 로 보내지 않는다)
     const allNames = (await listStudents()).map((s) => s.name);
+    const levelByStudent = await storedLevels();
 
     const one = async (entry: RosterEntry): Promise<Result> => {
       const records = recordsByStudent.get(entry.studentId) ?? [];
@@ -306,6 +362,7 @@ export async function POST(request: Request) {
         deadline: startedAt + DEADLINE_MS,
         seed: entry.studentId,
         names: { own: entry.name, others: allNames },
+        level: levelByStudent.get(entry.studentId) ?? estimateLevel(records, scope.kind).level,
       });
       // 빈 문구는 저장하지 않는다 — 빈 초안이 교사의 기존 글을 덮지 않게.
       // 기록이 있는데 비었다면 AI 호출 실패(시간 초과·네트워크 등)이므로 "오류"로 알린다

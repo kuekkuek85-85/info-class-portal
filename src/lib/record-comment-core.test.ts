@@ -5,7 +5,8 @@ import {
   summarizeInfoPerformance, buildCommentPrompt, INFO_COMMENT_MAX, analyzeMakecode, scoreExcellence,
   pickExcellent, EXCELLENT_MAX, EXCELLENT_MIN, easyWords, quoteProjectTopic,
   isSensitiveSubject, isTeacherOrTestSeat, summarizeMtDomains, summarizeHaiStages, pickHaiAppName, ELECTIVE_COMMENT_MAX,
-  styleIssues, MT_STYLE_EXAMPLE, mergesActivities, firstPersonIn, observerView, MT_DOMAINS, maskNames,
+  styleIssues, MT_STYLE_EXAMPLE, mergesActivities, firstPersonIn, observerView, MT_DOMAINS, maskNames, SENTENCE_MAX,
+  estimateLevel, levelLine, isLevel,
 } from "./record-comment-core.ts";
 
 test("정보: 수행평가2(33~35차)까지 포함, 36차 제외", () => {
@@ -302,8 +303,8 @@ test("styleIssues: '통해'·'바탕으로' 두 번, '자신의' 두 번, 금지
   const framed =
     "강점을 찾는 활동에서 장점을 적으며 자신을 이해하는 법을 익힘. 문화 차이를 살피는 활동을 통해 예시를 찾으며 다름을 존중하는 태도를 키움. 규칙을 만드는 활동에서 의견을 내며 함께 지키는 자세를 기름.";
   has(framed, "같은 틀");
-  has("감정을 그리며 전략을 세움. 글귀를 만들며 덕목을 익힘. 규칙을 정하며 의견을 냄. 노래를 만듦.", "같은 틀");
-  assert.ok(!styleIssues("감정을 그리며 전략을 세움. 글귀를 만들며 덕목을 익힘.").some((s) => s.includes("같은 틀")));
+  // 2026-12-18 교사가 정한 '[활동] + [한 것] + [역량]' 틀은 여는 말만 다르면 통과한다
+  assert.ok(!styleIssues("감정을 그리며 전략을 세움. 글귀를 만들며 덕목을 익힘. 규칙을 정하며 의견을 냄. 노래를 만듦.").some((s) => s.includes("같은 틀")));
 });
 test("maskNames: 글 속 학번·이름을 가리고, 흔한 낱말은 건드리지 않는다", () => {
   const who = { studentId: "10101", own: "김하늘", others: ["박바다", "김하늘", "이솔"] };
@@ -312,13 +313,65 @@ test("maskNames: 글 속 학번·이름을 가리고, 흔한 낱말은 건드리
   assert.equal(maskNames("기자 이솔 씨. 이솔씨는 웃음. 바이솔", { own: "이솔" }), "기자 학생 씨. 학생씨는 웃음. 바이솔");
   assert.equal(maskNames("그대로", {}), "그대로");
 });
+test("담백하게: 과장·평가 꾸밈말은 금지어로 잡고, 긴 문장은 다시 쓰게 한다", () => {
+  for (const [t, w] of [
+    ["발표 실력이 돋보임.", "돋보임"],
+    ["탁월한 감각으로 그림.", "탁월한"],
+    ["매우 성실하게 참여함.", "매우"],
+    ["한층 성숙한 태도를 보임.", "한층"],
+    ["인상적인 노래를 만듦.", "인상적"],
+    ["진정성 있는 글을 씀.", "진정성"],
+  ]) assert.ok(styleIssues(t).some((s) => s.includes(w)), `${t} -> ${styleIssues(t)}`);
+  // 작품 이름 따옴표 안은 정보·진로탐색에서 보지 않는다
+  assert.deepEqual(styleIssues("'매우 빠른 알림 앱'을 만듦."), []);
+  const long = "쉬는 시간과 점심시간에 학교 곳곳에서 느낀 여러 가지 감정을 떠올려 장소마다 색과 낱말로 정리한 학교 감정 지도를 완성하며 자기 감정을 알아차리는 힘을 기름.";
+  assert.ok(long.length > SENTENCE_MAX.strict);
+  assert.ok(styleIssues(long, { strict: true }).some((s) => s.includes("문장이 길다")));
+  const infoLong = "가속도 센서로 뚜껑의 기울기를 감지하면 LED 화면에 하트 모양과 점수를 띄우고 스피커로 칭찬 멜로디가 울리게 하며 같은 쓰레기를 두 번 세지 않도록 멈춤 시간을 두는 프로그램을 짬.";
+  assert.ok(infoLong.length > SENTENCE_MAX.loose);
+  assert.ok(styleIssues(infoLong).some((s) => s.includes("70자")));
+  // 교사가 든 예문은 통과한다
+  assert.deepEqual(styleIssues("관계 덕목 캘리그래피에서 '신뢰'를 골라 글씨로 표현하며 타인과 소통하는 태도를 보임.", { strict: true }), []);
+});
+test("프롬프트: 담백한 문장 틀과 평이한 역량 서술을 세 과목 모두에 지시한다", () => {
+  for (const f of ["mt-domain", "hai-stage", "info-pa"] as const) {
+    const p = buildCommentPrompt("과목", "요약", f === "mt-domain", "", f);
+    assert.match(p, /문장 틀: \[무슨 활동에서/);
+    assert.match(p, /70자 안팎/);
+    assert.match(p, /~하는 태도를 보임, ~하는 방법을 익힘, ~을 이해함, ~을 기름/);
+    assert.match(p, /탁월한, 뛰어난, 돋보임/);
+  }
+});
+test("서술 강도: 참여·분량으로 상/중/하를 추정하고, 정보는 우수 점수를 쓴다", () => {
+  const r = (written: boolean, filled: { key: string; kind: string; len: number }[] = []) => ({
+    lessonNo: 1, title: "t", activityLabels: [], written, reflectionAnswers: [], worksheetAnswers: [], filled,
+  });
+  const many = Array.from({ length: 70 }, (_, i) => ({ key: `k${i}`, kind: "long", len: 30 }));
+  const top = estimateLevel([r(true, many), r(true), r(true), r(true)], "mt");
+  assert.equal(top.level, "상");
+  assert.match(top.reasons.join(","), /차시 4\/4 참여/);
+  assert.equal(estimateLevel([r(true, many.slice(0, 30)), r(true), r(false), r(true)], "mt").level, "중");
+  assert.equal(estimateLevel([r(true, many.slice(0, 2)), r(false), r(false), r(false)], "hai").level, "하");
+  assert.equal(estimateLevel([], "info").level, "하");
+});
+test("서술 강도: 수준별 지시와 부정적인 말 검사", () => {
+  assert.match(levelLine("상"), /정확하게.*근거를 들어/);
+  assert.match(levelLine("중"), /평이하게/);
+  assert.match(levelLine("하"), /노력.*부정적인 말은 절대 쓰지 않는다/);
+  assert.ok(isLevel("중") && !isLevel("보통") && !isLevel(null));
+  assert.ok(styleIssues("발표 준비가 부족함.").some((s) => s.includes("부정적인 말")));
+  assert.ok(styleIssues("참여가 소극적이었음.").some((s) => s.includes("부정적인 말")));
+  assert.deepEqual(styleIssues("감정을 글로 표현하려고 노력함."), []);
+  // 상 학생에게 허용하는 사실형 부사
+  assert.deepEqual(styleIssues("근거를 들어 꼼꼼하게 설명함."), []);
+});
 test("프롬프트: 관찰자 시점·활동 이름 풀기·같은 틀 금지가 세 과목 모두에 들어간다", () => {
   for (const f of ["mt-domain", "hai-stage", "info-pa"] as const) {
     const p = buildCommentPrompt("과목", "요약", f === "mt-domain", "", f);
     assert.match(p, /'자신의'로 바꾸거나/);
     assert.match(p, /자신의 강점을 찾아보는 활동에서/);
-    assert.match(p, /틀을 되풀이하지 않는다/);
-    assert.match(p, /쓰지 않을 말: 여정/);
+    assert.match(p, /여는 말은 저마다 다르게/);
+    assert.match(p, /쓰지 않을 말: [^\n]*여정/);
   }
 });
 test("mergesActivities: 이름을 바꾼 활동도 머리말로 잡고, '자신의'만으로는 안 걸린다", () => {

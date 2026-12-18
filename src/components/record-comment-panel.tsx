@@ -48,6 +48,17 @@ interface Row {
   status: RowStatus;
   /** 정보 과목 우수(5문장) 교사 지정. 없으면 자동 추천 */
   excellent?: boolean;
+  /** 서술 강도 교사 지정 (교사 전용). 없으면 자동 추정 */
+  level?: Level;
+}
+
+type Level = "상" | "중" | "하";
+
+/** 서술 강도 자동 추정 (읽기만 하는 점수) */
+interface LevelGuess {
+  auto: Level;
+  score: number;
+  reasons: string[];
 }
 
 /** 정보 과목 우수 추천 (읽기만 하는 점수) */
@@ -91,6 +102,9 @@ export function RecordCommentPanel() {
   /** 정보 과목 우수 추천 점수 (rowKey). 「우수 추천 보기」를 눌러야 채워진다 */
   const [excellence, setExcellence] = useState<Record<string, Excellence>>({});
   const [excellenceBusy, setExcellenceBusy] = useState(false);
+  /** 서술 강도 자동 추정 (rowKey). 「서술 강도 추정 보기」를 눌러야 채워진다 */
+  const [levelGuess, setLevelGuess] = useState<Record<string, LevelGuess>>({});
+  const [levelBusy, setLevelBusy] = useState(false);
 
   const subjects = useMemo(() => {
     const seen = new Map<string, string>();
@@ -199,6 +213,64 @@ export function RecordCommentPanel() {
       if (!body.ok) {
         update(before);
         setError(body.message || "우수 지정을 저장하지 못했습니다.");
+      }
+    } catch {
+      update(before);
+      setError("연결을 확인하고 다시 눌러 주세요.");
+    }
+  }
+
+  /** 학생 기록으로 서술 강도를 추정해 본다 (읽기만, AI 안 부름) */
+  async function loadLevels() {
+    if (!currentKey) return;
+    setLevelBusy(true);
+    setError("");
+    try {
+      const response = await fetch("/api/teacher/record-comments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "levels", round: ROUND, subjectKey: currentKey }),
+      });
+      const body = await response.json();
+      if (!body.ok) {
+        setError(body.message || "서술 강도를 불러오지 못했습니다.");
+        return;
+      }
+      const items = body.items as ({ studentId: string } & LevelGuess)[];
+      setLevelGuess((prev) => {
+        const next = { ...prev };
+        for (const item of items) {
+          next[rowKey(currentKey, item.studentId)] = { auto: item.auto, score: item.score, reasons: item.reasons };
+        }
+        return next;
+      });
+    } catch {
+      setError("연결을 확인하고 다시 눌러 주세요.");
+    } finally {
+      setLevelBusy(false);
+    }
+  }
+
+  /** 서술 강도를 바꾼다 - 교사 지정으로 저장된다 (null = 자동). 다시 생성할 때 문구에 반영 */
+  async function setLevel(row: Row, value: Level | null) {
+    const before = row.level;
+    const update = (v: Level | undefined) =>
+      setRows((prev) =>
+        (prev ?? []).map((item) =>
+          item.subjectKey === row.subjectKey && item.studentId === row.studentId ? { ...item, level: v } : item,
+        ),
+      );
+    update(value ?? undefined);
+    try {
+      const response = await fetch("/api/teacher/record-comments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "setLevel", round: ROUND, subjectKey: row.subjectKey, studentId: row.studentId, value }),
+      });
+      const body = await response.json();
+      if (!body.ok) {
+        update(before);
+        setError(body.message || "서술 강도를 저장하지 못했습니다.");
       }
     } catch {
       update(before);
@@ -489,6 +561,14 @@ export function RecordCommentPanel() {
                     {excellenceBusy ? "점수 매기는 중…" : `우수 추천 보기 (지금 ${excellentCount}명)`}
                   </button>
                 )}
+                <button
+                  type="button"
+                  onClick={() => void loadLevels()}
+                  disabled={anyBusy || levelBusy}
+                  className="pill pill-secondary t-body-sm disabled:opacity-60"
+                >
+                  {levelBusy ? "추정하는 중…" : "서술 강도 추정 보기"}
+                </button>
                 <a
                   href={`${exportBase}&subjectKey=${encodeURIComponent(currentKey ?? "all")}`}
                   className="pill pill-secondary t-body-sm"
@@ -534,6 +614,7 @@ export function RecordCommentPanel() {
                       <th className="px-3 py-2">세특</th>
                       <th className="px-3 py-2">상태</th>
                       {isInfoTab && <th className="px-3 py-2">우수(5문장)</th>}
+                      <th className="px-3 py-2">서술 강도</th>
                       <th className="px-3 py-2 text-right">글자수</th>
                     </tr>
                   </thead>
@@ -612,6 +693,28 @@ export function RecordCommentPanel() {
                               </label>
                             </td>
                           )}
+                          <td className="px-3 py-2 whitespace-nowrap">
+                            <select
+                              value={row.level ?? ""}
+                              onChange={(event) => {
+                                const v = event.target.value;
+                                void setLevel(row, v === "상" || v === "중" || v === "하" ? v : null);
+                              }}
+                              disabled={bulkBusy}
+                              aria-label={`${row.name} 서술 강도`}
+                              className="rounded-lg border border-line bg-card px-2 py-1 text-sm"
+                            >
+                              <option value="">{levelGuess[key] ? `자동(${levelGuess[key].auto})` : "자동"}</option>
+                              <option value="상">상</option>
+                              <option value="중">중</option>
+                              <option value="하">하</option>
+                            </select>
+                            {levelGuess[key] && (
+                              <p className="t-caption mt-1" title={levelGuess[key].reasons.join(", ")}>
+                                추정 {levelGuess[key].score}점
+                              </p>
+                            )}
+                          </td>
                           <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">
                             <span
                               className={
@@ -632,6 +735,7 @@ export function RecordCommentPanel() {
               <p className="t-caption">
                 「생성」은 그 학생 한 명, 「선택한 학생만 다시 생성」은 체크한 학생만, 「과목 전체 생성」은 이 탭의 모든 학생을 한 번에 만듭니다.
                 글자수는 {limitOf(currentKey)}자 안팎이 좋아요. 고친 글은 「저장」을 눌러야 남습니다.
+                {" 서술 강도(상/중/하)는 학생 기록으로 자동 추정하고, 고르면 선생님 지정이 우선해요. 상은 '정확하게, 근거를 들어'처럼 조금 더 구체적으로, 하는 노력과 과정 중심으로 써요. 바꾼 뒤 다시 생성해야 문구에 반영되고, 학생에게는 보이지 않아요."}
                 {isInfoTab &&
                   " 우수(5문장)는 제출물 점수로 반마다 10명까지 자동 추천하고, 체크를 바꾸면 선생님 지정이 우선해요. 바꾼 뒤 다시 생성해야 문구에 반영돼요."}
               </p>

@@ -2530,6 +2530,11 @@ export interface RecordComment {
    * 문구를 아직 안 만든 학생도 이 값만 든 문서가 있을 수 있다(text·status 없음).
    */
   excellent?: boolean;
+  /**
+   * 서술 강도(상/중/하) 교사 지정. 없으면 자동 추정(estimateLevel)을 따른다.
+   * 교사 전용 - 학생 화면·CSV 로 내보내지 않는다.
+   */
+  level?: "상" | "중" | "하";
   updatedAt: number;
 }
 
