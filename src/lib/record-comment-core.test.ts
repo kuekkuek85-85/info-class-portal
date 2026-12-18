@@ -400,6 +400,14 @@ test("쉬운 말: 내용을 앞에, '같은 ~'과 어려운 한자어 역량 금
   assert.ok(styleIssues("공동체 의식을 기름.", { plain: true }).some((s) => s.includes("한자어")));
   assert.ok(styleIssues("신뢰를 골라 손" + "글씨로 꾸밈.", { plain: true }).some((s) => s.includes("'캘리그래피'로 바꿔라")));
   assert.match(buildCommentPrompt("과목", "요약", true, "", "mt-domain"), /'캘리그래피'로 쓴다/);
+  // 찾기·조사 동사 앞 명사형 목적어 (교사 예시)
+  for (const t of ["나라마다 손가락의 뜻이 다름을 찾아보며 문화를 이해함.", "규칙이 필요함을 깨달으며 기준을 정함.", "서로 배려하기를 알아보며 대화함.", "감정 표현이 달라짐을 조사하며 비교함."]) {
+    assert.ok(styleIssues(t, { plain: true }).some((s) => s.includes("명사형 목적어")), t);
+  }
+  for (const t of ["같은 손가락이라도 나라마다 다른 뜻을 가지고 있다는 사례를 찾아보며 문화를 이해함.", "친구의 마음을 이해하며 대화함.", "옛이야기를 찾아보며 감정을 살핌.", "나라별 인사법을 조사하며 비교함."]) {
+    assert.ok(!styleIssues(t, { plain: true }).some((s) => s.includes("명사형 목적어")), t);
+  }
+  assert.match(buildCommentPrompt("과목", "요약", true, "", "mt-domain"), /나라마다 다른 뜻을 가지고 있다는 사례를 찾아보며/);
   // '같은' 군더더기: 예시·비유형은 모두 잡고, '동일한' 뜻(같은 반, 같은 모둠)은 둔다
   for (const t of ["자리 이동과 같은 구체적인 상황을 들어 기준을 제안함.", "배려와 같은 가치를 골라 꾸밈.", "끈기 같은 강점을 꼽음.", "수학과 배려심 같은 특성을 정리함."]) {
     assert.ok(styleIssues(t, { plain: true }).some((s) => s.includes("'같은 ~'")), t);
