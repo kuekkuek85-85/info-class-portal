@@ -4,7 +4,7 @@ import {
   sessionInScope, getSubjectScope, summarizeForPrompt, recordCommentsCsv, capComment,
   summarizeInfoPerformance, buildCommentPrompt, INFO_COMMENT_MAX, analyzeMakecode, scoreExcellence,
   pickExcellent, EXCELLENT_MAX, EXCELLENT_MIN, easyWords, quoteProjectTopic,
-  isSensitiveSubject, isTeacherOrTestSeat, summarizeMtDomains, summarizeHaiStages, pickHaiAppName, ELECTIVE_COMMENT_MAX,
+  isSensitiveSubject, isTeacherOrTestSeat, summarizeMtDomains, summarizeHaiStages, pickHaiAppName, haiFinalAppRef, ELECTIVE_COMMENT_MAX,
   styleIssues, MT_STYLE_EXAMPLE, isProperAppName, haiNamesToAvoid, mergesActivities, firstPersonIn, observerView, MT_DOMAINS, maskNames, SENTENCE_MAX,
   estimateLevel, levelLine, isLevel,
 } from "./record-comment-core.ts";
@@ -261,6 +261,52 @@ test("진로탐색: 앱 주제 머리 + 단계 덩어리, 링크·AI 검토는 �
   const p = buildCommentPrompt("진로탐색", "요약", false, "", "hai-stage");
   assert.match(p, /친구 앱을 살펴보거나 평가·체험·감상한 활동은 쓰지 않는다/);
   assert.match(p, /동료 검토에서 받은 의견을 반영해 버튼 배치를 바꾸고 글씨를 키워 앱을 수정함/);
+});
+test("진로탐색 4문장: 최종 앱이 맨 앞, 접은 계획은 빼고, 발표·검토는 기록이 있을 때만", () => {
+  const w = (key: string, value: string) => ({ key, label: "x", value });
+  // 화 1기 실제 사례 꼴: 기획은 리듬 게임인데 만들기 프롬프트는 에어컨 (접은 계획)
+  const base = [
+    erec(102, { worksheetAnswers: [w("problem_what", "더워요"), w("mvp_one", "리듬게임"), w("mvp_must1", "노래"), w("mvp_must2", "채보")] }),
+    erec(103, { worksheetAnswers: [w("build_prompt", "버튼을누르면에어컨바람이나옴 을(를) 만들어줘. 꼭 필요한 기능은 버튼 이야.")], filled: [{ key: "build_url", kind: "text", len: 30 }] }),
+    erec(104, { worksheetAnswers: [w("fix2", "없어요"), w("fix_teacher", "다 고쳤어용")] }),
+    erec(106, { worksheetAnswers: [w("final_pitch", "리듬게임"), w("script", "[도입] 안녕하세요. 제가 만든 앱을 소개합니다. 리듬게임 [핵심 기능] 주요 기능은 노래, 채보 입니다.")] }),
+  ];
+  const s = summarizeHaiStages(base);
+  assert.ok(s.indexOf("[최종 앱") >= 0 && s.indexOf("[최종 앱") < s.indexOf("[1문장 근거"), s);
+  assert.match(haiFinalAppRef(s), /리듬게임/);
+  assert.doesNotMatch(s, /에어컨/);
+  assert.match(s, /\[접은 계획\]/);
+  assert.match(s, /발견한 불편: 더워요 \(최종 앱과 다른 접은 계획/);
+  assert.match(s, /가장 작게 줄인 앱: 리듬게임/);
+  // 고친 게 아닌 글('없어요', '다 고쳤어용')은 검토 덩어리가 되지 않는다
+  assert.doesNotMatch(s, /피드백 반영/);
+  // 발표자 명단도, 받은 평가도 없으면 발표 덩어리가 없다 (대본만으로는 발표했다고 보지 않는다)
+  assert.doesNotMatch(s, /발표·공유/);
+  assert.match(summarizeHaiStages([...base, erec(107, { presented: true })]), /\[3문장 근거: 발표·공유\]\n {2}발표에서 앱을 소개함/);
+  assert.match(summarizeHaiStages([...base, erec(107, { peerReceived: 3 })]), /발표·공유/);
+  assert.doesNotMatch(summarizeHaiStages([...base, erec(107, { peerReceived: 2 })]), /발표·공유/);
+  // 최종 앱과 같은 이야기면 그대로 싣는다
+  const same = summarizeHaiStages([
+    erec(103, { worksheetAnswers: [w("build_prompt", "자동으로 사람이 없으면 불이 꺼지는앱 을(를) 만들어줘.")] }),
+    erec(106, { worksheetAnswers: [w("final_pitch", "자동으로 사람이 없으면 불이 꺼지는앱")] }),
+  ]);
+  assert.match(same, /프롬프트: 자동으로 사람이 없으면/);
+  assert.doesNotMatch(same, /접은 계획/);
+  // 발표 기록이 없으면 최종 앱 덩어리도 접은 계획 판정도 없다
+  const plan = summarizeHaiStages([erec(102, { worksheetAnswers: [w("mvp_one", "운세 앱")] }), erec(103, { worksheetAnswers: [w("build_prompt", "시험 범위 앱 을(를) 만들어줘")] })]);
+  assert.doesNotMatch(plan, /최종 앱|접은 계획/);
+  // 결과의 따옴표 앱 이름이 최종 앱과 다르면 다시 쓴다
+  const ref = haiFinalAppRef(s);
+  assert.ok(styleIssues("'에어컨 조절 앱'을 기획함.", { appRef: ref }).some((x) => x.includes("최종 앱")));
+  assert.deepEqual(styleIssues("'리듬 게임'을 기획함.", { appRef: ref }), []);
+  assert.deepEqual(styleIssues("'에어컨 조절 앱'을 기획함.", { appRef: "" }), []);
+  // 프롬프트: 4문장 구조와 형식 예시
+  const p = buildCommentPrompt("진로탐색", "요약", false, "", "hai-stage");
+  assert.match(p, /\(1\) 기획/);
+  assert.match(p, /\(4\) 공유·발표/);
+  assert.match(p, /접은 계획/);
+  assert.match(p, /'섬 탈출 게임'을 기획하고/);
+  assert.doesNotMatch(p, /[\u2014\u2013]/);
 });
 test("선택과목 프롬프트 형식: 주제선택은 영역 형식 + 민감 가드, 진로탐색은 단계 형식", () => {
   const mt = buildCommentPrompt("주제선택 화 2기", "[1문장 근거: 자기 영역]", true, "", "mt-domain");

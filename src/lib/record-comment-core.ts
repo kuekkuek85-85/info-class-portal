@@ -138,6 +138,10 @@ export interface StudentSessionRecord {
   shared?: { key: string; value: string }[];
   /** 진로탐색 전용: 친구 앱을 평가한 수 (pe_학번 칸 수) */
   peerReviews?: number;
+  /** 진로탐색 전용: 이 차시 발표자 명단에 들었는가 */
+  presented?: boolean;
+  /** 진로탐색 전용: 친구들에게 받은 앱 평가 수 (다른 학생 활동지의 pe_내학번 칸 수) */
+  peerReceived?: number;
 }
 
 // ------------------------------------------------------------ 주제선택(마음 톡톡) 4영역
@@ -451,15 +455,50 @@ export const HAI_STAGES: { name: string; keys: { key: string; label?: string; te
   },
   {
     // 2026-12-18 교사: 친구 앱을 살펴보거나 평가한 활동은 쓰지 않는다 (공유까지만)
+    // 2026-12-19 교사: 발표자 명단에 있거나 친구 평가를 3개 이상 받은 학생만 이 덩어리를 싣는다.
+    // 발표 소개말·대본은 [최종 앱] 덩어리로 옮겼다.
     name: "발표·공유",
     keys: [
-      { key: "final_pitch", label: "발표에서 소개한 앱", textOk: true },
-      { key: "script", label: "발표 대본", textOk: true },
       { key: "slides_url", label: "발표 슬라이드 제출", textOk: false },
       { key: "rehearsal_done", label: "발표 리허설 점검", textOk: false },
     ],
   },
 ];
+
+/** 발표했다고 보는 친구 평가 수 (2026-12-19 교사) */
+export const HAI_PRESENTED_PEERS = 3;
+
+/** 최종 앱과 견줄 때 빼는 틀 말 (발표 대본 틀, 만들기 프롬프트 틀) */
+const HAI_TEMPLATE_WORDS =
+  /\[[^\]]*\]|안녕하세요|제가 만든 앱을 소개합니다|이 앱은|의 불편함에서 시작했어요|그래서 이런 앱을 만들었습니다|주요 기능은|입니다|지금 실제 화면을 보여 드리겠습니다|여기서 앱을 열어 시연|만들면서 느낀 점은|들어주셔서 감사합니다|받은 피드백을 이렇게 반영했어요|또는 앞으로 개선할 점|을\(를\)|만들어줘|꼭 필요한 기능은|도 있으면 좋겠어|도 넣어줘/g;
+const HAI_STOP_BIGRAMS = new Set(
+  "기능 능은 필요 요한 있으 으면 좋겠 겠어 넣어 어줘 알려 려주 주는 하는 있는 에서 으로 니다 만들 들어 보여 화면 시연 소개 합니다 사람 이야".split(" "),
+);
+function topicBigrams(text: string): Set<string> {
+  const out = new Set<string>();
+  for (const word of text.replace(HAI_TEMPLATE_WORDS, " ").split(/[^가-힣]+/)) {
+    for (let i = 0; i + 1 < word.length; i += 1) {
+      const b = word.slice(i, i + 2);
+      if (!HAI_STOP_BIGRAMS.has(b)) out.add(b);
+    }
+  }
+  return out;
+}
+/** 두 글이 같은 앱 이야기인지: 틀 말을 빼고 한글 두 글자 조각이 하나라도 겹치면 같다고 본다 */
+export function sharesHaiTopic(a: string, b: string): boolean {
+  const ref = topicBigrams(b);
+  for (const g of topicBigrams(a)) if (ref.has(g)) return true;
+  return false;
+}
+
+/** 고친 점 칸에 적었지만 실제로 고친 것이 아닌 글 (없음, 다 고침, 못 고침, 칭찬만) */
+const HAI_NOT_A_FIX = /^(?:없|딱히|다\s?고쳤|다\s?괜찮|못\s?고|모름|모르|굳|good|ok|-|x)/i;
+
+/** 요약 머리의 [최종 앱] 덩어리 글 (앱 이름 일치 검사에 쓴다). 없으면 "" */
+export function haiFinalAppRef(summary: string): string {
+  const m = summary.match(/^\[최종 앱[^\n]*\]\n((?: {2}[^\n]*\n?)+)/m);
+  return m ? m[1].trim() : "";
+}
 
 /**
  * 앱 주제(이름). 발표·공유 단계 것이 있으면 그것을, 없으면 기획 단계 것을 쓴다 (2026-12-15 교사 확정).
@@ -498,45 +537,78 @@ function latestAnswers(records: StudentSessionRecord[]): Map<string, string> {
 export function summarizeHaiStages(records: StudentSessionRecord[]): string {
   const answers = latestAnswers(records);
   const filled = filledByKey(records);
+  // 글 칸에 잘못 붙여 넣은 링크 주소는 AI 로 보내지 않는다 (2026-12-18: 고친 점 칸에 앱 링크만 낸 학생)
+  const valueOf = (key: string) => (answers.get(key) ?? "").replace(LINK_IN_TEXT, " ").replace(/\s+/g, " ").trim();
+
+  // 2026-12-19 교사: 최종 앱(발표 소개말·대본) 기록을 맨 앞에 두고 모든 문장을 그 앱 기준으로 쓴다
+  const pitch = valueOf("final_pitch");
+  const script = valueOf("script").replace(/\[[^\]]+\]/g, " ").replace(/\s+/g, " ").trim();
+  const finalRef = [pitch, script].filter(Boolean).join(" ");
+  const finalLines = [
+    ...(pitch ? [`  발표에서 소개한 앱: ${clip(pitch)}`] : []),
+    ...(script ? [`  발표 대본: ${clip(script)}`] : []),
+  ];
+  // 최종 앱과 겹치는 말이 없는 기획·만들기 기록은 접은 계획으로 본다.
+  // 만들기 프롬프트와 '가장 작게 줄인 앱'이 다르면 그 칸과 거기 딸린 기능은 싣지 않고,
+  // 발견한 불편처럼 말이 짧아 판단이 어려운 칸은 표시만 한다.
+  const folded = (key: string) => !!finalRef && !!valueOf(key) && !sharesHaiTopic(valueOf(key), finalRef);
+  const planFolded = folded("mvp_one");
+  const drop = new Set<string>();
+  if (folded("build_prompt")) drop.add("build_prompt");
+  if (planFolded) for (const k of ["mvp_one", "mvp_must1", "mvp_must2", "mvp_must3"]) if (folded(k)) drop.add(k);
+  const markFolded = new Set(["problem_what", "problem_who"].filter(folded));
+
+  const presented =
+    records.some((r) => r.presented) || Math.max(0, ...records.map((r) => r.peerReceived ?? 0)) >= HAI_PRESENTED_PEERS;
+
   const lines: string[] = [];
   let order = 0;
   for (const stage of HAI_STAGES) {
+    if (stage.name === "발표·공유" && !presented) continue;
     const body: string[] = [];
     for (const k of stage.keys) {
-      // 글 칸에 잘못 붙여 넣은 링크 주소는 AI 로 보내지 않는다 (2026-12-18: 고친 점 칸에 앱 링크만 낸 학생)
-      const value = (answers.get(k.key) ?? "").replace(LINK_IN_TEXT, " ").replace(/\s+/g, " ").trim();
-      // 피드백 반영 칸은 실제로 적은 글이 있을 때만 (빈 표시·했음만으로는 고쳤다고 쓰지 않는다)
-      const done = stage.name === "피드백 반영" ? !!value : !!value || filled.has(k.key);
+      if (drop.has(k.key)) continue;
+      const value = valueOf(k.key);
+      // 피드백 반영 칸은 실제로 고친 글이 있을 때만 (빈 표시·했음만·'없음'·'다 고침'으로는 고쳤다고 쓰지 않는다)
+      const done =
+        stage.name === "피드백 반영" ? value.length >= 3 && !HAI_NOT_A_FIX.test(value) : !!value || filled.has(k.key);
       if (!done) continue;
       if (k.textOk && value) {
-        const text = k.key === "script" ? value.replace(/\[[^\]]+\]/g, " ") : value;
-        body.push(`  ${k.label}: ${clip(text)}`);
+        const note = markFolded.has(k.key) ? " (최종 앱과 다른 접은 계획의 불편일 수 있다. 최종 앱과 다르면 쓰지 않는다)" : "";
+        body.push(`  ${k.label}: ${clip(value)}${note}`);
       } else {
         body.push(`  ${k.label}`);
       }
     }
+    if (stage.name === "발표·공유") body.unshift("  발표에서 앱을 소개함 (발표자 명단 또는 친구 평가로 확인)");
     if (body.length === 0) continue;
     order += 1;
     lines.push(`[${order}문장 근거: ${stage.name}]`, ...body);
   }
-  if (order === 0) return "";
+  if (order === 0 && finalLines.length === 0) return "";
   const app = pickHaiAppName(Object.fromEntries(answers));
   const head = app
     ? [`[앱 주제] '${app.name}' (${app.from} 단계 기준, 학생이 붙인 이름이다. 문구에는 기능이 드러나는 일반 이름으로 바꿔 작은따옴표로 쓴다)`]
     : [];
-  return fixActivityNames([...head, ...lines].join("\n"));
+  const final = finalLines.length > 0 ? ["[최종 앱: 발표에서 소개한 앱이 기준이다. 모든 문장을 이 앱 기준으로 쓴다]", ...finalLines] : [];
+  const foldNote = drop.size > 0 ? ["[접은 계획] 최종 앱과 다른 기획·만들기 기록은 뺐다. 다른 앱 이야기는 쓰지 않는다."] : [];
+  return fixActivityNames([...head, ...final, ...foldNote, ...lines].join("\n"));
 }
 
 const HAI_FORMAT_RULE = [
-  "[진로탐색 형식] 이 형식이 [기재 요령]의 분량 규칙보다 앞선다.",
-  "- [활동 기록]의 'N문장 근거' 덩어리 하나로 한 문장씩, 순서대로 쓴다. 근거 덩어리 수만큼만 쓰고, 없는 단계의 문장은 쓰지 않는다.",
-  "- 아이디어 발견·구상과 기획: 어떤 불편을 발견해 어떤 앱으로 줄였는지, 꼭 필요한 기능을 어떻게 골랐는지 쓴다.",
-  "- 구현: AI 디자인 도구에 프롬프트를 써서 앱 화면을 만든 과정을 쓴다.",
-  "- 피드백 반영(이 덩어리가 있을 때만): 기록에 적힌 피드백 출처(AI 검토 / 교사 검토 / 동료 검토)를 밝히고 그것을 보고 무엇을 고쳤는지 구체적으로 한 문장으로 쓴다. (예: 동료 검토에서 받은 의견을 반영해 버튼 배치를 바꾸고 글씨를 키워 앱을 수정함.) 적힌 내용이 실제로 고친 것이 아니면(안 고침, 모름, 계획만) 이 문장은 쓰지 않는다. 기록에 없는 출처나 고친 점은 지어내지 않는다.",
-  "- 발표·공유: 발표 자료와 대본으로 앱을 소개하거나 게시해 공유한 활동까지만 쓴다. 친구 앱을 살펴보거나 평가·체험·감상한 활동은 쓰지 않는다.",
+  "[진로탐색 형식] 이 형식이 [기재 요령]의 분량 규칙보다 앞선다. (2026-12-19 교사 확정: 기획, 구현, 검토·수정, 공유·발표 4문장)",
+  "- [최종 앱] 덩어리가 있으면 그 앱(발표에서 소개한 앱)이 이 학생의 최종 앱이다. 모든 문장을 이 앱 하나를 기준으로 쓰고, 최종 앱과 다른 앱의 불편·프롬프트·기능(접은 계획)은 쓰지 않는다.",
+  "- [활동 기록]의 'N문장 근거' 덩어리 하나로 한 문장씩, 순서대로 쓴다. 근거 덩어리 수만큼만 쓰고(2~4문장), 없는 단계의 문장은 쓰지 않는다. 문장 수를 채우려고 지어내지 않는다.",
+  "- (1) 기획: 어떤 불편을 발견해 어떤 앱을 기획했는지, 꼭 필요한 기능을 무엇으로 골랐는지 쓴다.",
+  "- (2) 구현: AI 디자인 도구에 프롬프트를 써서 앱 화면을 만들고 링크를 제출하거나 배포한 과정을 쓴다.",
+  "- (3) 검토·수정(이 덩어리가 있을 때만): 기록에 적힌 출처(AI 검토 / 교사 검토 / 동료 검토)를 밝히고 그것을 보고 최종 앱의 무엇을 고쳤는지 구체적으로 한 문장으로 쓴다. 여러 출처면 한 문장에 묶는다. (예: 동료 검토에서 받은 의견을 반영해 버튼 배치를 바꾸고 글씨를 키워 앱을 수정함.) 적힌 내용이 실제로 고친 것이 아니거나 최종 앱이 아닌 다른 앱 이야기면 이 문장은 쓰지 않는다. 기록에 없는 출처나 고친 점은 지어내지 않는다.",
+  "- (4) 공유·발표(이 덩어리가 있을 때만): 발표 자료와 대본으로 최종 앱을 소개하고 실제 화면을 시연한 활동을 쓴다. 이 덩어리가 없으면 발표했다고 쓰지 않는다. 친구 앱을 살펴보거나 평가·체험·감상한 활동은 쓰지 않는다.",
+  "- [형식 예시] 다른 학생의 글이다. 짜임만 보고 내용은 절대 옮기지 않는다.",
+  "  지정된 층에서 식사하지 않아 급식이 늦어지는 문제를 해결하고자 큐알 인식과 출입 구분 알림 기능을 담은 '급식실 출입 관리 앱'을 기획함. AI 디자인 도구에 기능 관련 프롬프트를 입력하여 문 열림과 안내 소리가 구현된 앱 화면을 제작함. 교사 검토 의견을 반영하여 스캔 허용과 거부 상황을 직접 확인하는 시뮬레이션 기능을 넣어 수정함. 발표 자료와 대본을 준비해 기획 의도와 주요 기능을 차례대로 설명하며 공유함.",
+  "  자원을 모아 돛단배를 만들어 섬을 탈출하는 과정을 다룬 '섬 탈출 게임'을 기획하고 자원 채취와 제작 기능을 구성함. AI 디자인 도구에 원하는 기능에 관한 프롬프트를 입력해 게임 화면을 구현함. 교사 검토 의견을 반영해 튜토리얼을 추가하여 완성도를 높임. 발표 대본을 준비해 앱의 기획 의도와 주요 기능을 소개하고 실제 화면을 시연함.",
   "- 앱 이름은 [앱 주제]에 있는 학생이 붙인 이름(고유한 이름, 영어·신조어, 버전 번호, 긴 설명)을 그대로 쓰지 말고 기능이 드러나는 짧은 일반 이름으로 바꿔 작은따옴표로 감싸 한 번 이상 쓴다. 이미 일반적인 이름이면 그대로 써도 된다. (예: '냠냠알리미 2.0' -> '급식 안내 앱', '오늘 날짜를 누르면 급식 메뉴가 뜨는 앱' -> '급식 메뉴 안내 앱', '자동차 게임' -> '자동차 경주 게임') 이름 뒤에 '앱'을 한 번 더 붙이지 않고, 이름과 기능 설명이 같은 말을 되풀이하지 않게 한다. 다른 말에는 따옴표를 쓰지 않는다.",
   "- 상표 이름(캔바 등)은 일반 명칭(AI 디자인 도구)으로 쓴다. 링크 주소는 쓰지 않는다.",
-  "- 각 문장은 '~함'으로 끝내고, 줄바꿈 없이 띄어쓰기 한 칸으로 이어 쓴다. 4~5문장, 400자를 넘기지 않는다.",
+  "- 각 문장은 '~함'으로 끝내고, 줄바꿈 없이 띄어쓰기 한 칸으로 이어 쓴다. 2~4문장, 400자를 넘기지 않는다.",
   "- 학생 기록에 있는 내용만 근거로 쓴다. 없는 내용은 지어내지 않는다.",
 ].join("\n");
 
@@ -1173,7 +1245,7 @@ export const SENTENCE_MAX = { strict: 80, loose: 100 } as const;
  */
 export function styleIssues(
   text: string,
-  opts: { strict?: boolean; plain?: boolean; avoid?: string[]; noPeer?: boolean } = {},
+  opts: { strict?: boolean; plain?: boolean; avoid?: string[]; noPeer?: boolean; appRef?: string } = {},
 ): string[] {
   const issues: string[] = [];
   const sentences = text
@@ -1241,6 +1313,13 @@ export function styleIssues(
   // 학생이 붙인 앱 이름을 그대로 썼는지 (진로탐색, 2026-12-18 교사)
   const kept = (opts.avoid ?? []).filter((a) => a.length >= 2 && text.includes(a));
   if (kept.length > 0) issues.push(`학생이 붙인 앱 이름(${kept.map((a) => `'${a}'`).join(", ")})을 그대로 썼다. 기능이 드러나는 일반 이름으로 바꿔 작은따옴표로 써라`);
+  // 따옴표 앱 이름이 최종 앱(발표 소개말·대본)과 다른 앱인지 (진로탐색, 2026-12-19 교사)
+  if (opts.appRef) {
+    const named = [...text.matchAll(/'([^'\n]+)'/g)].map((m) => m[1]);
+    if (named.length > 0 && !named.some((n) => sharesHaiTopic(n, opts.appRef as string))) {
+      issues.push(`앱 이름(${named.map((n) => `'${n}'`).join(", ")})이 최종 앱(발표에서 소개한 앱)과 다르다. [최종 앱] 기준으로 써라`);
+    }
+  }
   // 쉬운 말(주제선택·진로탐색, 2026-12-18 교사 2차)
   if (opts.plain) {
     const like = body.match(LIKE_FILLER);

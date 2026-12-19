@@ -14,6 +14,7 @@ import {
   maskNames,
   MT_SHAREABLE_KEYS,
   styleIssues,
+  haiFinalAppRef,
   haiNamesToAvoid,
   summarizeHaiStages,
   summarizeInfoPerformance,
@@ -176,6 +177,11 @@ function recordOf(data: SessionData, studentId: string, sensitive: boolean): Stu
   const peerReviews = artifact && !sensitive
     ? Object.entries(artifact.answers ?? {}).filter(([k, v]) => k.startsWith("pe_") && String(v ?? "").trim()).length
     : 0;
+  // 진로탐색: 발표했는가 (이 차시 발표자 명단, 또는 친구들에게 받은 평가 수) - 2026-12-19 교사
+  const presented = !sensitive && (session.presenters ?? []).some((p) => p.studentId === studentId);
+  const peerReceived = sensitive
+    ? 0
+    : artifacts.filter((a) => a.studentId !== studentId && String(a.answers?.[`pe_${studentId}`] ?? "").trim()).length;
 
   return {
     lessonNo: session.lessonNo,
@@ -185,6 +191,8 @@ function recordOf(data: SessionData, studentId: string, sensitive: boolean): Stu
     ...(filled.length > 0 ? { filled } : {}),
     ...(shared.length > 0 ? { shared } : {}),
     ...(peerReviews > 0 ? { peerReviews } : {}),
+    ...(presented ? { presented } : {}),
+    ...(peerReceived > 0 ? { peerReceived } : {}),
     activityLabels: questions.slice(0, MAX_LABELS).map((q) => shortLabel(q.label)),
     written: reflectionAnswers.length > 0 || worksheetAnswers.length > 0 || filled.length > 0,
     // 민감 과목은 작성 여부만 남기고 학생 글은 메모리에도 들고 나가지 않는다
@@ -346,7 +354,9 @@ export async function generateComment(
     // 진로탐색: 학생이 붙인 고유한 앱 이름이 그대로 나오면 다시 쓴다 (2026-12-18 교사)
     const avoid = scope.kind === "hai" ? haiNamesToAvoid(raw) : [];
     const noPeer = scope.kind === "hai";
-    let issues = styleIssues(first, { strict, plain, avoid, noPeer });
+    // 진로탐색: 따옴표 앱 이름이 최종 앱과 다르면 다시 쓴다 (2026-12-19 교사)
+    const appRef = scope.kind === "hai" ? haiFinalAppRef(raw) : "";
+    let issues = styleIssues(first, { strict, plain, avoid, noPeer, appRef });
     for (let i = 0; i < MAX_REWRITES && issues.length > 0; i += 1) {
       if (opts?.deadline !== undefined && opts.deadline - Date.now() <= TIMEOUT_MS) break;
       const retry = await callGemini(
@@ -354,7 +364,7 @@ export async function generateComment(
       );
       const next = retry !== null ? capComment(retry, max, { fixQuoted }) : "";
       if (!next) continue;
-      const nextIssues = styleIssues(next, { strict, plain, avoid, noPeer });
+      const nextIssues = styleIssues(next, { strict, plain, avoid, noPeer, appRef });
       if (nextIssues.length < issues.length) {
         best = next;
         issues = nextIssues;
