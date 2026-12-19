@@ -76,6 +76,13 @@ interface GenerateResult {
   note?: Note;
 }
 
+/** 과목 버튼 줄: 정보 / 주제선택 / 진로탐색 순서. 열쇠 앞머리로 가른다 */
+const SUBJECT_LINES = [
+  { title: "정보", prefix: "info-" },
+  { title: "주제선택", prefix: "mt-" },
+  { title: "진로탐색", prefix: "hai-" },
+];
+
 const rowKey = (subjectKey: string, studentId: string) => `${subjectKey}__${studentId}`;
 
 const OVERWRITE_MESSAGE = "수정한 내용을 덮어쓸까요?";
@@ -518,20 +525,32 @@ export function RecordCommentPanel() {
 
           {subjects.length > 0 && (
             <>
-              <div className="flex flex-wrap gap-2">
-                {subjects.map((subject) => (
-                  <button
-                    key={subject.key}
-                    type="button"
-                    onClick={() => setSubjectKey(subject.key)}
-                    aria-current={currentKey === subject.key ? "true" : undefined}
-                    className={`pill t-body-sm ${
-                      currentKey === subject.key ? "pill-primary" : "pill-secondary"
-                    }`}
-                  >
-                    {subject.label}
-                  </button>
-                ))}
+              <div className="flex flex-col gap-2">
+                {SUBJECT_LINES.map((line) => {
+                  const items = subjects.filter((subject) => subject.key.startsWith(line.prefix));
+                  if (items.length === 0) return null;
+                  return (
+                    <div key={line.prefix} role="group" aria-label={line.title} className="flex items-center gap-3">
+                      <span className="t-body-sm w-16 shrink-0 font-bold">{line.title}</span>
+                      <div className="flex flex-wrap gap-2">
+                        {items.map((subject) => (
+                          <button
+                            key={subject.key}
+                            type="button"
+                            onClick={() => setSubjectKey(subject.key)}
+                            aria-label={subject.label}
+                            aria-current={currentKey === subject.key ? "true" : undefined}
+                            className={`pill t-body-sm ${
+                              currentKey === subject.key ? "pill-primary" : "pill-secondary"
+                            }`}
+                          >
+                            {subject.label.replace(`${line.title} `, "")}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
