@@ -587,4 +587,5 @@ test("진로탐색 도구 이름: 디자인 도구 대신 두 말 중 하나로,
   }
   assert.ok(count.coding > 80 && count.gen > 80, JSON.stringify(count));
   assert.ok(!buildCommentPrompt("진로탐색", "요약", false, "", "hai-stage").includes("AI 디자인 도구"));
+  assert.match(buildCommentPrompt("진로탐색", "요약", false, "", "hai-stage"), /'시트'는 '데이터베이스'로 쓴다/);
 });
