@@ -78,6 +78,10 @@ export const COLLECTIONS = {
   gameVotes: "gameVotes",
   /** 교사가 확정한 반 대표 게임. 문서 ID = `활동ID__반` */
   gameVoteResults: "gameVoteResults",
+  /** 모든 게임 해 보기와 투표 (41차). 문서 ID = `묶음__학번`. 37차 gameVotes 와 따로 둔다 (explore-vote-store.ts) */
+  exploreVotes: "exploreVotes",
+  /** 41차 투표 묶음의 교사 설정(뽑는 수·묶는 방법·뺀 게임). 문서 ID = 묶음 */
+  exploreBundles: "exploreBundles",
   /**
    * 교사 전용 발표 평가 (인간과 인공지능 7·8차시). 문서 ID = `활동ID__학번`.
    *

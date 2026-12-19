@@ -799,6 +799,14 @@ export interface WorksheetQuestion {
     /** game_vote_result - 교사가 확정한 대표 게임 발표(순위·실행, 대표 게임만 만든 사람 공개) (37차) */
     | "game_vote_result"
     /**
+     * explore_play · explore_vote · explore_summary - 대표 게임을 뺀 1~4반 모든 게임을 익명으로 해 보고
+     * 해 본 게임에 투표하는 41차 칸. 규칙은 activity.exploreVote, 기록은 exploreVotes 에 따로 저장한다
+     * (37차 gameVotes·반대항전 기록과 섞이지 않는다). answers 에 안 남는다 (explore-vote-panel · explore-vote.ts).
+     */
+    | "explore_play"
+    | "explore_vote"
+    | "explore_summary"
+    /**
      * my_feedback - 내 작품에 친구들이 남긴 피드백 모아 보기 (38차 ② 내 게임 고치기). 갤러리 API 의
      * received 를 그대로 읽어 보여 준다. 답을 저장하지 않는다 (my-feedback-list).
      */
@@ -1697,6 +1705,11 @@ export interface ActivityContent {
   feedbackNotice?: string;
   /** 우리 반 대표 게임 투표 설정 (37차, game_vote · game_vote_result 칸이 읽는다) */
   gameVote?: GameVoteConfig;
+  /**
+   * 모든 게임 해 보기와 투표 설정 (41차). **학생 lesson DTO 에 싣지 않는다** - 화면은 /api/student/explore 가
+   * 필요한 값만 준다(게임 코드 활동 통 이름·뺄 게임 같은 교사 값이 새지 않게).
+   */
+  exploreVote?: ExploreVoteConfig;
   /**
    * 친구에게 보여줄 **답 칸을 딱 집어 정한다.** 안 적으면 지금까지처럼 전부 보인다.
    *
@@ -2838,6 +2851,43 @@ export interface StudentSessionPayload {
 export interface CodeTokenPayload {
   sessionId: string;
   classNo: ClassNo;
+}
+
+/** 모든 게임 해 보기와 투표 (41차) - 차시 계획에서 바꾸는 값 */
+export interface ExploreVoteConfig {
+  /** 표를 합치는 묶음 이름. 같은 이름을 쓰는 세션(1-2, 1-3)의 표가 한데 모인다 */
+  bundleId: string;
+  /** 게임 코드가 있는 활동 통 */
+  sourceActivityId: string;
+  htmlKey: string;
+  titleKey: string;
+  introKey: string;
+  vibeKey?: string;
+  /** 게임을 만든 반 */
+  classes: number[];
+  /** 투표하는 반 (배정 차례를 고르게 나누는 데 쓴다) */
+  voterClasses: number[];
+  /** 이보다 짧은 코드는 빈 코드로 보고 뺀다 */
+  minHtmlLength: number;
+  /** 처음 배정하는 게임 수, 「더 해 보기」 한 번에 더 주는 수 */
+  assignCount: number;
+  moreCount: number;
+  votesPerStudent: number;
+  reasonMaxLength: number;
+  /** 뽑는 규칙의 처음 값. 교사 패널에서 바꾸면 그 값이 먼저다 */
+  settings?: Partial<ExploreVoteSettings>;
+}
+
+/** 뽑는 규칙 (41차). 교사 패널에서 바꿀 수 있다 */
+export interface ExploreVoteSettings {
+  /** class: 만든 반마다 topPerClass 편, all: 전체에서 topTotal 편 */
+  groupBy: "class" | "all";
+  topPerClass: number;
+  topTotal: number;
+  /** votes: 득표수 먼저, rate: 해 본 사람 대비 득표율 먼저 */
+  sortBy: "votes" | "rate";
+  /** 교사가 목록에서 뺀 게임의 작품 ID */
+  excludedIds: string[];
 }
 
 /** 우리 반 대표 게임 투표 설정 (37차). 교사 미확정 값이라 계획(lessonPlans)에서 바꿀 수 있게 둔다 */

@@ -13,6 +13,7 @@ import { TeacherCandidateTestPanel } from "@/components/teacher-candidate-test-p
 import { TeacherContestAwards } from "@/components/teacher-contest-awards";
 import { TeacherContestLive } from "@/components/teacher-contest-live";
 import { TeacherContestScores } from "@/components/teacher-contest-scores";
+import { TeacherExploreVotePanel } from "@/components/teacher-explore-vote-panel";
 import { TeacherGameVotePanel } from "@/components/teacher-game-vote-panel";
 import { TeacherQuizPanel } from "@/components/teacher-quiz-panel";
 import { TeacherReviewPanel } from "@/components/teacher-review-panel";
@@ -1482,6 +1483,9 @@ function Dashboard() {
             (session.activity.worksheet ?? []).some((q) => q.kind === "game_vote") && (
               <TeacherGameVotePanel sessionId={session.id} />
             )}
+
+          {/* 모든 게임 해 보기와 투표(41차) - 두 반 합산, 만든 반별 상위, 게임 빼기 */}
+          {(session.activity?.worksheet ?? []).some((q) => q.kind === "explore_vote") && <TeacherExploreVotePanel sessionId={session.id} />}
 
           {/* 대표 후보 게임 시험·고치기(38차) - 피드백 수·점수 전송·오늘 고친 횟수·▶ 실행 */}
           {/* 39차 반대항전 점수표 - 학생별 게임별 최고 기록, CSV 내려받기 (맨 위) */}
