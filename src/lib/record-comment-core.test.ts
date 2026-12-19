@@ -6,7 +6,7 @@ import {
   pickExcellent, EXCELLENT_MAX, EXCELLENT_MIN, easyWords, quoteProjectTopic,
   isSensitiveSubject, isTeacherOrTestSeat, summarizeMtDomains, summarizeHaiStages, pickHaiAppName, haiFinalAppRef, ELECTIVE_COMMENT_MAX,
   styleIssues, MT_STYLE_EXAMPLE, isProperAppName, haiNamesToAvoid, mergesActivities, firstPersonIn, observerView, MT_DOMAINS, maskNames, SENTENCE_MAX,
-  estimateLevel, levelLine, isLevel,
+  estimateLevel, levelLine, isLevel, varyHaiToolWord,
 } from "./record-comment-core.ts";
 
 test("정보: 수행평가2(33~35차)까지 포함, 36차 제외", () => {
@@ -567,4 +567,24 @@ test("주제선택 요약: 영역마다 활동 2개까지, 의견형 답 있는 
   const endingLine = (s: string) => s.split("\n").at(-1);
   assert.match(endingLine(a) ?? "", /끝맺음 후보/);
   assert.notEqual(endingLine(a), endingLine(summarizeMtDomains(records, { seed: "10202" })));
+});
+
+test("진로탐색 도구 이름: 디자인 도구 대신 두 말 중 하나로, 학생마다 고정", () => {
+  const src = "AI 디자인 도구에 프롬프트를 입력함. 생성형 AI 도구로 고침. AI 코딩 도구를 씀.";
+  const count = { coding: 0, gen: 0 };
+  for (let c = 101; c <= 108; c += 1) {
+    for (let n = 1; n <= 28; n += 1) {
+      const id = String(c * 100 + n);
+      const out = varyHaiToolWord(src, id);
+      assert.equal(out, varyHaiToolWord(src, id));
+      assert.ok(!out.includes("디자인"));
+      const coding = out.split("AI 코딩 도구").length - 1;
+      const gen = out.split("생성형 AI 도구").length - 1;
+      assert.ok((coding === 3 && gen === 0) || (coding === 0 && gen === 3), out);
+      if (coding) count.coding += 1;
+      else count.gen += 1;
+    }
+  }
+  assert.ok(count.coding > 80 && count.gen > 80, JSON.stringify(count));
+  assert.ok(!buildCommentPrompt("진로탐색", "요약", false, "", "hai-stage").includes("AI 디자인 도구"));
 });

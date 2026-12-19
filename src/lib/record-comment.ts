@@ -17,6 +17,7 @@ import {
   haiFinalAppRef,
   haiNamesToAvoid,
   summarizeHaiStages,
+  varyHaiToolWord,
   summarizeInfoPerformance,
   summarizeMtDomains,
   type Level,
@@ -370,7 +371,8 @@ export async function generateComment(
         issues = nextIssues;
       }
     }
-    return { text: best, source: "ai" };
+    // 진로탐색: 앱을 만든 도구 이름은 학생마다 다르게 (2026-12-20 교사)
+    return { text: scope.kind === "hai" ? varyHaiToolWord(best, opts?.seed) : best, source: "ai" };
   }
   // AI 실패는 과목과 상관없이 빈 문구 → 라우트가 "오류(다시 시도)"로 알린다.
   // 예전에는 주제선택만 "수업 활동에 성실히 참여함." 을 초안으로 저장해서, 기록이 있는 학생도
