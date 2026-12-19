@@ -18,6 +18,7 @@ import {
   haiNamesToAvoid,
   summarizeHaiStages,
   varyHaiToolWord,
+  haiEasyWords,
   summarizeInfoPerformance,
   summarizeMtDomains,
   type Level,
@@ -342,7 +343,9 @@ export async function generateComment(
   // 주제선택의 작은따옴표는 활동 이름이라 그 안의 '나의'도 고치고, 정보·진로탐색은 학생 작품 이름이라 둔다
   const fixQuoted = scope.kind === "mt";
   const comment = await callGemini(prompt);
-  const first = comment !== null ? capComment(comment, max, { fixQuoted }) : "";
+  // 진로탐색: 어려운 영어 낱말은 쉬운 말로 바꾼다 (2026-12-20 교사)
+  const easy = (t: string) => (scope.kind === "hai" ? haiEasyWords(t) : t);
+  const first = comment !== null ? capComment(easy(comment), max, { fixQuoted }) : "";
 
   if (first) {
     // 문체 검사(같은 끝맺음·같은 틀 반복, 나열식, 1인칭, '통해' 반복, 대시)에 걸리면 두 번까지 다시 쓰게 하고 걸린 것이 가장 적은 글을 쓴다.
@@ -356,16 +359,17 @@ export async function generateComment(
     const avoid = scope.kind === "hai" ? haiNamesToAvoid(raw) : [];
     const noPeer = scope.kind === "hai";
     // 진로탐색: 따옴표 앱 이름이 최종 앱과 다르면 다시 쓴다 (2026-12-19 교사)
-    const appRef = scope.kind === "hai" ? haiFinalAppRef(raw) : "";
-    let issues = styleIssues(first, { strict, plain, avoid, noPeer, appRef });
+    const appRef = scope.kind === "hai" ? easy(haiFinalAppRef(raw)) : "";
+    const easyTerms = scope.kind === "hai";
+    let issues = styleIssues(first, { strict, plain, avoid, noPeer, appRef, easyTerms });
     for (let i = 0; i < MAX_REWRITES && issues.length > 0; i += 1) {
       if (opts?.deadline !== undefined && opts.deadline - Date.now() <= TIMEOUT_MS) break;
       const retry = await callGemini(
         `${prompt}\n\n[다시 쓰기] 앞서 쓴 글: ${best}\n이 글에 문제가 있었다: ${issues.join(" / ")}. 이 점을 고쳐 다시 쓴다. 사실은 [활동 기록]에 있는 것만 쓴다.`,
       );
-      const next = retry !== null ? capComment(retry, max, { fixQuoted }) : "";
+      const next = retry !== null ? capComment(easy(retry), max, { fixQuoted }) : "";
       if (!next) continue;
-      const nextIssues = styleIssues(next, { strict, plain, avoid, noPeer, appRef });
+      const nextIssues = styleIssues(next, { strict, plain, avoid, noPeer, appRef, easyTerms });
       if (nextIssues.length < issues.length) {
         best = next;
         issues = nextIssues;

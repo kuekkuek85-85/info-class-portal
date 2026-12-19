@@ -6,7 +6,7 @@ import {
   pickExcellent, EXCELLENT_MAX, EXCELLENT_MIN, easyWords, quoteProjectTopic,
   isSensitiveSubject, isTeacherOrTestSeat, summarizeMtDomains, summarizeHaiStages, pickHaiAppName, haiFinalAppRef, ELECTIVE_COMMENT_MAX,
   styleIssues, MT_STYLE_EXAMPLE, isProperAppName, haiNamesToAvoid, mergesActivities, firstPersonIn, observerView, MT_DOMAINS, maskNames, SENTENCE_MAX,
-  estimateLevel, levelLine, isLevel, varyHaiToolWord,
+  estimateLevel, levelLine, isLevel, varyHaiToolWord, haiEasyWords,
 } from "./record-comment-core.ts";
 
 test("정보: 수행평가2(33~35차)까지 포함, 36차 제외", () => {
@@ -588,4 +588,35 @@ test("진로탐색 도구 이름: 디자인 도구 대신 두 말 중 하나로,
   assert.ok(count.coding > 80 && count.gen > 80, JSON.stringify(count));
   assert.ok(!buildCommentPrompt("진로탐색", "요약", false, "", "hai-stage").includes("AI 디자인 도구"));
   assert.match(buildCommentPrompt("진로탐색", "요약", false, "", "hai-stage"), /'시트'는 '데이터베이스'로 쓴다/);
+});
+
+test("진로탐색 쉬운 낱말: 영어·게임 용어를 바꾸고 조사를 맞춘다", () => {
+  const cases: [string, string][] = [
+    ["발표 슬라이드와 대본을 준비함.", "발표 자료와 대본을 준비함."],
+    ["발표 대본과 슬라이드를 준비함.", "발표 대본과 자료를 준비함."],
+    ["발표 자료와 슬라이드를 준비함.", "발표 자료를 준비함."],
+    ["튜토리얼을 넣고 캡처 기능을 담음.", "사용 방법 안내를 넣고 화면 저장 기능을 담음."],
+    ["화면 캡처를 추가함.", "화면 저장을 추가함."],
+    ["예약 정보가 캔바 시트에 저장됨.", "예약 정보가 데이터베이스에 저장됨."],
+    ["랜덤으로 아이템을 얻고 포인트가 오름.", "무작위로 물건을 얻고 점수가 오름."],
+    ["체크리스트와 건강 체크 기능", "점검표와 건강 확인 기능"],
+    ["리프팅과 러닝 기록", "공 차올리기와 달리기 기록"],
+    ["웹에 배포하고 날씨 데이터가 반영됨.", "인터넷에 배포하고 날씨 정보가 반영됨."],
+    ["'캐릭터 생성 디펜스 게임'", "'캐릭터 생성 방어 게임'"],
+  ];
+  for (const [a, b] of cases) {
+    assert.equal(haiEasyWords(a), b);
+    assert.equal(haiEasyWords(b), b);
+  }
+  // 글자만 겹치는 다른 낱말은 그대로
+  const keep = "어머니와 주머니, 스타일, 파워포인트, 딥러닝, 데이터베이스, 가이드라인, 웹툰, 프롬프트와 링크, 메뉴 버튼";
+  assert.equal(haiEasyWords(keep), keep);
+});
+
+test("진로탐색 쉬운 낱말: 문맥을 봐야 하는 말은 다시 쓰게 하고, 다른 과목에는 쓰지 않는다", () => {
+  const t = "보스의 패턴 변화를 담은 '보스 전투 게임'을 기획함.";
+  assert.ok(styleIssues(t, { easyTerms: true }).some((i) => i.includes("패턴")));
+  assert.deepEqual(styleIssues(t), []);
+  assert.match(buildCommentPrompt("진로탐색", "요약", false, "", "hai-stage"), /디펜스 -> 방어/);
+  assert.ok(!buildCommentPrompt("정보 1반", "요약", false, "", "info-pa").includes("디펜스"));
 });
