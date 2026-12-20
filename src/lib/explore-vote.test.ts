@@ -143,7 +143,19 @@ test("37차 투표·반대항전 기록·학생 작품에 쓰지 않는다", () 
   for (const name of ["exploreVotes", "exploreBundles"]) assert.ok(collections.includes(`${name}: "${name}"`));
 });
 
-test("학생 API 응답에 만든 사람·반·작품 ID 를 싣지 않는다", () => {
+// 만든 반은 12/21 교사 요청(반별 탭)으로 싣는다. 만든 사람과 작품 ID 는 여전히 싣지 않는다
+test("학생 API 응답에 만든 사람·작품 ID 를 싣지 않는다", () => {
   const source = readFileSync(new URL("../app/api/student/explore/route.ts", import.meta.url), "utf8");
-  assert.equal(/author|\.classNo,|artifactId:|studentId: game/.test(source), false);
+  assert.equal(/author|artifactId:|studentId: game/.test(source), false);
+});
+
+test("전부 보이기: 내 게임만 빼고 모두, 학생마다 시작점이 다르다", () => {
+  const gameIds = Array.from({ length: 20 }, (_, i) => `g${i}`);
+  const base = { gameIds, voterClasses: [2, 3], count: 6, seed: "s", take: gameIds.length };
+  const a = assignGames({ ...base, mine: "g3", studentId: "10201" });
+  const b = assignGames({ ...base, mine: null, studentId: "10202" });
+  assert.equal(a.length, 19);
+  assert.ok(!a.includes("g3"));
+  assert.equal(new Set(b).size, 20);
+  assert.notEqual(a[0], b[0]);
 });

@@ -9,13 +9,13 @@ import { usePolled } from "@/lib/use-polled";
 /**
  * 모든 게임 해 보기와 투표 (41차, 학생 화면).
  *
- * mode="play"    - 배정받은 게임을 해 본다. 다 하면 「더 해 보기」로 몇 편씩 더 받는다.
+ * mode="play"    - 대표 게임이 아닌 게임 전부를 만든 반 탭으로 나눠 보이고 골라서 해 본다 (12/21 교사).
  * mode="vote"    - 해 본 게임에만 최대 3표와 이유 한 줄. 고르거나 쓰는 대로 저장한다(단추를 안 눌러 표가 사라지지 않게).
  * mode="summary" - 정리. 내가 낸 표를 보여 준다. 아직 안 냈으면 여기서도 투표할 수 있다.
  * 만든 사람은 오지 않는다(익명). 게임은 새 탭의 잠긴 칸(sandbox allow-scripts)에서만 돈다. 점수는 기록하지 않는다.
  */
 
-type Game = { id: string; number: number; title: string; intro: string; played: boolean };
+type Game = { id: string; number: number; title: string; intro: string; classNo: number; played: boolean };
 type Pick = { id: string; reason: string };
 type Data = {
   votesPerStudent: number;
@@ -38,7 +38,7 @@ async function post(body: unknown, keepalive = false) {
   return response.json();
 }
 
-const nameOf = (game: Game) => `${game.number}번${game.title ? ` · ${game.title}` : " 게임"}`;
+const nameOf = (game: Game) => `${game.classNo}반 ${game.number}번${game.title ? ` · ${game.title}` : " 게임"}`;
 
 export function ExploreVotePanel({ mode }: { mode: "play" | "vote" | "summary" }) {
   const { data, error, reload } = usePolled<Data>(URL_PATH);
@@ -89,40 +89,48 @@ function usePlayer(onPlayed: () => void) {
 
 function PlayList({ data, reload }: { data: Data; reload: () => void }) {
   const player = usePlayer(reload);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
   const done = data.games.filter((g) => g.played).length;
-  const all = data.games.length > 0 && done === data.games.length;
-
-  async function more() {
-    setBusy(true);
-    setMessage("");
-    try {
-      const result = await post({ more: true });
-      if (!result.ok) setMessage(result.message ?? "더 받지 못했어요.");
-      reload();
-    } catch {
-      setMessage("연결이 끊겼어요. 다시 눌러 주세요.");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const classes = [...new Set(data.games.map((g) => g.classNo))].sort((a, b) => a - b);
+  // 첫 탭은 내 차례의 첫 게임이 있는 반. 학생마다 달라서 한 반 탭에만 몰리지 않는다
+  const [tab, setTab] = useState<number | null>(null);
+  const current = tab ?? data.games[0]?.classNo ?? classes[0];
+  const shown = data.games.filter((g) => g.classNo === current);
 
   return (
     <div className="flex flex-col gap-3">
       <div className="card flex flex-col gap-1 border-2 border-ink">
         <p className="t-body">
-          한 게임을 2~3분씩 해 봐요.
+          반 탭을 눌러 여러 반의 게임을 골고루 해 봐요.
           <br />해 본 게임에만 투표할 수 있어요.
         </p>
       </div>
       <p className="t-body font-semibold" role="status">
         해 본 게임 {done} / {data.games.length}
       </p>
+      {data.games.length === 0 && <p className="t-body-sm text-muted">아직 게임이 없어요. 선생님께 알려 주세요.</p>}
+      {classes.length > 0 && (
+        <div role="tablist" aria-label="반" className="flex flex-wrap gap-2">
+          {classes.map((classNo) => {
+            const inClass = data.games.filter((g) => g.classNo === classNo);
+            const playedIn = inClass.filter((g) => g.played).length;
+            return (
+              <button
+                key={classNo}
+                type="button"
+                role="tab"
+                aria-selected={classNo === current}
+                onClick={() => setTab(classNo)}
+                className={`pill t-body-sm ${classNo === current ? "pill-primary" : "pill-secondary"}`}
+              >
+                {classNo}반 {playedIn}/{inClass.length}
+              </button>
+            );
+          })}
+        </div>
+      )}
       {player.notice && <p className="rounded bg-coral px-2 py-1 t-caption">{player.notice}</p>}
-      {data.games.length === 0 && <p className="t-body-sm text-muted">아직 받은 게임이 없어요. 선생님께 알려 주세요.</p>}
       <ul className="grid gap-2 sm:grid-cols-2">
-        {data.games.map((game) => (
+        {shown.map((game) => (
           <li
             key={game.id}
             className={`flex flex-col gap-2 rounded-lg border-2 p-3 ${game.played ? "border-ink bg-lilac" : "border-line bg-canvas"}`}
@@ -139,12 +147,6 @@ function PlayList({ data, reload }: { data: Data; reload: () => void }) {
           </li>
         ))}
       </ul>
-      {all && data.hasMore && !data.closed && (
-        <button type="button" onClick={() => void more()} disabled={busy} className="pill pill-secondary t-body-sm self-start">
-          {busy ? "받는 중…" : "게임 더 받기"}
-        </button>
-      )}
-      {message && <p className="t-caption">{message}</p>}
     </div>
   );
 }

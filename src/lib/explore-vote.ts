@@ -86,15 +86,18 @@ export function assignGames(options: {
   voterClasses: number[];
   count: number;
   seed: string;
+  /** 가져갈 편수. 안 주면 count. 전부(gameIds.length)를 주면 시작점만 학생마다 다른 전체 목록이 된다 */
+  take?: number;
 }): string[] {
   const { gameIds, mine, studentId, voterClasses, count, seed } = options;
+  const take = options.take ?? count;
   const ring = [...gameIds].sort((a, b) => hash(`${seed}|${a}`) - hash(`${seed}|${b}`) || a.localeCompare(b));
   if (ring.length === 0) return [];
   const classIndex = voterClasses.indexOf(Number(studentId.slice(2, 3)));
   const seat = Number(studentId.slice(-2));
   const order = isRealSeat(studentId) && classIndex >= 0 ? classIndex * 28 + seat - 1 : hash(`${seed}|${studentId}`) % ring.length;
   const picked: string[] = [];
-  for (let i = 0; i < ring.length && picked.length < count; i += 1) {
+  for (let i = 0; i < ring.length && picked.length < take; i += 1) {
     const id = ring[(order * count + i) % ring.length];
     if (id !== mine) picked.push(id);
   }

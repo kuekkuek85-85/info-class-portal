@@ -180,12 +180,29 @@ export async function ensureExploreVote(me: Me, games: ExploreGame[], config: Ex
   });
 }
 
-/** 게임을 연 순간 「해 봄」으로 적는다. 받은 게임이 아니면 거절한다 */
+/**
+ * 모든 후보 게임(내 게임 제외)을 이 학생 차례로 세운다. 12/21 교사: 6편 배정 대신 전부 보이게.
+ * 시작점이 학생마다 달라서 반 탭 안의 첫 게임이 겹치지 않고 고르게 퍼진다.
+ */
+export function orderAllGames(games: ExploreGame[], studentId: string, config: ExploreVoteConfig): ExploreGame[] {
+  const byId = new Map(games.map((g) => [g.artifactId, g]));
+  return assignGames({
+    gameIds: games.map((g) => g.artifactId),
+    mine: games.find((g) => g.studentId === studentId)?.artifactId ?? null,
+    studentId,
+    voterClasses: config.voterClasses,
+    count: config.assignCount,
+    seed: config.bundleId,
+    take: games.length,
+  }).flatMap((id) => byId.get(id) ?? []);
+}
+
+/** 게임을 연 순간 「해 봄」으로 적는다. 후보 게임이면 모두 열 수 있다(내 게임은 호출 전에 거른다) */
 export async function markExplorePlayed(bundleId: string, studentId: string, artifactId: string): Promise<boolean> {
   const ref = voteRef(bundleId, studentId);
   const doc = await ref.get();
   const data = doc.data() as ExploreVoteDoc | undefined;
-  if (!data?.assigned?.includes(artifactId)) return false;
+  if (!data) return false;
   if (!data.played?.includes(artifactId)) {
     await ref.update({ played: FieldValue.arrayUnion(artifactId), updatedAt: Date.now() });
   }

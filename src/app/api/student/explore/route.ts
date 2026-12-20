@@ -10,6 +10,7 @@ import {
   getExploreVote,
   giveMoreGames,
   markExplorePlayed,
+  orderAllGames,
   saveExplorePicks,
 } from "@/lib/explore-vote-store";
 import { readStudentSession } from "@/lib/session";
@@ -17,10 +18,11 @@ import { readStudentSession } from "@/lib/session";
 /**
  * 모든 게임 해 보기와 투표 (41차, 학생).
  *
- * 익명: 만든 사람의 이름·학번·반은 응답 어디에도 싣지 않는다. 게임은 공개 번호(서버 열쇠로 서명한 값),
- * 순서 번호, 이름·소개(만든 사람 이름·학번은 가린 사본)로만 나간다. 내 게임은 아예 오지 않는다.
+ * 익명: 만든 사람의 이름·학번은 응답 어디에도 싣지 않는다. 게임은 공개 번호(서버 열쇠로 서명한 값),
+ * 순서 번호, 만든 반(12/21 교사 요청: 반별 탭), 이름·소개(만든 사람 이름·학번은 가린 사본)로만 나간다.
+ * 내 게임은 아예 오지 않는다.
  *
- * GET                    - 받은 게임 목록, 해 봤는지, 내 표
+ * GET                    - 후보 게임 전부(학생마다 시작점이 다른 차례), 해 봤는지, 내 표
  * POST {play: 번호}      - 게임 코드 한 편을 주고 「해 봄」으로 적는다
  * POST {more: true}      - 받은 게임을 다 해 봤으면 몇 편 더 받는다
  * POST {picks: [{id, reason}]} - 표 저장(덮어쓰기). 해 본 게임만
@@ -54,20 +56,22 @@ export async function GET() {
           config,
         );
     const byId = new Map(games.map((g) => [g.artifactId, g]));
-    const assigned = mine?.assigned ?? [];
     const played = new Set(mine?.played ?? []);
 
     return ok({
       votesPerStudent: config.votesPerStudent,
       reasonMaxLength: config.reasonMaxLength,
       closed,
-      games: assigned.flatMap((id) => {
-        const game = byId.get(id);
-        return game
-          ? [{ id: game.publicId, number: game.number, title: game.title, intro: game.intro, played: played.has(id) }]
-          : [];
-      }),
-      hasMore: assigned.filter((id) => byId.has(id)).length < games.filter((g) => g.studentId !== me.studentId).length,
+      // 12/21 교사: 대표 게임이 아닌 게임 전부를 만든 반 탭으로 나눠 보인다 (내 게임 제외)
+      games: orderAllGames(games, me.studentId, config).map((game) => ({
+        id: game.publicId,
+        number: game.number,
+        title: game.title,
+        intro: game.intro,
+        classNo: game.classNo,
+        played: played.has(game.artifactId),
+      })),
+      hasMore: false,
       picks: (mine?.picks ?? []).flatMap((p) => {
         const game = byId.get(p.id);
         return game ? [{ id: game.publicId, reason: p.reason }] : [];
@@ -88,7 +92,7 @@ export async function POST(request: Request) {
     if (!body) return fail("invalid_input");
 
     if (typeof body.play === "string") {
-      const game = games.find((g) => g.publicId === body.play);
+      const game = games.find((g) => g.publicId === body.play && g.studentId !== me.studentId);
       if (!game || !(await markExplorePlayed(bundleId, me.studentId, game.artifactId))) {
         return fail("not_found", "게임을 찾지 못했어요.");
       }
