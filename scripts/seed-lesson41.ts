@@ -42,7 +42,7 @@ const Q = (q: Partial<WorksheetQuestion> & Pick<WorksheetQuestion, "key" | "phas
 const PHASE_ORDER: LessonPhase[] = ["waiting", "mvp", "build", "wrapmap"];
 const PHASE_LABELS: Partial<Record<LessonPhase, string>> = {
   mvp: "① 게임 해 보기",
-  build: "② 투표",
+  build: "② 투표 결과",
   wrapmap: "③ 정리",
 };
 
@@ -104,9 +104,9 @@ export const PLAN_41: Omit<LessonPlan, "id" | "createdAt" | "updatedAt"> = {
     worksheetTabLabel: "게임 투표",
     exploreVote: EXPLORE_41,
     worksheet: [
-      Q({ key: "_ge41_play", phase: "mvp", label: "친구들이 만든 게임이에요. 만든 사람은 비밀이에요.", kind: "explore_play" }),
-      Q({ key: "_ge41_vote", phase: "build", label: "친구들과 다시 하고 싶은 게임을 골라요.", kind: "explore_vote" }),
-      Q({ key: "_ge41_sum", phase: "wrapmap", label: "오늘 내가 한 게임과 투표예요.", kind: "explore_summary" }),
+      Q({ key: "_ge41_play", phase: "mvp", label: "친구들이 만든 게임이에요. 해 보고 좋은 게임은 모두 골라요.", kind: "explore_play" }),
+      Q({ key: "_ge41_vote", phase: "build", label: "두 반이 고른 게임 순위예요.", kind: "explore_vote" }),
+      Q({ key: "_ge41_sum", phase: "wrapmap", label: "오늘 내가 고른 게임이에요.", kind: "explore_summary" }),
     ],
   },
 };

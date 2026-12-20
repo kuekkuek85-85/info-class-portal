@@ -7,23 +7,23 @@ import { launchPlayWindow } from "@/lib/play-launch";
 import { usePolled } from "@/lib/use-polled";
 
 /**
- * 모든 게임 해 보기와 투표 (41차, 학생 화면).
+ * 모든 게임 해 보기와 투표 (41차, 학생 화면). 12/21 교사 요청으로 고쳐 씀.
  *
- * mode="play"    - 대표 게임이 아닌 게임 전부를 만든 반 탭으로 나눠 보이고 골라서 해 본다 (12/21 교사).
- * mode="vote"    - 해 본 게임에만 최대 3표와 이유 한 줄. 고르거나 쓰는 대로 저장한다(단추를 안 눌러 표가 사라지지 않게).
- * mode="summary" - 정리. 내가 낸 표를 보여 준다. 아직 안 냈으면 여기서도 투표할 수 있다.
+ * mode="play"    - 대표 게임이 아닌 게임 전부를 만든 반 탭으로 나눠 보인다. 해 본 게임은 바로 「고르기」로
+ *                  투표한다. 개수 제한 없이 좋은 게임은 모두. 누르는 대로 저장한다.
+ * mode="vote"    - 결과 보기. 두 반 표를 합친 반별 순위 (10초마다 새로 읽는다).
+ * mode="summary" - 정리. 내가 고른 게임을 보여 준다.
  * 만든 사람은 오지 않는다(익명). 게임은 새 탭의 잠긴 칸(sandbox allow-scripts)에서만 돈다. 점수는 기록하지 않는다.
  */
 
 type Game = { id: string; number: number; title: string; intro: string; classNo: number; played: boolean };
 type Pick = { id: string; reason: string };
+type Result = { id: string; number: number; title: string; classNo: number; votes: number; rank: number; selected: boolean };
 type Data = {
-  votesPerStudent: number;
-  reasonMaxLength: number;
   closed: boolean;
   games: Game[];
-  hasMore: boolean;
   picks: Pick[];
+  results: Result[] | null;
 };
 
 const URL_PATH = "/api/student/explore";
@@ -38,14 +38,15 @@ async function post(body: unknown, keepalive = false) {
   return response.json();
 }
 
-const nameOf = (game: Game) => `${game.classNo}반 ${game.number}번${game.title ? ` · ${game.title}` : " 게임"}`;
+const nameOf = (game: { classNo: number; number: number; title: string }) =>
+  `${game.classNo}반 ${game.number}번${game.title ? ` · ${game.title}` : " 게임"}`;
 
 export function ExploreVotePanel({ mode }: { mode: "play" | "vote" | "summary" }) {
-  const { data, error, reload } = usePolled<Data>(URL_PATH);
+  const { data, error, reload } = usePolled<Data>(URL_PATH, mode === "vote" ? 10_000 : undefined);
   if (!data) return <p className="t-body-sm text-muted">{error || "불러오는 중…"}</p>;
   if (mode === "play") return <PlayList data={data} reload={reload} />;
-  if (mode === "summary" && data.picks.length > 0) return <Summary data={data} />;
-  return <VoteList data={data} reload={reload} late={mode === "summary"} />;
+  if (mode === "vote") return <Results data={data} />;
+  return <Summary data={data} />;
 }
 
 function usePlayer(onPlayed: () => void) {
@@ -87,8 +88,46 @@ function usePlayer(onPlayed: () => void) {
   return { play, frame, notice };
 }
 
+/** 고른 게임 저장. 차례대로 한 번에 하나씩 보내 늦게 온 옛 요청이 새 표를 덮지 않게 한다 */
+function usePicks(initial: Pick[]) {
+  const [picks, setPicks] = useState<Pick[]>(initial);
+  const [status, setStatus] = useState("");
+  const pending = useRef<Pick[] | null>(null);
+  const chain = useRef<Promise<void>>(Promise.resolve());
+
+  const flush = useCallback((keepalive = false) => {
+    const next = pending.current;
+    if (!next) return;
+    pending.current = null;
+    chain.current = chain.current.then(async () => {
+      try {
+        const result = await post({ picks: next }, keepalive);
+        setStatus(result.ok ? "저장했어요." : (result.message ?? "저장하지 못했어요."));
+      } catch {
+        // 다음 저장 때 다시 보내도록 남겨 둔다
+        pending.current ??= next;
+        setStatus("연결이 끊겼어요. 한 번 더 눌러 주세요.");
+      }
+    });
+  }, []);
+
+  // 교사가 단계를 넘기면 못 보낸 표까지 보내고 나간다
+  useEffect(() => () => flush(true), [flush]);
+
+  function toggle(id: string) {
+    const next = picks.some((p) => p.id === id) ? picks.filter((p) => p.id !== id) : [...picks, { id, reason: "" }];
+    setPicks(next);
+    setStatus("저장 중…");
+    pending.current = next;
+    flush();
+  }
+
+  return { picks, status, toggle };
+}
+
 function PlayList({ data, reload }: { data: Data; reload: () => void }) {
   const player = usePlayer(reload);
+  const { picks, status, toggle } = usePicks(data.picks);
   const done = data.games.filter((g) => g.played).length;
   const classes = [...new Set(data.games.map((g) => g.classNo))].sort((a, b) => a - b);
   // 첫 탭은 내 차례의 첫 게임이 있는 반. 학생마다 달라서 한 반 탭에만 몰리지 않는다
@@ -101,11 +140,12 @@ function PlayList({ data, reload }: { data: Data; reload: () => void }) {
       <div className="card flex flex-col gap-1 border-2 border-ink">
         <p className="t-body">
           반 탭을 눌러 여러 반의 게임을 골고루 해 봐요.
-          <br />해 본 게임에만 투표할 수 있어요.
+          <br />
+          해 본 게임 중 좋은 게임은 「고르기」를 눌러요. 몇 개든 괜찮아요.
         </p>
       </div>
       <p className="t-body font-semibold" role="status">
-        해 본 게임 {done} / {data.games.length}
+        해 본 게임 {done} / {data.games.length} · 고른 게임 {picks.length} <span className="t-caption">{status}</span>
       </p>
       {data.games.length === 0 && <p className="t-body-sm text-muted">아직 게임이 없어요. 선생님께 알려 주세요.</p>}
       {classes.length > 0 && (
@@ -130,139 +170,30 @@ function PlayList({ data, reload }: { data: Data; reload: () => void }) {
       )}
       {player.notice && <p className="rounded bg-coral px-2 py-1 t-caption">{player.notice}</p>}
       <ul className="grid gap-2 sm:grid-cols-2">
-        {shown.map((game) => (
-          <li
-            key={game.id}
-            className={`flex flex-col gap-2 rounded-lg border-2 p-3 ${game.played ? "border-ink bg-lilac" : "border-line bg-canvas"}`}
-          >
-            <p className="t-body break-words font-semibold">{nameOf(game)}</p>
-            {game.intro && <p className="t-body-sm line-clamp-3 break-words">{game.intro}</p>}
-            <div className="mt-auto flex flex-wrap items-center gap-2">
-              <button type="button" onClick={() => player.play(game)} disabled={data.closed} className="pill pill-primary t-body-sm disabled:opacity-50">
-                ▶ 게임하기
-              </button>
-              {game.played && <span className="t-caption font-semibold">✓ 해 봤어요</span>}
-            </div>
-            {player.frame(game.id)}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-function VoteList({ data, reload, late }: { data: Data; reload: () => void; late: boolean }) {
-  const player = usePlayer(() => undefined);
-  const [picks, setPicks] = useState<Pick[]>(data.picks);
-  const [status, setStatus] = useState("");
-  const timer = useRef<number | undefined>(undefined);
-  const pending = useRef<Pick[] | null>(null);
-  const chain = useRef<Promise<void>>(Promise.resolve());
-
-  // 저장은 차례대로 한 번에 하나씩. 늦게 온 옛 요청이 새 표를 덮지 않게
-  const flush = useCallback((keepalive = false) => {
-    window.clearTimeout(timer.current);
-    const next = pending.current;
-    if (!next) return;
-    pending.current = null;
-    chain.current = chain.current.then(async () => {
-      try {
-        const result = await post({ picks: next }, keepalive);
-        setStatus(result.ok ? "저장했어요." : (result.message ?? "저장하지 못했어요."));
-      } catch {
-        // 다음 저장 때 다시 보내도록 남겨 둔다
-        pending.current ??= next;
-        setStatus("연결이 끊겼어요. 한 번 더 눌러 주세요.");
-      }
-    });
-  }, []);
-
-  // 교사가 단계를 넘기면 쓰던 이유까지 보내고 나간다
-  useEffect(() => () => flush(true), [flush]);
-
-  function change(next: Pick[], delay: number) {
-    setPicks(next);
-    setStatus("저장 중…");
-    pending.current = next;
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => flush(), delay);
-  }
-
-  const played = data.games.filter((g) => g.played);
-  const full = picks.length >= data.votesPerStudent;
-
-  if (data.closed) return <p className="t-body font-semibold">투표가 끝났어요.</p>;
-  if (played.length === 0) {
-    return (
-      <div className="card flex flex-col gap-2">
-        <p className="t-body">해 본 게임이 없어서 투표할 게임이 없어요.</p>
-        <button type="button" onClick={reload} className="pill pill-secondary t-body-sm self-start">
-          새로고침
-        </button>
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex flex-col gap-3">
-      <div className="card flex flex-col gap-1 border-2 border-ink">
-        <p className="t-body">
-          {late && (
-            <>
-              아직 투표하지 않았어요. 지금 골라도 돼요.
-              <br />
-            </>
-          )}
-          해 본 게임 중에서 {data.votesPerStudent}개까지 고르고, 이유를 한 줄 써요.
-          <br />
-          누가 골랐는지는 친구들에게 보이지 않아요.
-        </p>
-      </div>
-      <p className="t-body font-semibold" role="status">
-        {picks.length}표 골랐어요 (최대 {data.votesPerStudent}표) <span className="t-caption">{status}</span>
-      </p>
-      {player.notice && <p className="rounded bg-coral px-2 py-1 t-caption">{player.notice}</p>}
-      <ul className="flex flex-col gap-2">
-        {played.map((game) => {
-          const pick = picks.find((p) => p.id === game.id);
+        {shown.map((game) => {
+          const picked = picks.some((p) => p.id === game.id);
           return (
             <li
               key={game.id}
-              className={`flex flex-col gap-2 rounded-lg border-2 p-3 ${pick ? "border-ink bg-lilac" : "border-line bg-canvas"}`}
+              className={`flex flex-col gap-2 rounded-lg border-2 p-3 ${picked ? "border-ink bg-lilac" : game.played ? "border-ink bg-canvas" : "border-line bg-canvas"}`}
             >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="t-body min-w-0 break-words font-semibold">{nameOf(game)}</p>
-                <div className="flex gap-2">
-                  <button type="button" onClick={() => player.play(game)} className="pill pill-secondary t-body-sm">
-                    ▶ 다시 하기
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={Boolean(pick)}
-                    disabled={!pick && full}
-                    onClick={() =>
-                      change(pick ? picks.filter((p) => p.id !== game.id) : [...picks, { id: game.id, reason: "" }], 0)
-                    }
-                    className={`pill t-body-sm disabled:opacity-50 ${pick ? "pill-primary" : "pill-secondary"}`}
-                  >
-                    {pick ? "✓ 골랐어요" : "고르기"}
-                  </button>
-                </div>
+              <p className="t-body break-words font-semibold">{nameOf(game)}</p>
+              {game.intro && <p className="t-body-sm line-clamp-3 break-words">{game.intro}</p>}
+              <div className="mt-auto flex flex-wrap items-center gap-2">
+                <button type="button" onClick={() => player.play(game)} disabled={data.closed} className="pill pill-secondary t-body-sm disabled:opacity-50">
+                  ▶ 게임하기
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={picked}
+                  disabled={data.closed || (!game.played && !picked)}
+                  onClick={() => toggle(game.id)}
+                  className={`pill t-body-sm disabled:opacity-50 ${picked ? "pill-primary" : "pill-secondary"}`}
+                >
+                  {picked ? "✓ 골랐어요" : "고르기"}
+                </button>
+                {!game.played && <span className="t-caption text-muted">해 보면 고를 수 있어요</span>}
               </div>
-              {pick && (
-                <input
-                  type="text"
-                  value={pick.reason}
-                  maxLength={data.reasonMaxLength}
-                  aria-label={`${nameOf(game)} 고른 이유`}
-                  placeholder="고른 이유를 한 줄로 써요"
-                  onChange={(event) =>
-                    change(picks.map((p) => (p.id === game.id ? { ...p, reason: event.target.value } : p)), 900)
-                  }
-                  onBlur={() => flush()}
-                  className="w-full rounded-lg border-2 border-line bg-canvas px-3 py-2 t-body"
-                />
-              )}
               {player.frame(game.id)}
             </li>
           );
@@ -272,25 +203,72 @@ function VoteList({ data, reload, late }: { data: Data; reload: () => void; late
   );
 }
 
+function Results({ data }: { data: Data }) {
+  const rows = data.results ?? [];
+  const classes = [...new Set(rows.map((r) => r.classNo))].sort((a, b) => a - b);
+  const [tab, setTab] = useState<number | null>(null);
+  const current = tab ?? classes[0];
+  const shown = rows.filter((r) => r.classNo === current).sort((a, b) => a.rank - b.rank);
+  const mine = new Set(data.picks.map((p) => p.id));
+
+  if (!data.results) return <p className="t-body-sm text-muted">결과를 모으는 중이에요. 잠시만 기다려요.</p>;
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="card flex flex-col gap-1 border-2 border-ink">
+        <p className="t-body">
+          1-2와 1-3이 고른 표를 합친 결과예요.
+          <br />
+          색칠된 게임이 다음 시간에 네 반이 함께 할 후보예요.
+        </p>
+      </div>
+      <div role="tablist" aria-label="반" className="flex flex-wrap gap-2">
+        {classes.map((classNo) => (
+          <button
+            key={classNo}
+            type="button"
+            role="tab"
+            aria-selected={classNo === current}
+            onClick={() => setTab(classNo)}
+            className={`pill t-body-sm ${classNo === current ? "pill-primary" : "pill-secondary"}`}
+          >
+            {classNo}반 게임
+          </button>
+        ))}
+      </div>
+      <ol className="flex flex-col gap-1">
+        {shown.map((row) => (
+          <li
+            key={row.id}
+            className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border-2 px-3 py-2 ${row.selected ? "border-ink bg-lilac" : "border-line bg-canvas"}`}
+          >
+            <span className="t-body min-w-0 break-words">
+              <b>{row.votes > 0 ? `${row.rank}위` : "-"}</b> {nameOf(row)}
+              {mine.has(row.id) && <span className="t-caption font-semibold"> · 내가 고름</span>}
+            </span>
+            <span className="t-body font-semibold">{row.votes}표</span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
 function Summary({ data }: { data: Data }) {
   const byId = new Map(data.games.map((g) => [g.id, g]));
+  const mine = data.picks.flatMap((p) => byId.get(p.id) ?? []);
   return (
     <div className="card flex flex-col gap-2 border-2 border-ink">
       <p className="t-subhead">
-        오늘 {data.games.filter((g) => g.played).length}개를 해 보고 {data.picks.length}표를 냈어요.
+        오늘 {data.games.filter((g) => g.played).length}개를 해 보고 {mine.length}개를 골랐어요.
       </p>
       <ul className="flex flex-col gap-1">
-        {data.picks.map((pick) => {
-          const game = byId.get(pick.id);
-          return game ? (
-            <li key={pick.id} className="t-body break-words">
-              <b>{nameOf(game)}</b>
-              {pick.reason && ` - ${pick.reason}`}
-            </li>
-          ) : null;
-        })}
+        {mine.map((game) => (
+          <li key={game.id} className="t-body break-words">
+            <b>{nameOf(game)}</b>
+          </li>
+        ))}
       </ul>
-      <p className="t-body-sm">1-2와 1-3의 표를 합쳐 다음에 함께 할 게임을 뽑아요.</p>
+      <p className="t-body-sm">1-2와 1-3의 표를 합쳐 다음 시간에 네 반이 함께 할 게임을 뽑아요.</p>
     </div>
   );
 }

@@ -1,8 +1,10 @@
 import { deviceKey, fail, guard, ok, rateLimit, readJson } from "@/lib/api";
 import { getSession, isSessionClosed } from "@/lib/db";
-import { checkExplorePicks } from "@/lib/explore-vote";
+import { checkExplorePicks, rankExplore } from "@/lib/explore-vote";
 import {
+  ballotsOf,
   bundleOf,
+  listExploreVotes,
   ensureExploreVote,
   exploreConfigOf,
   exploreGames,
@@ -14,6 +16,7 @@ import {
   saveExplorePicks,
 } from "@/lib/explore-vote-store";
 import { readStudentSession } from "@/lib/session";
+import { cached } from "@/lib/ttl-cache";
 
 /**
  * 모든 게임 해 보기와 투표 (41차, 학생).
@@ -57,6 +60,24 @@ export async function GET() {
         );
     const byId = new Map(games.map((g) => [g.artifactId, g]));
     const played = new Set(mine?.played ?? []);
+    // 게임 해 보기 단계가 끝나면 두 반 표를 합친 결과를 보인다 (12/21 교사: 투표 단계 = 결과 보기)
+    const showResults = closed || session.phase === "build" || session.phase === "wrapmap";
+    const results = showResults
+      ? await cached(`explore-results:${bundleId}`, 10_000, async () => {
+          const settings = await exploreSettings(bundleId, config);
+          const rows = rankExplore(
+            games.map((g) => ({ id: g.artifactId, classNo: g.classNo })),
+            ballotsOf(await listExploreVotes(bundleId)),
+            settings,
+          );
+          return rows.flatMap((row) => {
+            const game = byId.get(row.id);
+            return game && !row.excluded
+              ? [{ id: game.publicId, number: game.number, title: game.title, classNo: game.classNo, votes: row.votes, rank: row.rank, selected: row.selected }]
+              : [];
+          });
+        })
+      : null;
 
     return ok({
       votesPerStudent: config.votesPerStudent,
@@ -72,6 +93,7 @@ export async function GET() {
         played: played.has(game.artifactId),
       })),
       hasMore: false,
+      results,
       picks: (mine?.picks ?? []).flatMap((p) => {
         const game = byId.get(p.id);
         return game ? [{ id: game.publicId, reason: p.reason }] : [];
@@ -110,7 +132,8 @@ export async function POST(request: Request) {
     const checked = checkExplorePicks(body.picks, {
       playedIds: new Set(games.filter((g) => mine.played.includes(g.artifactId)).map((g) => g.publicId)),
       mine: games.find((g) => g.studentId === me.studentId)?.publicId ?? null,
-      max: config.votesPerStudent,
+      // 12/21 교사: 개수 제한 없이 좋은 게임은 모두 고른다
+      max: games.length,
       reasonMax: config.reasonMaxLength,
     });
     if (!checked.ok) return fail("invalid_input", checked.reason);
