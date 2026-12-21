@@ -196,7 +196,8 @@ const OX = {
 
 /* ───────────── 8번째 마무리 ───────────── */
 
-const CLOSING_WORKSHEET = [
+// 화2기 마지막 회기(open-mt-tue2-final.ts)가 실천·도움 요청 문항을 그대로 가져다 쓴다
+export const CLOSING_WORKSHEET = [
   // ① 실천 방법과 도움 요청 (208 grill)
   {
     key: "_practice_intro",
