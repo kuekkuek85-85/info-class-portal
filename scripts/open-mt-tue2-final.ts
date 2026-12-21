@@ -111,7 +111,7 @@ const WORKSHEET = [
   {
     key: "survey_best",
     phase: "build",
-    label: "좋았던 활동을 모두 골라요",
+    label: "인상 깊었거나 기억에 남는 활동을 모두 골라요",
     hint: "여러 개 골라도 돼요.",
     kind: "multi",
     choices: [
