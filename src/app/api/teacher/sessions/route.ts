@@ -1,4 +1,5 @@
 import { fail, guard, ok, readJson } from "@/lib/api";
+import { arrangePresenters } from "@/lib/presenter-order";
 import {
   closeExpiredSessions,
   createSession,
@@ -318,31 +319,29 @@ export async function PATCH(request: Request) {
         const j = Math.floor(Math.random() * (i + 1));
         [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
       }
-      // 오늘 절반(홀수면 올림), 나머지는 다음 시간. 마지막 수업(presentDrawAll)은 남은 학생 전원
-      const half = session.presentDrawAll ? shuffled.length : Math.ceil(shuffled.length / 2);
       /*
-       * 먼저 발표할 학생(presentFirstIds, 예: 지난 시간 다음으로 미룬 학생)은 접속해 있으면
-       * 맨 앞에 세운다. 이들은 절반 수에 더하지 않고 앞에 붙는다(먼저 순서를 받게).
-       */
-      const first = shuffled.filter((sid) => (session.presentFirstIds ?? []).includes(sid));
-      let rest = shuffled.filter((sid) => !first.includes(sid));
-      /*
-       * 「내 앱 최종 확인」을 켠 세션(appLinkConfirm)은 [맞아요](app_confirm=ok) 학생을 먼저,
-       * 새 링크·미응답 학생을 뒤에 세운다(각 묶음 안은 위에서 섞인 순서 그대로). 12/15 교사 요청.
+       * 순서: 맨 앞(presentFirstIds) → 가운데 → 맨 끝(presentLastIds, 12/22). 가운데는
+       * 「내 앱 최종 확인」을 켠 세션(appLinkConfirm)이면 [맞아요](app_confirm=ok) 학생 먼저.
+       * 인원은 절반(홀수면 올림), 마지막 수업(presentDrawAll)은 전원. 규칙은 lib/presenter-order.
        */
       const actId = session.activity?.activityId;
+      let confirmed: Set<string> | null = null;
       if (session.appLinkConfirm && actId) {
-        const confirmed = new Set<string>();
+        const ok = new Set<string>();
         await Promise.all(
-          rest.map(async (sid) => {
+          shuffled.map(async (sid) => {
             const art = await getArtifact(actId, sid);
-            if (String(art?.answers?.app_confirm ?? "") === "ok") confirmed.add(sid);
+            if (String(art?.answers?.app_confirm ?? "") === "ok") ok.add(sid);
           }),
         );
-        rest = [...rest.filter((sid) => confirmed.has(sid)), ...rest.filter((sid) => !confirmed.has(sid))];
+        confirmed = ok;
       }
-      const presenters = [...first, ...rest.slice(0, Math.max(0, half - first.length))]
-        .map((sid) => ({ studentId: sid, name: nameOf.get(sid) ?? sid }));
+      const presenters = arrangePresenters(shuffled, {
+        firstIds: session.presentFirstIds,
+        lastIds: session.presentLastIds,
+        confirmed,
+        drawAll: session.presentDrawAll,
+      }).map((sid) => ({ studentId: sid, name: nameOf.get(sid) ?? sid }));
       await updateSession(body.id, { presenters, presenterIndex: -1 });
       invalidateSessionCache(body.id);
     }

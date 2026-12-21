@@ -2290,6 +2290,8 @@ export interface ClassSession {
   appLinkRecheckIds?: string[];
   /** 라이브 발표 [추첨]에서 절반이 아니라 접속한 남은 학생 전원을 뽑는다 (마지막 수업, 12/22) */
   presentDrawAll?: boolean;
+  /** 라이브 발표 [추첨]에서 접속해 있으면 맨 끝 순서를 줄 학번 (12/22) */
+  presentLastIds?: string[];
   /** 진도 체크 팝업 설정 (도우미 선발 속도 체크). 없으면 팝업 없음 (ProgressChecks) */
   progressChecks?: ProgressChecks;
 

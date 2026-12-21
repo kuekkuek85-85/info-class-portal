@@ -95,8 +95,9 @@ async function main(): Promise<void> {
     appLinkConfirm: true,
     // 7차(12/15)에 발표를 마친 8명 + 교사 테스트 계정은 추첨에서 뺀다
     presentExcludeIds: ["10826", "10817", "10701", "10819", "10618", "10501", "10622", "10714", "10590"],
-    // 7차에 다음 시간으로 미뤄 둔 3명을 맨 앞에 (메모 hai-tue2-lesson8-first-presenters)
-    presentFirstIds: ["10517", "10711", "10720"],
+    // 7차에 미뤄 둔 3명 중 박동은은 맨 앞, 링크가 없던 이시은·이준용은 맨 끝 (12/22 교사)
+    presentFirstIds: ["10711"],
+    presentLastIds: ["10517", "10720"],
     // 낸 링크가 캔바 편집 화면으로만 열리는 학생: 확인 대신 새 링크 칸을 띄운다
     appLinkRecheckIds: ["10602", "10805"],
     // 마지막 수업: [추첨]이 절반이 아니라 남은 학생 전원을 뽑는다
