@@ -318,7 +318,8 @@ export async function PATCH(request: Request) {
         const j = Math.floor(Math.random() * (i + 1));
         [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
       }
-      const half = Math.ceil(shuffled.length / 2); // 오늘 절반(홀수면 올림), 나머지는 다음 시간
+      // 오늘 절반(홀수면 올림), 나머지는 다음 시간. 마지막 수업(presentDrawAll)은 남은 학생 전원
+      const half = session.presentDrawAll ? shuffled.length : Math.ceil(shuffled.length / 2);
       /*
        * 먼저 발표할 학생(presentFirstIds, 예: 지난 시간 다음으로 미룬 학생)은 접속해 있으면
        * 맨 앞에 세운다. 이들은 절반 수에 더하지 않고 앞에 붙는다(먼저 순서를 받게).

@@ -2288,6 +2288,8 @@ export interface ClassSession {
   presentFirstIds?: string[];
   /** 앱 링크가 다른 사람에게 안 열리는 학번 (12/16). 새 링크를 낼 때까지 팝업이 새 링크 칸으로 뜬다 */
   appLinkRecheckIds?: string[];
+  /** 라이브 발표 [추첨]에서 절반이 아니라 접속한 남은 학생 전원을 뽑는다 (마지막 수업, 12/22) */
+  presentDrawAll?: boolean;
   /** 진도 체크 팝업 설정 (도우미 선발 속도 체크). 없으면 팝업 없음 (ProgressChecks) */
   progressChecks?: ProgressChecks;
 
