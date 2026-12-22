@@ -37,7 +37,7 @@ const PLAN_LIST: { period: number; classNo: number }[] = [
   { period: 2, classNo: 4 },
   { period: 3, classNo: 2 },
   { period: 5, classNo: 1 },
-  { period: 6, classNo: 3 },
+  // 1-3 은 12/22(화) 3교시로 옮겨 이미 열었다 (세션 2026-12-22__3__3, 코드 15). 여기서 다시 만들지 않는다
 ];
 
 async function pickCode(taken: Set<string>): Promise<string> {
