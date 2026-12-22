@@ -20,6 +20,7 @@ import { ClassPoll } from "@/components/class-poll";
 import { VibeCodePanel } from "@/components/vibe-code-panel";
 import { HtmlPlayField } from "@/components/html-play-field";
 import { GameBoard } from "@/components/game-board";
+import { ContestRoundPanel } from "@/components/contest-round-panel";
 import { ExploreVotePanel } from "@/components/explore-vote-panel";
 import { GameVotePanel } from "@/components/game-vote-panel";
 import { CandidateGallery, useCandidateRole } from "@/components/candidate-role";
@@ -540,7 +541,7 @@ export function WorksheetView({
           {intro?.body ??
             (canDraw
               ? `${year}년의 ${place || "내가 고른 장소"} — 무엇을 그렸는지 적어 주세요.`
-              : questions.every((question) => question.kind?.startsWith("explore_"))
+              : questions.every((question) => question.kind?.startsWith("explore_") || question.kind?.startsWith("contest_"))
                 ? "" // 41차: 답을 쓰는 칸이 없다. 안내는 칸 안에 있다
                 : "아래 질문에 차례로 답해 주세요. 쓰는 동안 자동으로 저장돼요.")}
         </p>
@@ -1222,6 +1223,9 @@ export function WorksheetView({
             <ExploreVotePanel
               mode={question.kind === "explore_play" ? "play" : question.kind === "explore_vote" ? "vote" : "summary"}
             />
+          ) : question.kind === "contest_play" || question.kind === "contest_result" ? (
+            /* 42차 2차 반대항전 - 기록은 서버(contestRoundScores), answers 에 안 남는다 (contest-round-panel) */
+            <ContestRoundPanel mode={question.kind === "contest_play" ? "play" : "result"} />
           ) : question.kind === "my_feedback" ? (
             /* 38차 내 게임에 온 피드백 모아 보기 - 갤러리 API received, answers 에 안 남는다 (my-feedback-list) */
             <MyFeedbackList />

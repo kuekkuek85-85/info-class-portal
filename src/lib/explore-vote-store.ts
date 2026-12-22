@@ -53,11 +53,17 @@ export type ExploreGame = {
 };
 
 /** 후보 게임 전부 (교사가 뺀 게임도 들어 있다). 작품 묶음이 무거워 1분 동안 함께 쓴다 */
-export function exploreGames(config: ExploreVoteConfig): Promise<ExploreGame[]> {
+/** 게임을 읽는 데 필요한 값만 (42차 2차 반대항전도 같은 목록·번호를 쓴다) */
+export type GameSource = Pick<ExploreVoteConfig, "sourceActivityId" | "htmlKey" | "titleKey" | "introKey" | "vibeKey" | "classes" | "minHtmlLength"> & {
+  /** 사본에서 바꿀 글자 (42차 교사: 「이강선」 -> 「이oo」). 이름 가리기보다 먼저 적용한다. 원본은 그대로 */
+  replaceText?: { artifactId: string; from: string; to: string }[];
+};
+
+export function exploreGames(config: GameSource): Promise<ExploreGame[]> {
   return cached(`explore-games:${JSON.stringify(config)}`, 60_000, () => loadGames(config));
 }
 
-async function loadGames(config: ExploreVoteConfig): Promise<ExploreGame[]> {
+async function loadGames(config: GameSource): Promise<ExploreGame[]> {
   const [artifacts, students, results] = await Promise.all([
     listArtifacts(config.sourceActivityId),
     listStudents(),
@@ -82,14 +88,16 @@ async function loadGames(config: ExploreVoteConfig): Promise<ExploreGame[]> {
     };
     if (!isCandidate(source, config, representatives)) return [];
     const owner = { studentId: artifact.studentId, name: student.name };
+    const rules = (config.replaceText ?? []).filter((r) => r.artifactId === artifact.id && r.from);
+    const swap = (text: string) => rules.reduce((out, r) => out.split(r.from).join(r.to), text);
     return [
       {
         ...source,
         publicId: publicIdOf(artifact.id),
         author: student.name,
-        title: cleanTitle(maskOwner(answers[config.titleKey] ?? "", owner)),
-        intro: maskOwner(answers[config.introKey] ?? "", owner).trim().slice(0, 150),
-        html: maskOwner(html, owner),
+        title: cleanTitle(maskOwner(swap(answers[config.titleKey] ?? ""), owner)),
+        intro: maskOwner(swap(answers[config.introKey] ?? ""), owner).trim().slice(0, 150),
+        html: maskOwner(swap(html), owner),
       },
     ];
   });

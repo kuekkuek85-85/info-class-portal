@@ -807,6 +807,13 @@ export interface WorksheetQuestion {
     | "explore_vote"
     | "explore_summary"
     /**
+     * contest_play · contest_result - 2차 반대항전 (42차). 41차 투표로 뽑힌 게임을 휴대폰으로 하며 기록을 겨룬다.
+     * 규칙은 activity.contestRound, 기록은 contestRoundScores 에 따로 저장한다(1차 반대항전 artifactFeedbacks 와 섞이지 않는다).
+     * answers 에 안 남는다 (contest-round-panel · contest-round.ts).
+     */
+    | "contest_play"
+    | "contest_result"
+    /**
      * my_feedback - 내 작품에 친구들이 남긴 피드백 모아 보기 (38차 ② 내 게임 고치기). 갤러리 API 의
      * received 를 그대로 읽어 보여 준다. 답을 저장하지 않는다 (my-feedback-list).
      */
@@ -1710,6 +1717,8 @@ export interface ActivityContent {
    * 필요한 값만 준다(게임 코드 활동 통 이름·뺄 게임 같은 교사 값이 새지 않게).
    */
   exploreVote?: ExploreVoteConfig;
+  /** 2차 반대항전 설정 (42차). exploreVote 처럼 학생 lesson DTO 에 싣지 않는다 - 화면은 /api/student/contest-round 가 준다 */
+  contestRound?: ContestRoundConfig;
   /**
    * 친구에게 보여줄 **답 칸을 딱 집어 정한다.** 안 적으면 지금까지처럼 전부 보인다.
    *
@@ -2882,6 +2891,27 @@ export interface ExploreVoteConfig {
   settings?: Partial<ExploreVoteSettings>;
 }
 
+/**
+ * 2차 반대항전 (42차, 12/22 교사 확정). 41차 투표로 뽑힌 게임만, 점수 매기기는 1차와 같다(class-rank.ts).
+ * 기록은 contestRoundScores(문서 ID = `회차__작품ID__학번`)에만 쓴다.
+ */
+export interface ContestRoundConfig {
+  /** 회차 이름. 같은 이름을 쓰는 세션(네 반)의 기록이 한 순위로 모인다 */
+  roundId: string;
+  /** 게임 코드가 있는 활동 통과 칸 (41차와 같다) */
+  sourceActivityId: string;
+  htmlKey: string;
+  titleKey: string;
+  introKey: string;
+  vibeKey?: string;
+  /** 41차 후보를 고를 때 쓴 값 (게임 번호를 41차와 같게 매기려고 그대로 둔다) */
+  classes: number[];
+  minHtmlLength: number;
+  /** 겨루는 게임 (작품 ID). 41차 투표 결과로 정했다 */
+  gameIds: string[];
+  /** 사본에서 바꿀 글자 (12/22 교사: 10217 「이강선」 -> 「이oo」). 학생 원본은 그대로 */
+  replaceText?: { artifactId: string; from: string; to: string }[];
+}
 /** 뽑는 규칙 (41차). 교사 패널에서 바꿀 수 있다 */
 export interface ExploreVoteSettings {
   /** class: 만든 반마다 topPerClass 편, all: 전체에서 topTotal 편 */
