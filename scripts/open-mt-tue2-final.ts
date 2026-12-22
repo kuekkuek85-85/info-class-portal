@@ -165,10 +165,12 @@ const PLAN = {
     "'디지털 마음 톡톡'을 하며 내 마음(감정)에 대해 새로 알게 되었거나 달라진 점은 무엇인가요?",
     "앞으로 마음이 힘들 때 나는 어떻게 하면 좋을까요? 오늘의 나에게 다짐 한마디를 적어 주세요.",
   ],
-  phaseOrder: ["waiting", "grill", "wrapmap", "build", "reflection"],
+  // 12/22 수업 중 교사 요청으로 돌아보기 바로 뒤에 마음일기(체크인 리포트 + AI 총평)를 넣었다
+  phaseOrder: ["waiting", "grill", "wrapmap", "mooddiary", "build", "reflection"],
   phaseLabels: {
     grill: "마음 건강 실천 방법과 도움 요청",
     wrapmap: "지난 수업 돌아보기",
+    mooddiary: "마음일기 (마음 체크인 리포트)",
     build: "수업 설문",
     reflection: "전체 후기",
   },
@@ -183,6 +185,8 @@ const PLAN = {
     galleryEnabled: false,
     galleryAnswerKeys: [],
     portfolio: true,
+    // 마음일기: 본인 체크인만 계산·그래프로. Gemini 에는 기분 이름·숫자·회기 번호만 간다
+    moodReport: true,
     // 화2기가 실제로 한 수업 (세션 기록 기준). 돌아보기는 지금 수업과 다른 통이어야 보인다.
     portfolioSections: [
       { activityId: "mt-2026-2", heading: "감정 알아차리기", subhead: "10월 27일, 11월 3일: 인사이드 아웃, 감정 캐릭터, 감정 지도, 힐링 스페이스" },
