@@ -2,13 +2,37 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { PLAN_43, SECTIONS_43, UNIT_NAMES_43, WORKSHEET_43 } from "../../scripts/lesson43-plan.ts";
+import { MOOD_SECTIONS_44, PLAN_44, WORKSHEET_44 } from "../../scripts/lesson44-plan.ts";
+
+test("44차 계획: 마음 → 후기 (활동 설문 없음), 표준 지킴, 1년 표현 없음", () => {
+  assert.deepEqual(PLAN_44.phaseOrder, ["waiting", "mooddiary", "reflection"]);
+  assert.equal(PLAN_44.game.url, "");
+  assert.equal(PLAN_44.freeNavigation, false);
+  assert.equal(PLAN_44.reflectionQuestions.length, 1);
+  assert.ok(String(PLAN_44.rewardGame?.url ?? "").startsWith("https://"));
+  assert.equal(PLAN_44.activity?.moodReport, true);
+  assert.equal(PLAN_44.activity?.portfolioScope, "regular");
+  for (const q of WORKSHEET_44) {
+    assert.ok(PLAN_44.phaseOrder?.includes(q.phase as never), q.key);
+    assert.ok(String(q.hint ?? "").split("\n").length <= 3, q.key);
+  }
+  assert.ok(WORKSHEET_44.some((q) => q.key === "wr43_mood"));
+  assert.ok(!WORKSHEET_44.some((q) => q.key.startsWith("sv43_") || q.key === "wr43_overall"));
+  assert.ok(MOOD_SECTIONS_44.some((s) => s.activityId === PLAN_43.activity?.activityId));
+  assert.ok(!MOOD_SECTIONS_44.some((s) => s.activityId === PLAN_44.activity?.activityId));
+  for (const plan of [PLAN_43, PLAN_44]) {
+    const json = JSON.stringify(plan);
+    assert.ok(!json.includes("1년"));
+    assert.ok(!/[\u2013\u2014]/.test(json));
+  }
+});
 
 test("43차 계획: 교사 표준 (대기는 체크인만, 되돌아가기 off, 돌아보기만, 긴 대쉬 없음)", () => {
   assert.equal(PLAN_43.game.url, "");
   assert.equal(PLAN_43.freeNavigation, false);
   assert.equal(PLAN_43.moodCheckEnabled, true);
   assert.equal(PLAN_43.rewardGame, undefined);
-  assert.deepEqual(PLAN_43.phaseOrder, ["waiting", "wrapmap"]);
+  assert.deepEqual(PLAN_43.phaseOrder, ["waiting", "wrapmap", "build"]);
   assert.ok(!/[\u2013\u2014]/.test(JSON.stringify(PLAN_43)));
 });
 
