@@ -488,6 +488,11 @@ const SURVEY_WORKSHEET = [
 /** CLOSING_PLAN 에 마음일기·수업 설문을 덧붙인 계획 (--extras) */
 export const CLOSING_PLAN_WITH_EXTRAS = {
   ...CLOSING_PLAN,
+  // 화2기와 같게 2개. '가장 기억에 남는 활동'은 설문 3번과 겹쳐서 뺐다 (12/24 교사 확인)
+  reflectionQuestions: [
+    "'디지털 마음 톡톡'을 하며 내 마음(감정)에 대해 새로 알게 되었거나 달라진 점은 무엇인가요?",
+    "앞으로 마음이 힘들 때 나는 어떻게 하면 좋을까요? 오늘의 나에게 다짐 한마디를 적어 주세요.",
+  ],
   phaseOrder: ["waiting", "grill", "wrapmap", "mooddiary", "build", "reflection"],
   phaseLabels: {
     ...CLOSING_PLAN.phaseLabels,
