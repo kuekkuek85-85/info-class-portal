@@ -66,8 +66,8 @@ export const ROUND_42: ContestRoundConfig = {
   classes: [1, 2, 3, 4],
   minHtmlLength: 200,
   gameIds: [...GAME_SETS[GAME_SET]],
-  // 12/22 교사: "이강선 -> 이oo" (제목 1곳, 소개 1곳. 게임 코드 안에는 없다)
-  replaceText: [{ artifactId: "game-upgrade__10217", from: "이강선", to: "이oo" }],
+  // 12/22 교사가 "이강선 -> 이oo"로 가렸다가, 12/23 본인 허락을 받아 이름을 연다 (학번은 그대로 가린다)
+  showOwnerName: ["game-upgrade__10217"],
 };
 
 const Q = (q: Partial<WorksheetQuestion> & Pick<WorksheetQuestion, "key" | "phase" | "label" | "kind">): WorksheetQuestion =>

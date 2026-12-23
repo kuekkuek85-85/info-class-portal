@@ -2911,6 +2911,8 @@ export interface ContestRoundConfig {
   gameIds: string[];
   /** 사본에서 바꿀 글자 (12/22 교사: 10217 「이강선」 -> 「이oo」). 학생 원본은 그대로 */
   replaceText?: { artifactId: string; from: string; to: string }[];
+  /** 만든 학생 이름을 가리지 않는 게임 (작품 ID). 12/23 교사: 10217 본인 허락 받음. 학번은 그대로 가린다 */
+  showOwnerName?: string[];
 }
 /** 뽑는 규칙 (41차). 교사 패널에서 바꿀 수 있다 */
 export interface ExploreVoteSettings {

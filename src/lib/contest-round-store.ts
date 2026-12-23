@@ -39,6 +39,7 @@ export async function roundGames(config: ContestRoundConfig): Promise<RoundGame[
     classes: config.classes,
     minHtmlLength: config.minHtmlLength,
     replaceText: config.replaceText,
+    showOwnerName: config.showOwnerName,
   });
   const byId = new Map(all.map((g) => [g.artifactId, g]));
   return config.gameIds.flatMap((id) => {

@@ -57,6 +57,8 @@ export type ExploreGame = {
 export type GameSource = Pick<ExploreVoteConfig, "sourceActivityId" | "htmlKey" | "titleKey" | "introKey" | "vibeKey" | "classes" | "minHtmlLength"> & {
   /** 사본에서 바꿀 글자 (42차 교사: 「이강선」 -> 「이oo」). 이름 가리기보다 먼저 적용한다. 원본은 그대로 */
   replaceText?: { artifactId: string; from: string; to: string }[];
+  /** 만든 학생 이름을 가리지 않는 게임 (12/23 교사: 본인 허락). 학번은 그대로 가린다 */
+  showOwnerName?: string[];
 };
 
 export function exploreGames(config: GameSource): Promise<ExploreGame[]> {
@@ -87,7 +89,7 @@ async function loadGames(config: GameSource): Promise<ExploreGame[]> {
       hidden: artifact.hidden === true,
     };
     if (!isCandidate(source, config, representatives)) return [];
-    const owner = { studentId: artifact.studentId, name: student.name };
+    const owner = { studentId: artifact.studentId, name: config.showOwnerName?.includes(artifact.id) ? "" : student.name };
     const rules = (config.replaceText ?? []).filter((r) => r.artifactId === artifact.id && r.from);
     const swap = (text: string) => rules.reduce((out, r) => out.split(r.from).join(r.to), text);
     return [
