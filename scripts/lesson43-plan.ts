@@ -2,8 +2,9 @@
  * 43차 「1년 돌아보기와 수업 설문」 계획 (정보 마지막 전 시간, 12/24 1-3·1-4, 12/28 1-1·1-2).
  * DB 를 건드리지 않는 내용만 둔다 - seed-lesson43.ts 가 등록하고, open-info-43.ts 가 수업을 연다.
  *
- * 흐름 (45분, 휴대폰): 대기(마음 체크인) → ① 1년 활동 돌아보기 13분 → ② 내 마음 돌아보기 8분
- *   → ③ 수업 설문 10분 → ④ 1년 후기 8분 → UNO (성찰 제출만으로 열린다)
+ * 흐름 (35분 수업, 실제 약 30분, 휴대폰, 12/24 교사 공지): 대기(마음 체크인) 2분 → ① 1년 활동 돌아보기 8분
+ *   → ② 내 마음 돌아보기 5분 → ③ 수업 설문 8분 → ④ 1년 후기 5분 → UNO (성찰 제출만으로 열린다)
+ * 30분에 맞춰 쓰기 칸을 줄였다: 기억에 남는 활동 1~2개, 「가장 많이 자란 점」 칸 뺌, 후기 1문항.
  *
  * 돌아보기·마음일기는 본인 것만 (portfolioScope "regular", lib/portfolio-scope.ts).
  *  - 돌아보기: 아래 10개 묶음의 활동 답만. 코드·게임 HTML 칸, 통과 기록, 반대항전 점수는 넣지 않는다
@@ -37,24 +38,16 @@ export const WORKSHEET_43: WorksheetQuestion[] = [
   {
     key: "wr43_best3",
     phase: "wrapmap",
-    label: "기억에 남는 활동 3개",
+    label: "기억에 남는 활동 1~2개",
     hint: "위에서 내 기록을 펼쳐 보고 골라요.\n그때 한 것과 기억에 남는 까닭을 짧게 적어요.",
     kind: "rows",
-    maxRows: 3,
+    maxRows: 2,
     rowColumns: [
       { key: "activity", label: "활동", emojis: UNIT_NAMES_43 },
       { key: "did", label: "그때 한 것", placeholder: "예) 똥피하기에 점수를 넣었다" },
       { key: "why", label: "기억에 남는 까닭", placeholder: "예) 처음으로 끝까지 만들었다" },
     ],
-    maxLength: 1500,
-  },
-  {
-    key: "wr43_grow",
-    phase: "wrapmap",
-    label: "1년 동안 내가 가장 많이 자란 점",
-    hint: "예) 코드가 틀려도 포기하지 않고 고쳐 보게 됐다.",
-    kind: "text",
-    maxLength: 200,
+    maxLength: 1000,
   },
   // ② 내 마음 돌아보기 (위에 마음일기 리포트가 뜬다)
   {
@@ -148,10 +141,7 @@ export const PLAN_43: Omit<LessonPlan, "id" | "createdAt" | "updatedAt"> = {
   progress: empty(),
   assessment: empty(),
   video: empty(),
-  reflectionQuestions: [
-    "정보 수업을 하며 새로 알게 되었거나 달라진 나는 어떤 모습인가요?",
-    "2학년이 될 나에게 한마디를 남겨 주세요.",
-  ],
+  reflectionQuestions: ["정보 수업으로 달라진 나는 어떤 모습인가요? 2학년이 될 나에게 한마디도 남겨 주세요."],
   reflectionPublic: false,
   focusExempt: [],
   phaseLabels: {
