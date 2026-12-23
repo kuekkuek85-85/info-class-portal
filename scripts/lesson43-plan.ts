@@ -2,7 +2,7 @@
  * 43차 「1년 돌아보기와 수업 설문」 계획 (정보 마지막 전 시간, 12/24 1-3·1-4, 12/28 1-1·1-2).
  * DB 를 건드리지 않는 내용만 둔다 - seed-lesson43.ts 가 등록하고, open-info-43.ts 가 수업을 연다.
  *
- * 흐름 (35분 수업, 실제 약 30분, 휴대폰, 12/24 교사 공지): 대기(마음 체크인) 2분 → ① 1년 활동 돌아보기 8분
+ * 흐름 (35분 수업, 실제 약 30분, 휴대폰, 12/24 교사 공지): 대기(마음 체크인) 2분 → ① 2학기 활동 돌아보기 8분
  *   → ② 내 마음 돌아보기 5분 → ③ 수업 설문 8분 → ④ 1년 후기 5분 → UNO (성찰 제출만으로 열린다)
  * 30분에 맞춰 쓰기 칸을 줄였다: 기억에 남는 활동 1~2개, 「가장 많이 자란 점」 칸 뺌, 후기 1문항.
  *
@@ -34,7 +34,7 @@ export const SECTIONS_43 = [
 export const UNIT_NAMES_43 = [...new Set(SECTIONS_43.map((s) => s.heading))];
 
 export const WORKSHEET_43: WorksheetQuestion[] = [
-  // ① 1년 활동 돌아보기 (위에 내 기록이 뜬다)
+  // ① 2학기 활동 돌아보기 (위에 내 기록이 뜬다)
   {
     key: "wr43_best3",
     phase: "wrapmap",
@@ -145,7 +145,7 @@ export const PLAN_43: Omit<LessonPlan, "id" | "createdAt" | "updatedAt"> = {
   reflectionPublic: false,
   focusExempt: [],
   phaseLabels: {
-    wrapmap: "① 1년 활동 돌아보기",
+    wrapmap: "① 2학기 활동 돌아보기",
     mooddiary: "② 내 마음 돌아보기",
     build: "③ 수업 설문",
     reflection: "④ 1년 후기",
