@@ -73,9 +73,8 @@ export function PortfolioView({ named = false, onlyHeading }: { named?: boolean;
     <section className="flex flex-col gap-4">
       {onlyHeading ? (
       <div>
+        {/* 안내 문구 없음 (12/24 교사) */}
         <h2 className="t-headline">{onlyHeading}</h2>
-        <p className="t-body mt-1">내가 만든 것을 다시 봐요. 「답 모두」를 누르면 그때 쓴 답이 다 보여요.</p>
-        <p className="t-caption mt-1">이 기록은 나만 봐요. 친구에게 보이지 않아요.</p>
       </div>
       ) : (
       <div>
@@ -98,9 +97,16 @@ export function PortfolioView({ named = false, onlyHeading }: { named?: boolean;
       ) : (
         <ul className="flex flex-col gap-2">
           {sessions.map((s) => {
-            const isOpen = open[s.activityId] ?? false;
+            // 묶음 단계(정보 43차)는 접기 없이 처음부터 다 펼친다 (12/24 교사). 코드 보기만 접힌 채
+            const isOpen = onlyHeading ? true : (open[s.activityId] ?? false);
             return (
               <li key={s.activityId} className="overflow-hidden rounded-2xl border border-line bg-card">
+                {onlyHeading ? (
+                  <div className="flex flex-col px-4 py-3">
+                    <span className="t-subhead">{s.heading}</span>
+                    {s.subhead && <span className="t-caption mt-0.5">{s.subhead}</span>}
+                  </div>
+                ) : (
                 <button
                   type="button"
                   onClick={() => setOpen((prev) => ({ ...prev, [s.activityId]: !isOpen }))}
@@ -115,6 +121,7 @@ export function PortfolioView({ named = false, onlyHeading }: { named?: boolean;
                     {s.product ? (isOpen ? "답 접기 ▲" : "답 모두 ▼") : isOpen ? "접기 ▲" : "펼치기 ▼"}
                   </span>
                 </button>
+                )}
 
                 {s.product && (
                   <div className="border-t border-line px-3 py-3">
