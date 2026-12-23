@@ -138,7 +138,7 @@ const worksheet = [
     label: "① 오늘 순서",
     hint:
       "오늘은 지난 시간에 발표하지 않은 친구가 모두 발표해요. 순서는 선생님이 랜덤으로 뽑아요.\n" +
-      "한 사람당 약 3분, 내 앱을 열어 직접 보여 주며 설명해요.\n" +
+      "수업이 30분이라 한 사람당 약 2분, 내 앱을 열어 핵심 기능을 보여 주며 설명해요.\n" +
       "질문은 말 대신 평가 창에 글로 적고, 바로 다음 발표자로 넘어가요.",
     kind: "note",
     maxLength: 0,
@@ -223,9 +223,9 @@ const plan = {
   progress: empty,
   assessment: empty,
   video: empty,
+  // 30분 수업(12/24 교사 공지): 회고는 한 문항만
   reflectionQuestions: [
-    "오늘 친구들의 발표를 들으며 새로 배운 점이나 인상 깊었던 점을 적어 보세요.",
-    "내가 발표했다면 잘된 점과 다음에 고치고 싶은 점을 한 가지씩 적어 보세요.",
+    "오늘 발표 중 가장 인상 깊었던 앱과 그 이유를 한 줄로 적어 보세요.",
   ],
   reflectionPublic: false,
   freeNavigation: true,
