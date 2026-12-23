@@ -1,9 +1,10 @@
 /**
- * 43차 「1년 돌아보기와 수업 설문」 계획 (정보 마지막 전 시간, 12/24 1-3·1-4, 12/28 1-1·1-2).
+ * 43차 「2학기 활동 돌아보기」 계획 (정보 마지막 전 시간, 12/24 1-3·1-4, 12/28 1-1·1-2).
+ * 12/24 교사 결정: 43차는 대기 → 2학기 활동 돌아보기 두 단계만. 마음·설문·후기는 44차(lesson44-plan.ts)로.
  * DB 를 건드리지 않는 내용만 둔다 - seed-lesson43.ts 가 등록하고, open-info-43.ts 가 수업을 연다.
  *
  * 흐름 (35분 수업, 실제 약 30분, 휴대폰, 12/24 교사 공지): 대기(마음 체크인) 2분 → ① 2학기 활동 돌아보기 8분
- *   → ② 내 마음 돌아보기 5분 → ③ 수업 설문 8분 → ④ 1년 후기 5분 → UNO (성찰 제출만으로 열린다)
+ *   (옛 흐름) → ② 내 마음 돌아보기 5분 → ③ 수업 설문 8분 → ④ 2학기 후기 5분
  * 30분에 맞춰 쓰기 칸을 줄였다: 기억에 남는 활동 1~2개, 「가장 많이 자란 점」 칸 뺌, 후기 1문항.
  *
  * 돌아보기·마음일기는 본인 것만 (portfolioScope "regular", lib/portfolio-scope.ts).
@@ -64,7 +65,7 @@ export const WORKSHEET_ALL: WorksheetQuestion[] = [
     key: "_wr43_survey_intro",
     phase: "build",
     label: "정보 수업 설문",
-    hint: "1년 동안의 정보 수업에 솔직한 생각을 들려주세요.\n이름이 붙은 채로 선생님만 봐요. 친구에게는 안 보여요.\n후배들 수업을 더 좋게 만드는 데 써요.",
+    hint: "2학기 동안의 정보 수업에 솔직한 생각을 들려주세요.\n이름이 붙은 채로 선생님만 봐요. 친구에게는 안 보여요.\n후배들 수업을 더 좋게 만드는 데 써요.",
     kind: "note",
     maxLength: 0,
   },
@@ -122,14 +123,33 @@ export const WORKSHEET_ALL: WorksheetQuestion[] = [
   },
 ];
 
-/** 43차(12/24 교사): 돌아보기 칸만 */
-export const WORKSHEET_43 = WORKSHEET_ALL.filter((q) => q.phase === "wrapmap");
+/** 43차 활동 설문 (12/24 교사: 활동 설문은 43차에서, 마지막 시간은 마음 쪽만). 선생님만 본다 */
+export const ACTIVITY_SURVEY_43: WorksheetQuestion[] = [
+  {
+    key: "_sv43_intro",
+    phase: "build",
+    label: "2학기 정보 수업 활동 설문",
+    hint: "2학기 동안 한 활동에 솔직한 생각을 들려주세요.\n이름이 붙은 채로 선생님만 봐요. 친구에게는 안 보여요.\n후배들 수업을 더 좋게 만드는 데 써요.",
+    kind: "note",
+    maxLength: 0,
+  },
+  { key: "sv43_memory", phase: "build", label: "가장 기억에 남는 활동", hint: "하나를 골라요.", kind: "choice", choices: UNIT_NAMES_43, maxLength: 60 },
+  { key: "sv43_memory_why", phase: "build", label: "↳ 기억에 남는 까닭", hint: "예) 처음으로 내 게임을 끝까지 만들었다.", kind: "text", maxLength: 200 },
+  { key: "sv43_good", phase: "build", label: "좋았던 활동 (여러 개 골라도 돼요)", hint: "", kind: "multi", choices: UNIT_NAMES_43, maxLength: 400 },
+  { key: "sv43_good_why", phase: "build", label: "↳ 좋았던 까닭", hint: "예) 친구들이 내 게임을 해 봐서 뿌듯했다.", kind: "text", maxLength: 200 },
+  { key: "sv43_fix", phase: "build", label: "보완이 필요한 활동", hint: "하나를 골라요.", kind: "choice", choices: UNIT_NAMES_43, maxLength: 60 },
+  { key: "sv43_fix_how", phase: "build", label: "↳ 어떻게 바꾸면 좋을까요?", hint: "예) 설명을 줄이고 만드는 시간을 늘렸으면 좋겠다.", kind: "text", maxLength: 200 },
+  { key: "sv43_etc", phase: "build", label: "기타 건의사항", hint: "없으면 '없음'이라고 써도 돼요.", kind: "text", maxLength: 300 },
+];
+
+/** 43차(12/24 교사): 돌아보기 칸 + 활동 설문 */
+export const WORKSHEET_43 = [...WORKSHEET_ALL.filter((q) => q.phase === "wrapmap"), ...ACTIVITY_SURVEY_43];
 
 const empty = (): PhaseContent => ({ heading: "", body: "", url: "" });
 
 export const PLAN_43: Omit<LessonPlan, "id" | "createdAt" | "updatedAt"> = {
   lessonNo: LESSON_NO_43,
-  title: "1년 돌아보기와 수업 설문",
+  title: "2학기 활동 돌아보기",
   moodCheckEnabled: true,
   hideDoneButton: true,
   // 대기 화면은 마음 체크인만 (12/16부터 타자 링크 없음)
@@ -145,8 +165,9 @@ export const PLAN_43: Omit<LessonPlan, "id" | "createdAt" | "updatedAt"> = {
   focusExempt: [],
   phaseLabels: {
     wrapmap: "2학기 활동 돌아보기",
+    build: "활동 설문",
   },
-  phaseOrder: ["waiting", "wrapmap"],
+  phaseOrder: ["waiting", "wrapmap", "build"],
   freeNavigation: false,
   activity: {
     activityId: ACTIVITY_ID_43,

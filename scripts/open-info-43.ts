@@ -1,5 +1,5 @@
 /**
- * 정보 43차 「1년 돌아보기와 수업 설문」 수업 열기 (계획은 seed-lesson43.ts 가 먼저).
+ * 정보 43차 「2학기 활동 돌아보기」 수업 열기 (계획은 seed-lesson43.ts 가 먼저).
  *
  *   node --env-file=.env.local scripts/open-info-43.ts                         (12/24: 3교시 1-3, 4교시 1-4)
  *   node --env-file=.env.local scripts/open-info-43.ts 2026-12-28 교시:반 교시:반   (12/28 1-1·1-2 는 교시를 적어 연다)
