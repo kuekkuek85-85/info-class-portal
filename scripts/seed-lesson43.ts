@@ -82,7 +82,7 @@ async function main(): Promise<void> {
     }
     console.log(`   열린 수업 ${applied}개에 반영`);
   }
-  console.log("단계: 대기(마음 체크인) → 2학기 활동 돌아보기 (12/24 교사: 돌아보기만, 자유시간 없음)");
+  console.log(`단계: ${(PLAN_43.phaseOrder ?? []).map((p) => PLAN_43.phaseLabels?.[p] ?? p).join(" → ")}`);
   process.exit(0);
 }
 

@@ -32,8 +32,22 @@ test("43차 계획: 교사 표준 (대기는 체크인만, 되돌아가기 off, 
   assert.equal(PLAN_43.freeNavigation, false);
   assert.equal(PLAN_43.moodCheckEnabled, true);
   assert.equal(PLAN_43.rewardGame, undefined);
-  assert.deepEqual(PLAN_43.phaseOrder, ["waiting", "wrapmap", "build"]);
+  assert.equal(PLAN_43.phaseOrder?.[0], "waiting");
+  assert.equal(PLAN_43.phaseOrder?.[1], "wrapmap");
+  assert.equal(PLAN_43.phaseOrder?.at(-1), "build");
   assert.ok(!/[\u2013\u2014]/.test(JSON.stringify(PLAN_43)));
+});
+
+test("43차 계획: 돌아보기는 묶음마다 한 단계, 단계 이름은 묶음 이름, 쓰는 칸은 설문만", () => {
+  const steps = PLAN_43.activity?.portfolioSteps ?? {};
+  assert.deepEqual(Object.values(steps), UNIT_NAMES_43);
+  for (const [phase, heading] of Object.entries(steps)) {
+    assert.ok(PLAN_43.phaseOrder?.includes(phase as never), phase);
+    assert.equal(PLAN_43.phaseLabels?.[phase as never], heading);
+  }
+  assert.equal(PLAN_43.phaseOrder?.length, UNIT_NAMES_43.length + 2);
+  assert.ok(WORKSHEET_43.every((q) => q.phase === "build"));
+  assert.ok(!WORKSHEET_43.some((q) => q.key === "wr43_best3"));
 });
 
 test("43차 계획: 모든 칸이 흐름 안의 단계에 있고, 안내는 3줄 이내", () => {

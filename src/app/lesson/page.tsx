@@ -80,6 +80,8 @@ export interface ActivityInfo {
   portfolio?: boolean;
     /** 돌아보기를 '8주·회기' 대신 '수업' 으로 부르는 차시 (portfolioSections) */
     portfolioNamed?: boolean;
+    /** 돌아보기 묶음 단계 (정보 43차): 단계 → 묶음 이름. 그 단계에서 그 묶음만 띄운다 */
+    portfolioSteps?: Partial<Record<LessonPhase, string>> | null;
     /** 장소 고르기 없이 바로 그림판 (안내는 그림판 위에) */
     drawSkipPlace?: boolean;
   /** 마음일기(마음 체크인 리포트)를 mooddiary 단계에 띄운다 (8회기) */
@@ -1749,9 +1751,15 @@ export default function LessonPage() {
           학생 '본인'의 지난 활동/작품과 기분 추이를 읽기 전용으로 띄우고, 바로 아래 활동지
           (그때 마음 적기)에 쓰게 한다. 본인 것만 — 친구에게 안 나가고 AI 전송 없음.
         */}
-        {!showDone && !inPresentation && viewPhase === "wrapmap" && session.activity?.portfolio && (
+        {!showDone && !inPresentation && session.activity?.portfolio &&
+          (session.activity.portfolioSteps ? Boolean(session.activity.portfolioSteps[viewPhase]) : viewPhase === "wrapmap") && (
           <div className="mb-5">
-            <PortfolioView named={session.activity.portfolioNamed === true} />
+            <PortfolioView
+              // 묶음 단계(43차)는 그 묶음만. 단계가 바뀌면 새로 받는다
+              key={viewPhase}
+              named={session.activity.portfolioNamed === true}
+              onlyHeading={session.activity.portfolioSteps?.[viewPhase]}
+            />
           </div>
         )}
 
@@ -1798,7 +1806,8 @@ export default function LessonPage() {
               firstMood={mood}
               heading={session.phaseLabels?.[viewPhase] ?? PHASE_LABELS[viewPhase]}
             />
-          ) : (
+          ) : session.activity?.portfolioSteps?.[viewPhase] ? null : (
+            // 돌아보기 묶음 단계는 위의 내 기록만 보여 준다 (쓰는 칸 없음)
             <Placeholder title="준비하고 있어요" description="잠시만 기다려 주세요." />
           ))}
 

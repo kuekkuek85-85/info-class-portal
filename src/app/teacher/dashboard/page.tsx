@@ -134,6 +134,8 @@ interface SessionRow {
     secondDraw?: { heading: string; body: string; title: string } | null;
     /** 마음일기(마음 체크인 리포트) 단계를 연다 — 있으면 mooddiary 단추를 만든다 (8회기) */
     moodReport?: boolean;
+    /** 돌아보기를 묶음마다 한 단계로 (정보 43차). 적은 단계만 단추로 */
+    portfolioSteps?: Partial<Record<LessonPhase, string>>;
   };
   /** 지난 차시 복습 — 학생이 기분 체크를 마치면 서버가 만들어 넣는다. 여기서는 한 줄만 쓴다 */
   reviewCache?: { summary?: string } | null;
@@ -1846,6 +1848,10 @@ function availablePhase(session: SessionRow, phase: LessonPhase): boolean {
   if (session.strictPhaseOrder && session.phaseOrder?.length && phase !== "done" && !session.phaseOrder.includes(phase)) {
     return false;
   }
+  // 돌아보기 묶음 단계 (정보 43차, 12/24): portfolioSteps 에 적은 것만. 안 적은 차시에는 안 뜬다
+  const pfSteps = session.activity?.portfolioSteps;
+  if (/^wrapmap\d+$/.test(phase)) return Boolean(pfSteps?.[phase]);
+  if (phase === "wrapmap" && pfSteps?.wrapmap) return true;
   // 이 단계에 뜨는 퀴즈 문항 수(문항별 group). group 이 없으면 "quiz" 단계 소속.
   const quizIn = (item: LessonPhase) =>
     (session.quiz?.questions ?? []).filter((q) => (q.group ?? "quiz") === item).length;

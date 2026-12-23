@@ -36,8 +36,10 @@ interface PortfolioSession {
 }
 
 /** named: 수업 이름표(portfolioSections)를 쓰는 차시. '8주·회기' 대신 '수업' 이라고 부른다 */
-export function PortfolioView({ named = false }: { named?: boolean }) {
-  const [sessions, setSessions] = useState<PortfolioSession[] | null>(null);
+// onlyHeading: 돌아보기 묶음 단계(정보 43차). 그 이름의 묶음만 보여 준다
+export function PortfolioView({ named = false, onlyHeading }: { named?: boolean; onlyHeading?: string }) {
+  const [allSessions, setSessions] = useState<PortfolioSession[] | null>(null);
+  const sessions = allSessions && onlyHeading ? allSessions.filter((s) => s.heading === onlyHeading) : allSessions;
   const [error, setError] = useState("");
   const [open, setOpen] = useState<Record<string, boolean>>({});
 
@@ -69,6 +71,13 @@ export function PortfolioView({ named = false }: { named?: boolean }) {
 
   return (
     <section className="flex flex-col gap-4">
+      {onlyHeading ? (
+      <div>
+        <h2 className="t-headline">{onlyHeading}</h2>
+        <p className="t-body mt-1">내가 만든 것을 다시 봐요. 「답 모두」를 누르면 그때 쓴 답이 다 보여요.</p>
+        <p className="t-caption mt-1">이 기록은 나만 봐요. 친구에게 보이지 않아요.</p>
+      </div>
+      ) : (
       <div>
         <h2 className="t-headline">{named ? "지난 수업, 내가 남긴 기록" : "지난 8주, 내가 남긴 기록"}</h2>
         <p className="t-body mt-1">
@@ -76,8 +85,13 @@ export function PortfolioView({ named = false }: { named?: boolean }) {
         </p>
         <p className="t-caption mt-1">이 기록은 나만 봐요. 친구에게 보이지 않아요.</p>
       </div>
+      )}
 
-      {sessions.length === 0 ? (
+      {sessions.length === 0 && onlyHeading ? (
+        <p className="rounded-xl border border-line bg-card px-4 py-4 text-sm text-muted">
+          이 활동에 저장된 내 기록을 못 찾았어요. 그때 결석했거나 다른 곳에 만들었을 수 있어요.
+        </p>
+      ) : sessions.length === 0 ? (
         <p className="rounded-xl border border-line bg-card px-4 py-4 text-sm text-muted">
           지난 {named ? "수업" : "회기"}에 저장된 기록을 아직 못 찾았어요. 아래 활동지에 기억나는 활동과 그때 마음을 적어 봐요.
         </p>

@@ -197,6 +197,8 @@ export async function GET() {
               portfolio: session.activity.portfolio ?? false,
               // 돌아보기 제목·안내를 '8주·회기' 대신 '수업' 으로 부르는 차시인가 (목록 자체는 portfolio 라우트가 쓴다)
               portfolioNamed: (session.activity.portfolioSections?.length ?? 0) > 0,
+              // 돌아보기 묶음 단계 (정보 43차): 단계 → 묶음 이름. 그 단계에서 그 묶음만 보인다
+              portfolioSteps: session.activity.portfolioSteps ?? null,
               // 마음일기(마음 체크인 리포트) 단계 플래그. 위 함정과 같다 — 여기 실어야
               // 학생 화면(mooddiary)에서 MoodReportView 가 뜬다.
               moodReport: session.activity.moodReport ?? false,

@@ -80,6 +80,19 @@ export type LessonPhase =
    */
   | "wrapmap"
   /*
+   * 돌아보기를 묶음마다 한 단계로 나눌 때 wrapmap 다음에 쓰는 칸 (정보 43차, 12/24 교사).
+   * activity.portfolioSteps 에 적은 차시에서만 교사 단추에 뜬다.
+   */
+  | "wrapmap2"
+  | "wrapmap3"
+  | "wrapmap4"
+  | "wrapmap5"
+  | "wrapmap6"
+  | "wrapmap7"
+  | "wrapmap8"
+  | "wrapmap9"
+  | "wrapmap10"
+  /*
    * 「디지털 마음 톡톡」 8회기(마지막)의 '마음일기' 단계.
    *
    * 학기 내내 고른 마음 체크인(mood)을 모아 계산·시각화해 보여 주는 리포트다 — 본인만 본다.
@@ -165,6 +178,15 @@ export const LESSON_PHASES: readonly LessonPhase[] = [
    * 단계다. 그림판은 활동지·감상과 한 묶음이라 따로 열어야 한다.
    */
   "wrapmap",
+  "wrapmap2",
+  "wrapmap3",
+  "wrapmap4",
+  "wrapmap5",
+  "wrapmap6",
+  "wrapmap7",
+  "wrapmap8",
+  "wrapmap9",
+  "wrapmap10",
   // 포트폴리오(돌아보기) 바로 뒤, 전체 후기(reflection) 앞. 마음 체크인 리포트를 본다.
   "mooddiary",
   "wrapheal",
@@ -196,6 +218,15 @@ export const PHASE_LABELS: Record<LessonPhase, string> = {
   gallery: "작품 감상",
   reflection: "성찰",
   wrapmap: "마무리 활동",
+  wrapmap2: "돌아보기 2",
+  wrapmap3: "돌아보기 3",
+  wrapmap4: "돌아보기 4",
+  wrapmap5: "돌아보기 5",
+  wrapmap6: "돌아보기 6",
+  wrapmap7: "돌아보기 7",
+  wrapmap8: "돌아보기 8",
+  wrapmap9: "돌아보기 9",
+  wrapmap10: "돌아보기 10",
   mooddiary: "마음일기",
   wrapheal: "마무리 그리기",
   done: "마침",
@@ -1873,6 +1904,11 @@ export interface ActivityContent {
    * 마음일기는 그 묶음(heading)별 평균으로 그린다 (lib/portfolio-scope.ts). 서버만 읽는다.
    */
   portfolioScope?: "regular";
+  /**
+   * 돌아보기를 묶음마다 한 단계로 (정보 43차, 12/24 교사). 단계 → portfolioSections 의 heading.
+   * 그 단계에서는 그 묶음의 산출물만 보인다. 적은 단계만 교사 단추에 뜬다.
+   */
+  portfolioSteps?: Partial<Record<LessonPhase, string>>;
   /**
    * 마음일기(마음 체크인 리포트) 단계를 연다 — 마음 톡톡 8회기(마지막).
    *

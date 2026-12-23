@@ -5,13 +5,14 @@
  *
  * 흐름 (35분 수업, 실제 약 30분, 휴대폰, 12/24 교사 공지): 대기(마음 체크인) 2분 → ① 2학기 활동 돌아보기 8분
  *   (옛 흐름) → ② 내 마음 돌아보기 5분 → ③ 수업 설문 8분 → ④ 2학기 후기 5분
- * 30분에 맞춰 쓰기 칸을 줄였다: 기억에 남는 활동 1~2개, 「가장 많이 자란 점」 칸 뺌, 후기 1문항.
+ * 30분에 맞춰 쓰기 칸을 줄였다: 「가장 많이 자란 점」 칸 뺌, 후기 1문항.
+ * 12/24 교사: 돌아보기는 묶음마다 한 단계(교사가 넘기며 멘트), 「기억에 남는 활동 1~2개」 칸은 설문과 겹쳐 뺌.
  *
  * 돌아보기·마음일기는 본인 것만 (portfolioScope "regular", lib/portfolio-scope.ts).
  *  - 돌아보기: 아래 10개 묶음의 활동 답만. 코드·게임 HTML 칸, 통과 기록, 반대항전 점수는 넣지 않는다
  *  - 마음일기: 체크인을 묶음별로 모아 그래프. AI 총평에는 기분 이름·숫자·묶음 번호만 간다
  */
-import type { LessonPlan, PhaseContent, WorksheetQuestion } from "../src/lib/types.ts";
+import type { LessonPhase, LessonPlan, PhaseContent, WorksheetQuestion } from "../src/lib/types.ts";
 
 export const LESSON_NO_43 = 43;
 export const ACTIVITY_ID_43 = "info-wrap-2026";
@@ -142,8 +143,17 @@ export const ACTIVITY_SURVEY_43: WorksheetQuestion[] = [
   { key: "sv43_etc", phase: "build", label: "기타 건의사항", hint: "없으면 '없음'이라고 써도 돼요.", kind: "text", maxLength: 300 },
 ];
 
-/** 43차(12/24 교사): 돌아보기 칸 + 활동 설문 */
-export const WORKSHEET_43 = [...WORKSHEET_ALL.filter((q) => q.phase === "wrapmap"), ...ACTIVITY_SURVEY_43];
+/** 43차(12/24 교사): 활동 설문만. 「기억에 남는 활동 1~2개」 칸은 설문과 겹쳐 뺐다 (12/24 교사) */
+export const WORKSHEET_43 = [...ACTIVITY_SURVEY_43];
+
+/**
+ * 돌아보기를 묶음마다 한 단계로 (12/24 교사: 단계를 넘기며 멘트를 친다).
+ * 첫 묶음은 wrapmap 을 그대로 쓴다 - 이미 wrapmap 에 있는 반의 화면이 안 깨진다.
+ */
+const STEP_PHASES_43: LessonPhase[] = ["wrapmap", "wrapmap2", "wrapmap3", "wrapmap4", "wrapmap5", "wrapmap6", "wrapmap7", "wrapmap8", "wrapmap9", "wrapmap10"];
+export const PORTFOLIO_STEPS_43: Partial<Record<LessonPhase, string>> = Object.fromEntries(
+  UNIT_NAMES_43.map((heading, i) => [STEP_PHASES_43[i], heading]),
+);
 
 const empty = (): PhaseContent => ({ heading: "", body: "", url: "" });
 
@@ -163,11 +173,9 @@ export const PLAN_43: Omit<LessonPlan, "id" | "createdAt" | "updatedAt"> = {
   reflectionQuestions: [],
   reflectionPublic: false,
   focusExempt: [],
-  phaseLabels: {
-    wrapmap: "2학기 활동 돌아보기",
-    build: "활동 설문",
-  },
-  phaseOrder: ["waiting", "wrapmap", "build"],
+  // 단계 이름은 묶음 이름 그대로 (번호 없이)
+  phaseLabels: { ...PORTFOLIO_STEPS_43, build: "활동 설문" },
+  phaseOrder: ["waiting", ...STEP_PHASES_43.slice(0, UNIT_NAMES_43.length), "build"],
   freeNavigation: false,
   activity: {
     activityId: ACTIVITY_ID_43,
@@ -180,6 +188,7 @@ export const PLAN_43: Omit<LessonPlan, "id" | "createdAt" | "updatedAt"> = {
     portfolio: true,
     portfolioScope: "regular",
     portfolioSections: SECTIONS_43,
+    portfolioSteps: PORTFOLIO_STEPS_43,
     moodReport: true,
   },
 };
