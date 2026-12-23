@@ -1,5 +1,6 @@
 import { fail, guard, ok } from "@/lib/api";
 import { listAllSessions, listArtifactsByStudent, listReflectionsByStudent } from "@/lib/db";
+import { buildProduct, type PortfolioProduct } from "@/lib/portfolio-product";
 import { isPortfolioSession, skipPortfolioAnswer } from "@/lib/portfolio-scope";
 import { readStudentSession } from "@/lib/session";
 import type { Artifact, ClassSession, DrawBackground, Stroke, TextItem, WorksheetQuestion } from "@/lib/types";
@@ -61,6 +62,10 @@ interface PortfolioSession {
   reflections: { question: string; answer: string }[];
   /** 포털 내장 그림(힐링 스페이스 손그림) — 읽기 전용. 없으면 null */
   drawing: { strokes: Stroke[]; texts: TextItem[]; title: string; background: DrawBackground | null } | null;
+  /** 정보: 그 활동의 완성 산출물 (기사 지면, 프로젝트 카드 등). 없으면 답 목록만 */
+  product?: PortfolioProduct | null;
+  /** 기사 서명 (본인 이름) */
+  reporter?: string;
 }
 
 /** 회기 번호 라벨 — 마음 톡톡은 lessonNo 202~208 → "2회기"~"8회기" */
@@ -245,6 +250,7 @@ export async function GET() {
         items,
         reflections: reflectionItems,
         drawing,
+        ...(scope === "regular" ? { product: buildProduct(activityId, answers), reporter: String(me.name ?? "") } : {}),
       });
     }
 

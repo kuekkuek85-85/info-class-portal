@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 
 import { ArtifactCanvas } from "@/components/artifact-canvas";
+import { NewsPaper, templateOf } from "@/components/news-paper";
+import type { PortfolioProduct } from "@/lib/portfolio-product";
 import type { DrawBackground, Stroke, TextItem } from "@/lib/types";
 
 /**
@@ -26,6 +28,9 @@ interface PortfolioSession {
   items: PortfolioItem[];
   reflections: { question: string; answer: string }[];
   drawing: { strokes: Stroke[]; texts: TextItem[]; title: string; background?: DrawBackground | null } | null;
+  /** 정보 2학기 돌아보기: 그 활동의 완성 산출물 (lib/portfolio-product.ts). 있으면 늘 펼쳐 보인다 */
+  product?: PortfolioProduct | null;
+  reporter?: string;
 }
 
 /** named: 수업 이름표(portfolioSections)를 쓰는 차시. '8주·회기' 대신 '수업' 이라고 부른다 */
@@ -91,9 +96,15 @@ export function PortfolioView({ named = false }: { named?: boolean }) {
                     {s.subhead && <span className="t-caption mt-0.5">{s.subhead}</span>}
                   </span>
                   <span className="t-caption shrink-0" aria-hidden="true">
-                    {isOpen ? "접기 ▲" : "펼치기 ▼"}
+                    {s.product ? (isOpen ? "답 접기 ▲" : "답 모두 ▼") : isOpen ? "접기 ▲" : "펼치기 ▼"}
                   </span>
                 </button>
+
+                {s.product && (
+                  <div className="border-t border-line px-3 py-3">
+                    <ProductView product={s.product} drawing={s.drawing} reporter={s.reporter ?? ""} />
+                  </div>
+                )}
 
                 {isOpen && (
                   <div className="flex flex-col gap-3 border-t border-line px-4 py-3">
@@ -101,7 +112,7 @@ export function PortfolioView({ named = false }: { named?: boolean }) {
                       <p className="t-caption">이 {named ? "수업" : "회기"}에 저장된 답이 없어요.</p>
                     )}
 
-                    {s.drawing && (
+                    {s.drawing && !s.product && (
                       <figure>
                         <ArtifactCanvas
                           strokes={s.drawing.strokes}
@@ -152,4 +163,156 @@ export function PortfolioView({ named = false }: { named?: boolean }) {
       )}
     </section>
   );
+}
+
+/* ── 완성 산출물 (12/24 교사: 질문/답 목록 말고 산출물처럼). 본인 것만, 읽기 전용, 휴대폰 한 단 ── */
+
+type Drawing = PortfolioSession["drawing"];
+
+function Picture({ drawing }: { drawing: Drawing }) {
+  if (!drawing) return null;
+  return (
+    <ArtifactCanvas
+      strokes={drawing.strokes}
+      texts={drawing.texts}
+      background={drawing.background ?? undefined}
+      pixelWidth={720}
+      className="h-auto w-full rounded-lg border border-line bg-white"
+    />
+  );
+}
+
+function Card({ eyebrow, title, children }: { eyebrow: string; title: string; children: React.ReactNode }) {
+  return (
+    <article className="flex flex-col gap-3 rounded-lg border-2 border-ink bg-white p-4">
+      <p className="t-eyebrow">{eyebrow}</p>
+      {title && <h3 className="t-headline break-words">{title}</h3>}
+      {children}
+    </article>
+  );
+}
+
+function Block({ label, value }: { label: string; value: string }) {
+  if (!value) return null;
+  return (
+    <div>
+      <p className="t-caption font-semibold">{label}</p>
+      <p className="t-body whitespace-pre-wrap break-words">{value}</p>
+    </div>
+  );
+}
+
+function Chips({ label, items }: { label: string; items: string[] }) {
+  if (items.length === 0) return null;
+  return (
+    <div>
+      <p className="t-caption font-semibold">{label}</p>
+      <ul className="mt-1 flex flex-wrap gap-1">
+        {items.map((item, i) => (
+          <li key={i} className="rounded-full border border-ink bg-lime px-2 py-0.5 t-body-sm">
+            {item}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function ProductView({ product, drawing, reporter }: { product: PortfolioProduct; drawing: Drawing; reporter: string }) {
+  switch (product.kind) {
+    case "news":
+      return (
+        <NewsPaper
+          template={templateOf(product.template)}
+          data={{
+            title: product.title,
+            scene: product.scene,
+            change: product.change,
+            real: product.real,
+            interview: product.interview,
+            caption: product.caption,
+            strokes: drawing?.strokes ?? [],
+            texts: drawing?.texts ?? [],
+            reporter,
+          }}
+        />
+      );
+    case "picture":
+      return (
+        <Card eyebrow="2040년 미래 그림" title={product.title}>
+          <Picture drawing={drawing} />
+          <Block label="그림 속 기술" value={product.techs} />
+          <Block label="내 말로 설명" value={product.definition} />
+          <Block label="지금 쓰이는 곳" value={product.example} />
+        </Card>
+      );
+    case "jobs":
+      return (
+        <Card eyebrow="미래 사회와 나의 진로" title={product.myJob ? `나의 꿈: ${product.myJob}` : ""}>
+          {product.aiJob && <p className="t-body-sm">AI가 추천해 준 직업: {product.aiJob}</p>}
+          {product.vanish.length > 0 && (
+            <div className="flex flex-col gap-1">
+              <p className="t-caption font-semibold">사라질 직업</p>
+              {product.vanish.map((p, i) => (
+                <p key={i} className="t-body-sm break-words">
+                  <b>{p.job}</b>
+                  {p.why ? ` · ${p.why}` : ""}
+                </p>
+              ))}
+            </div>
+          )}
+          {product.rise.length > 0 && (
+            <div className="flex flex-col gap-1">
+              <p className="t-caption font-semibold">생겨나거나 잘 나갈 직업</p>
+              {product.rise.map((p, i) => (
+                <p key={i} className="t-body-sm break-words">
+                  <b>{p.job}</b>
+                  {p.why ? ` · ${p.why}` : ""}
+                </p>
+              ))}
+            </div>
+          )}
+        </Card>
+      );
+    case "ethics":
+      return (
+        <Card eyebrow="디지털 시민 리포트 2부 · 사이버 윤리" title={product.topic}>
+          <Block label="원인과 피해" value={product.cause} />
+          <Chips label="대처 방안" items={product.cope} />
+          <Block label="예방: 나 혼자" value={product.preventSelf} />
+          <Block label="예방: 우리 반이나 사회" value={product.preventGroup} />
+          <Block label="내 이야기" value={product.reflect} />
+        </Card>
+      );
+    case "project":
+      return (
+        <Card eyebrow="피지컬 컴퓨팅 프로젝트" title={product.problem ? `문제: ${product.problem}` : "내 프로젝트"}>
+          {(product.who || product.when) && (
+            <p className="t-body-sm break-words">
+              {[product.who && `누가: ${product.who}`, product.when && `언제: ${product.when}`].filter(Boolean).join(" · ")}
+            </p>
+          )}
+          <Block label="해결된 모습" value={product.goal} />
+          <Chips label="입력 (센서)" items={product.inputs} />
+          <Chips label="출력" items={product.outputs} />
+          <Chips label="기능" items={product.features} />
+          <Block label="잘 된 것" value={product.done} />
+          {product.link && (
+            <a href={product.link} target="_blank" rel="noopener noreferrer" className="pill pill-primary t-body-sm self-start">
+              MakeCode 에서 열기
+            </a>
+          )}
+        </Card>
+      );
+    case "game":
+      return (
+        <Card eyebrow="내가 업그레이드한 게임" title={product.title || "내 게임"}>
+          {product.base && <p className="t-caption">원작: {product.base}</p>}
+          <Block label="게임 소개" value={product.howto} />
+          <Block label="업그레이드 아이디어" value={product.idea} />
+        </Card>
+      );
+    default:
+      return null;
+  }
 }
