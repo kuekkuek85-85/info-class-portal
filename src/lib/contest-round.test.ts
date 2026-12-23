@@ -25,6 +25,20 @@ test("자리: 1~29번과 30번은 넣고 90번 이상·다른 학년은 뺀다",
   assert.equal(isRankedSeat("20101"), false);
 });
 
+test("만점 게임: 만점은 인원과 관계없이 모두 공동 1등 10점, 아래는 그 다음 순위", () => {
+  const games = [{ artifactId: "game-upgrade__10319", ownerId: "10319" }];
+  const rows = [
+    ...Array.from({ length: 12 }, (_, i) => ({
+      artifactId: "game-upgrade__10319", studentId: `102${String(i + 1).padStart(2, "0")}`, classNo: 2, best: 100, at: 12 - i, plays: i + 1,
+    })),
+    { artifactId: "game-upgrade__10319", studentId: "10401", classNo: 4, best: 90, at: 1, plays: 1 },
+  ];
+  const ranked = roundStandings(games, toRecords(rows)).games[0].ranked;
+  assert.equal(ranked.filter((x) => x.rank === 1 && x.points === 10).length, 12);
+  assert.deepEqual(ranked.at(-1)!.rank, 13);
+  assert.equal(roundStandings(games, toRecords(rows)).classes.find((c) => c.classNo === 2)!.points, 120);
+});
+
 test("순위: 1차와 같다 - 게임마다 1~10등 10~1점, 만든 학생·30번 제외, 반 총합", () => {
   const games = [
     { artifactId: "A", ownerId: "10101" },

@@ -54,8 +54,15 @@ export interface RoundStandings {
   games: { artifactId: string; ranked: { record: ContestRecord; rank: number; points: number }[] }[];
 }
 
+/**
+ * 만점이 있는 게임 (12/23 교사): 만점을 내면 인원과 관계없이 모두 공동 1등 10점.
+ * 2차 반대항전에만 쓴다 (1차 결과는 그대로).
+ */
+export const SCORE_CAPS: Record<string, number> = { "game-upgrade__10319": 100 };
+
 /** 반 순위·개인 순위(30번 제외)·게임별 순위(만든 학생 제외)를 한 번에 */
-export function roundStandings(games: ContestGame[], records: ContestRecord[]): RoundStandings {
+export function roundStandings(input: ContestGame[], records: ContestRecord[]): RoundStandings {
+  const games = input.map((g) => ({ ...g, cap: g.cap ?? SCORE_CAPS[g.artifactId] }));
   const students = records.filter((r) => !isTeacherSeat(r.authorId));
   return {
     classes: rankClasses(games, records),

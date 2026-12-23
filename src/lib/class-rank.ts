@@ -40,7 +40,11 @@ export function placeRecords<T extends Pick<ContestRecord, "score" | "at" | "pla
   const sorted = [...rows].sort(compareRecords);
   return sorted.map((record) => ({ record, rank: 1 + sorted.filter((r) => compareRecords(r, record) < 0).length }));
 }
-export type ContestGame = { artifactId: string; ownerId: string };
+/**
+ * cap = 그 게임의 최고 점수(만점). 적으면 만점을 낸 학생은 먼저 낸 순서·판수와 관계없이
+ * 모두 공동 1등(10점)이다. 아래 학생은 그 인원 다음 순위부터 (12/23 교사: 10319 100점 만점).
+ */
+export type ContestGame = { artifactId: string; ownerId: string; cap?: number };
 
 export interface PersonalRow {
   authorId: string;
@@ -53,8 +57,11 @@ export interface PersonalRow {
 /** 게임 하나 안의 순위 (만든 학생 제외, 동점 같은 순위) */
 export function rankInGame(game: ContestGame, records: ContestRecord[]): { record: ContestRecord; rank: number }[] {
   const mine = records.filter((r) => r.artifactId === game.artifactId && r.authorId !== game.ownerId);
-  return placeRecords(mine);
-
+  const cap = game.cap;
+  if (!cap) return placeRecords(mine);
+  const top = mine.filter((r) => r.score >= cap).sort((a, b) => (a.at ?? 0) - (b.at ?? 0));
+  const rest = placeRecords(mine.filter((r) => r.score < cap));
+  return [...top.map((record) => ({ record, rank: 1 })), ...rest.map((x) => ({ record: x.record, rank: x.rank + top.length }))];
 }
 
 export function personalPoints(games: ContestGame[], records: ContestRecord[]): PersonalRow[] {
