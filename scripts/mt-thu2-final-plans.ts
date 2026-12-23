@@ -313,7 +313,9 @@ export const RELATION_PLAN = {
     "오늘 활동에서 마음에 남는 순간은 언제였나요? 무엇 때문에 그랬는지도 함께 적어 주세요.",
     "지금 내 기분은 어떤가요? 왜 그런 것 같나요?",
   ],
-  phaseOrder: ["waiting", "mvp", "gallery", "draw", "video", "problem", "wrapheal", "build", "grill", "quiz", "reflection"],
+  // 12/24 수업 중 교사 결정: 인생 그래프 돌아보기로 끝. 자가진단·OX 는 8번째로 옮기고 마음일기는 뺐다.
+  // (아래 grill·quiz 정의는 8번째가 가져다 쓴다)
+  phaseOrder: ["waiting", "mvp", "gallery", "draw", "video", "problem", "wrapheal", "build"],
   phaseLabels: {
     mvp: "관계 캘리그래피",
     gallery: "캘리그래피 감상",
@@ -326,7 +328,7 @@ export const RELATION_PLAN = {
     quiz: "마음 건강 OX",
     reflection: "마음일기",
   },
-  focusExempt: ["mvp", "draw", "wrapheal", "grill"],
+  focusExempt: ["mvp", "draw", "wrapheal"],
   quiz: OX,
   activity: {
     activityId: "mt-2026-8",
@@ -490,23 +492,37 @@ const SURVEY_WORKSHEET = [
   },
 ];
 
-/** CLOSING_PLAN 에 마음일기·수업 설문을 덧붙인 계획 (--extras) */
+/*
+ * 7번째에서 옮겨 온 자가진단·OX (12/24 교사 결정). 정의는 7번째 그대로다.
+ * 8번째의 grill 은 실천·도움 요청이 쓰므로, 자가진단은 mvp 단계(208 과 같은 자리)로 옮겨 담는다.
+ */
+const SELFTEST_WORKSHEET = RELATION_WORKSHEET.filter((q) => q.key === "_selftest_intro" || q.key === "selftest_feel").map(
+  (q) => ({ ...q, phase: "mvp" }),
+);
+
+/** CLOSING_PLAN 에 자가진단·OX·마음일기·수업 설문을 덧붙인 계획 (--extras) */
 export const CLOSING_PLAN_WITH_EXTRAS = {
   ...CLOSING_PLAN,
+  quiz: OX,
+  // 자가진단 외부 사이트를 새 탭으로 여는 단계라 이탈로 잡지 않는다
+  focusExempt: ["grill", "mvp"],
   // 화2기와 같게 2개. '가장 기억에 남는 활동'은 설문 3번과 겹쳐서 뺐다 (12/24 교사 확인)
   reflectionQuestions: [
     "'디지털 마음 톡톡'을 하며 내 마음(감정)에 대해 새로 알게 되었거나 달라진 점은 무엇인가요?",
     "앞으로 마음이 힘들 때 나는 어떻게 하면 좋을까요? 오늘의 나에게 다짐 한마디를 적어 주세요.",
   ],
-  phaseOrder: ["waiting", "grill", "wrapmap", "mooddiary", "build", "reflection"],
+  // 실천·도움 요청 > 자가진단 > OX: 마음 건강 주제로 이어 간다 (12/24)
+  phaseOrder: ["waiting", "grill", "mvp", "quiz", "wrapmap", "mooddiary", "build", "reflection"],
   phaseLabels: {
     ...CLOSING_PLAN.phaseLabels,
+    mvp: "AI 과의존 자가진단",
+    quiz: "마음 건강 OX",
     mooddiary: "마음일기 (마음 체크인 리포트)",
     build: "수업 설문",
   },
   activity: {
     ...CLOSING_PLAN.activity,
-    worksheet: [...CLOSING_WORKSHEET, ...SURVEY_WORKSHEET],
+    worksheet: [...CLOSING_WORKSHEET, ...SELFTEST_WORKSHEET, ...SURVEY_WORKSHEET],
     moodReport: true,
   },
 };
