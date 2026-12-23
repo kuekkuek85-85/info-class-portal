@@ -411,6 +411,96 @@ export const CLOSING_PLAN = {
   },
 };
 
+/*
+ * 8번째에 덧붙일 수 있는 두 단계 (교사 답 기다리는 중, 12/24 준비만).
+ * 화2기 마지막 회기(open-mt-tue2-final.ts)와 같은 정의: 돌아보기 뒤 마음일기, 그 뒤 수업 설문.
+ *  · 마음일기: 본인 체크인 리포트. Gemini 에는 기분 이름·숫자·회기 번호만 간다(글 본문은 안 감).
+ *  · 수업 설문: 활동지 칸, 교사만 본다. AI 로 가는 길이 없다.
+ * 켜려면: open-mt-thu2-final.ts --lesson=8 --date=2026-12-29 --update --extras
+ */
+const SURVEY_WORKSHEET = [
+  {
+    key: "_survey_intro",
+    phase: "build",
+    label: "한 학기 수업 설문",
+    hint: "'디지털 마음 톡톡'을 마치며 솔직한 생각을 들려주세요.\n이름이 붙은 채로 선생님만 봐요. 친구에게는 안 보여요.\n다음 후배들 수업을 더 좋게 만드는 데 써요.",
+    kind: "note",
+    maxLength: 0,
+  },
+  {
+    key: "survey_overall",
+    phase: "build",
+    label: "이 수업은 전체적으로 어땠나요?",
+    hint: "",
+    kind: "choice",
+    choices: ["아주 좋았어요", "좋았어요", "보통이에요", "조금 아쉬웠어요", "많이 아쉬웠어요"],
+    maxLength: 40,
+  },
+  {
+    key: "survey_help",
+    phase: "build",
+    label: "내 마음(감정)을 알고 다루는 데 도움이 되었나요?",
+    hint: "",
+    kind: "choice",
+    choices: ["많이 도움이 됐어요", "조금 도움이 됐어요", "잘 모르겠어요", "별로 도움이 안 됐어요"],
+    maxLength: 40,
+  },
+  {
+    key: "survey_best",
+    phase: "build",
+    label: "인상 깊었거나 기억에 남는 활동을 모두 골라요",
+    hint: "여러 개 골라도 돼요.",
+    kind: "multi",
+    // 목2기가 실제로 한 활동 (화2기 보기에서 캘리그래피·뇌구조·인생 그래프를 목2기 차례에 맞췄다)
+    choices: [
+      "감정 낱말·감정 캐릭터",
+      "인사이드 아웃·감정 지도",
+      "나 전달법·위로 챗봇",
+      "실패를 노래로 자랑하기",
+      "관점 차이·표정 AI",
+      "릴레이 그림·STREAMS",
+      "학교 규칙 만들기",
+      "밸런스 게임·집단지성 퀴즈",
+      "관계 캘리그래피",
+      "뇌구조·행복·인생 그래프",
+      "마음 체크인·마음일기",
+    ],
+    maxLength: 400,
+  },
+  {
+    key: "survey_good",
+    phase: "build",
+    label: "이 수업에서 좋았던 점 한 가지",
+    hint: "예) 내 감정을 말로 꺼내 보는 게 생각보다 편했다.",
+    kind: "text",
+    maxLength: 150,
+  },
+  {
+    key: "survey_wish",
+    phase: "build",
+    label: "바라는 점이나 바꿨으면 하는 점",
+    hint: "후배들 수업에 반영할게요. 없으면 '없음'이라고 써도 돼요.\n예) 게임 시간이 조금 더 길었으면 좋겠다.",
+    kind: "text",
+    maxLength: 150,
+  },
+];
+
+/** CLOSING_PLAN 에 마음일기·수업 설문을 덧붙인 계획 (--extras) */
+export const CLOSING_PLAN_WITH_EXTRAS = {
+  ...CLOSING_PLAN,
+  phaseOrder: ["waiting", "grill", "wrapmap", "mooddiary", "build", "reflection"],
+  phaseLabels: {
+    ...CLOSING_PLAN.phaseLabels,
+    mooddiary: "마음일기 (마음 체크인 리포트)",
+    build: "수업 설문",
+  },
+  activity: {
+    ...CLOSING_PLAN.activity,
+    worksheet: [...CLOSING_WORKSHEET, ...SURVEY_WORKSHEET],
+    moodReport: true,
+  },
+};
+
 /** 몇 번째 수업인가(날짜 기준) → 계획 문서 */
 export const FINAL_PLANS = {
   "7": { planId: "mt-thu2-relation-211", plan: RELATION_PLAN },
