@@ -2,11 +2,11 @@
  * 44차 「내 마음 돌아보기」 계획 (정보 마지막 수업). 12/24 교사: 마지막 시간은 활동 말고 마음 쪽으로만.
  * 12/29 2교시 1-2 · 4교시 1-4, 12/30 5교시 1-1 · 6교시 1-3. 35분 수업(실제 약 30분), 휴대폰.
  *
- * 흐름: 대기(마음 체크인) 2분 → 내 마음 돌아보기 15분 (리포트 + 글 + 마음·분위기 두 문항) → 마음 후기 8분 → UNO
+ * 흐름: 대기(마음 체크인) 2분 → 내 마음 돌아보기 15분 (리포트 + 글 + 마음·분위기 두 문항) → 마음 후기 8분 (보상 게임 없음)
  *  - 활동 설문은 43차에서 받는다. 여기 설문은 마음·수업 분위기 두 문항뿐
  *  - 마음일기: 본인 체크인만 수업 묶음별로 (portfolioScope "regular", lib/portfolio-scope.ts).
  *    AI 총평에는 기분 이름·숫자·묶음 번호만 간다 (학번·이름·이유는 안 보냄)
- *  - 보상 게임: 정보 표준(게임 = 성찰 보상), 30~35차처럼 UNO. 후기 제출만으로 열린다
+ *  - 보상 게임 없음 (12/24 교사 결정)
  */
 import type { LessonPlan, PhaseContent, WorksheetQuestion } from "../src/lib/types.ts";
 import { SECTIONS_43, WORKSHEET_ALL } from "./lesson43-plan.ts";
@@ -53,12 +53,8 @@ export const PLAN_44: Omit<LessonPlan, "id" | "createdAt" | "updatedAt"> = {
   // 대기 화면은 마음 체크인만
   game: empty(),
   gameExplainer: empty(),
-  rewardGame: {
-    heading: "2학기 동안 수고했어요! 🃏",
-    body: "후기를 냈으면 잠깐 UNO 로 쉬어요. 선생님이 부르면 돌아오세요.",
-    url: "https://uno-game-gilt.vercel.app/",
-    requires: [],
-  },
+  // 12/24 교사: 마음 후기를 낸 학생에게 UNO 를 열 필요 없다 (보상 게임 없음)
+  rewardGame: undefined,
   progress: empty(),
   assessment: empty(),
   video: empty(),

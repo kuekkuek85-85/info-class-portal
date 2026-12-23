@@ -82,7 +82,7 @@ async function main(): Promise<void> {
     }
     console.log(`   열린 수업 ${applied}개에 반영`);
   }
-  console.log("단계: 대기(마음 체크인) → 내 마음 돌아보기 → 마음 후기 → UNO");
+  console.log("단계: 대기(마음 체크인) → 내 마음 돌아보기 → 마음 후기 (보상 게임 없음)");
   process.exit(0);
 }
 

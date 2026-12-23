@@ -9,7 +9,7 @@ test("44차 계획: 마음 → 후기 (활동 설문 없음), 표준 지킴, 1�
   assert.equal(PLAN_44.game.url, "");
   assert.equal(PLAN_44.freeNavigation, false);
   assert.equal(PLAN_44.reflectionQuestions.length, 1);
-  assert.ok(String(PLAN_44.rewardGame?.url ?? "").startsWith("https://"));
+  assert.equal(PLAN_44.rewardGame, undefined);
   assert.equal(PLAN_44.activity?.moodReport, true);
   assert.equal(PLAN_44.activity?.portfolioScope, "regular");
   for (const q of WORKSHEET_44) {
