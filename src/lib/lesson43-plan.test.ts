@@ -50,6 +50,14 @@ test("43차 계획: 돌아보기는 묶음마다 한 단계, 단계 이름은 �
   assert.ok(!WORKSHEET_43.some((q) => q.key === "wr43_best3"));
 });
 
+test("43차 계획: 묶음마다 요약 카드(언제·목적·배운 것), 짧게", () => {
+  for (const heading of UNIT_NAMES_43) {
+    const s = PLAN_43.activity?.portfolioSections?.find((x) => x.heading === heading)?.summary;
+    assert.ok(s?.when && s.purpose && s.learned, heading);
+    for (const line of [s.when, s.purpose, s.learned]) assert.ok(line.length <= 70, `${heading}: ${line}`);
+  }
+});
+
 test("43차 계획: 모든 칸이 흐름 안의 단계에 있고, 안내는 3줄 이내", () => {
   for (const q of WORKSHEET_43) {
     assert.ok(PLAN_43.phaseOrder?.includes(q.phase as never), q.key);

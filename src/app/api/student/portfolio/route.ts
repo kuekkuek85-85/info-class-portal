@@ -277,6 +277,10 @@ export async function GET() {
     const orderOf = (id: string) => sections.findIndex((x) => x.activityId === id);
     out.sort((a, b) => (sections.length > 0 ? orderOf(a.activityId) - orderOf(b.activityId) : a.lessonNo - b.lessonNo));
 
-    return ok({ sessions: out });
+    // 묶음 요약 카드 (정보 43차): heading 마다 처음 적은 요약. 내 기록이 없어도 뜬다
+    const summaries: Record<string, { when: string; purpose: string; learned: string }> = {};
+    for (const s of sections) if (s.summary && !summaries[s.heading]) summaries[s.heading] = s.summary;
+
+    return ok({ sessions: out, summaries });
   });
 }

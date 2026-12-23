@@ -1897,7 +1897,13 @@ export interface ActivityContent {
    * 돌아보기에 띄울 수업 목록(통별 이름·순서). 적으면 **자기 분반이 실제로 한 수업**만 이 이름으로 띄운다.
    * 안 적으면 지금까지처럼 회기 번호로 이름을 붙인다 (마음 톡톡 목2기는 회기 번호와 수업 순서가 다르다).
    */
-  portfolioSections?: { activityId: string; heading: string; subhead: string }[];
+  portfolioSections?: {
+    activityId: string;
+    heading: string;
+    subhead: string;
+    /** 묶음 요약 카드 (정보 43차, 12/24 교사): 언제, 왜 했나, 배운 것. 같은 heading 중 처음 것만 쓴다 */
+    summary?: { when: string; purpose: string; learned: string };
+  }[];
   /**
    * 돌아보기·마음일기가 모을 범위 (12/24 정보 성찰 차시). 없으면 마음 톡톡 세션만 (예전 그대로).
    * "regular" 는 정보 정규 반 세션: portfolioSections 의 통만 모으고, 코드·게임 HTML 칸은 빼고,

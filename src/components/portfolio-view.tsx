@@ -40,6 +40,8 @@ interface PortfolioSession {
 export function PortfolioView({ named = false, onlyHeading }: { named?: boolean; onlyHeading?: string }) {
   const [allSessions, setSessions] = useState<PortfolioSession[] | null>(null);
   const sessions = allSessions && onlyHeading ? allSessions.filter((s) => s.heading === onlyHeading) : allSessions;
+  const [summaries, setSummaries] = useState<Record<string, { when?: string; purpose?: string; learned?: string }>>({});
+  const summary = onlyHeading ? summaries[onlyHeading] : undefined;
   const [error, setError] = useState("");
   const [open, setOpen] = useState<Record<string, boolean>>({});
 
@@ -50,7 +52,10 @@ export function PortfolioView({ named = false, onlyHeading }: { named?: boolean;
         const response = await fetch("/api/student/portfolio");
         const result = await response.json();
         if (cancelled) return;
-        if (result.ok) setSessions(result.sessions ?? []);
+        if (result.ok) {
+          setSessions(result.sessions ?? []);
+          setSummaries(result.summaries ?? {});
+        }
         else setError(result.message ?? "기록을 불러오지 못했어요.");
       } catch {
         if (!cancelled) setError("기록을 불러오지 못했어요.");
@@ -75,6 +80,24 @@ export function PortfolioView({ named = false, onlyHeading }: { named?: boolean;
       <div>
         {/* 안내 문구 없음 (12/24 교사) */}
         <h2 className="t-headline">{onlyHeading}</h2>
+        {/* 묶음 요약 카드 (12/24 교사): 언제, 왜 했나, 배운 것. 데이터(portfolioSections.summary)에서 */}
+        {summary && (
+          <div className="mt-2 flex flex-col gap-1.5 rounded-xl border border-ink bg-lime/40 px-3 py-3">
+            {summary.when && <p className="t-caption font-semibold">{summary.when}</p>}
+            {summary.purpose && (
+              <p className="t-body-sm">
+                <span className="font-semibold">목적: </span>
+                {summary.purpose}
+              </p>
+            )}
+            {summary.learned && (
+              <p className="t-body-sm">
+                <span className="font-semibold">배운 것: </span>
+                {summary.learned}
+              </p>
+            )}
+          </div>
+        )}
       </div>
       ) : (
       <div>
