@@ -1,6 +1,7 @@
 import { fail, guard, ok } from "@/lib/api";
 import { listAllSessions, listArtifactsByStudent, listReflectionsByStudent } from "@/lib/db";
 import { buildProduct, type PortfolioProduct } from "@/lib/portfolio-product";
+import { FULL_RECORD_ACTIVITIES, fullRecordItems } from "@/lib/portfolio-full";
 import { isPortfolioSession, skipPortfolioAnswer } from "@/lib/portfolio-scope";
 import { readStudentSession } from "@/lib/session";
 import type { Artifact, ClassSession, DrawBackground, Stroke, TextItem, WorksheetQuestion } from "@/lib/types";
@@ -49,6 +50,8 @@ interface PortfolioItem {
   label: string;
   value: string;
   link: boolean;
+  /** 접힌 「코드 보기」로 보여 줄 코드 (정보 수행평가 묶음) */
+  code?: boolean;
 }
 interface PortfolioSession {
   activityId: string;
@@ -93,7 +96,7 @@ function drawingTitle(groupSessions: ClassSession[], place: string): string {
 }
 
 /** 한 문항(쓴 답 종류)의 raw 답을 화면용 값으로 — 못 쓸 답이면 null */
-function renderAnswer(question: WorksheetQuestion, raw: string): string | null {
+function renderAnswer(question: WorksheetQuestion, raw: string, max: number = MAX_VALUE): string | null {
   const value = (raw ?? "").trim();
   if (!value) return null;
 
@@ -109,7 +112,7 @@ function renderAnswer(question: WorksheetQuestion, raw: string): string | null {
             .join(" · "),
         )
         .filter(Boolean);
-      return lines.length ? lines.join("\n").slice(0, MAX_VALUE) : null;
+      return lines.length ? lines.join("\n").slice(0, max) : null;
     } catch {
       return null;
     }
@@ -120,7 +123,7 @@ function renderAnswer(question: WorksheetQuestion, raw: string): string | null {
       const items = JSON.parse(value) as string[];
       if (!Array.isArray(items)) return null;
       const lines = items.map((s) => String(s ?? "").trim()).filter(Boolean);
-      return lines.length ? lines.map((s) => `· ${s}`).join("\n").slice(0, MAX_VALUE) : null;
+      return lines.length ? lines.map((s) => `· ${s}`).join("\n").slice(0, max) : null;
     } catch {
       return null;
     }
@@ -135,13 +138,13 @@ function renderAnswer(question: WorksheetQuestion, raw: string): string | null {
           ? Object.values(parsed as Record<string, unknown>).flat()
           : [];
       const words = flat.map((s) => String(s ?? "").trim()).filter(Boolean);
-      return words.length ? words.join(" · ").slice(0, MAX_VALUE) : null;
+      return words.length ? words.join(" · ").slice(0, max) : null;
     } catch {
       return null;
     }
   }
 
-  return value.slice(0, MAX_VALUE);
+  return value.slice(0, max);
 }
 
 export async function GET() {
@@ -195,7 +198,24 @@ export async function GET() {
       /* 쓴 답만, worksheet 순서대로. note(키가 `_`로 시작)·표시용·빈 답은 건너뛴다 */
       const items: PortfolioItem[] = [];
       const answers = artifact?.answers ?? {};
-      for (const key of orderedKeys) {
+      // 정보 수행평가 묶음은 본인이 낸 모든 기록을 자르지 않고 (lib/portfolio-full.ts)
+      const full = scope === "regular" && FULL_RECORD_ACTIVITIES.has(activityId);
+      if (full) {
+        const keys = [...orderedKeys, ...Object.keys(answers).filter((k) => !questionByKey.has(k)).sort()];
+        items.push(
+          ...fullRecordItems(
+            keys,
+            answers,
+            (k) => questionByKey.get(k)?.kind,
+            (k) => questionByKey.get(k)?.label ?? "그 밖의 기록",
+            (k, raw) => {
+              const q = questionByKey.get(k);
+              return q && WRITTEN_KINDS.has(q.kind) ? renderAnswer(q, raw, Infinity) : null;
+            },
+          ),
+        );
+      }
+      for (const key of full ? [] : orderedKeys) {
         if (key.startsWith("_")) continue;
         const question = questionByKey.get(key);
         if (!question || !WRITTEN_KINDS.has(question.kind)) continue;
@@ -217,7 +237,7 @@ export async function GET() {
           if (!answer) return;
           reflectionItems.push({
             question: questions[i] ?? `질문 ${i + 1}`,
-            answer: answer.slice(0, MAX_VALUE),
+            answer: full ? answer : answer.slice(0, MAX_VALUE),
           });
         });
       }

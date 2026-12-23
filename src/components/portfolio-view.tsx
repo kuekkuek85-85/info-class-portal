@@ -19,6 +19,8 @@ interface PortfolioItem {
   label: string;
   value: string;
   link: boolean;
+  /** 접힌 「코드 보기」로 보여 줄 코드 */
+  code?: boolean;
 }
 interface PortfolioSession {
   activityId: string;
@@ -133,10 +135,18 @@ export function PortfolioView({ named = false }: { named?: boolean }) {
                             href={item.value}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="mt-1 inline-block break-all text-base underline"
+                            className="mt-1 inline-flex max-w-full items-center gap-1 rounded-lg border border-ink bg-lime px-3 py-1.5 text-sm font-semibold"
                           >
-                            {item.value}
+                            <span className="shrink-0">{/makecode/i.test(item.value) ? "MakeCode에서 열기" : "링크 열기"} ↗</span>
+                            <span className="min-w-0 truncate font-normal text-muted">{item.value.replace(/^https?:\/\//, "")}</span>
                           </a>
+                        ) : item.code ? (
+                          <details className="mt-1 rounded-lg border border-line bg-background">
+                            <summary className="cursor-pointer px-3 py-1.5 text-sm font-semibold">코드 보기</summary>
+                            <pre className="max-h-96 overflow-auto border-t border-line px-3 py-2 font-mono text-xs leading-relaxed whitespace-pre">
+                              {item.value}
+                            </pre>
+                          </details>
                         ) : (
                           <p className="mt-1 whitespace-pre-wrap text-base leading-relaxed">{item.value}</p>
                         )}
