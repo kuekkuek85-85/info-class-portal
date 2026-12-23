@@ -3,12 +3,12 @@ import { test } from "node:test";
 
 import { PLAN_43, SECTIONS_43, UNIT_NAMES_43, WORKSHEET_43 } from "../../scripts/lesson43-plan.ts";
 
-test("43차 계획: 교사 표준 (대기는 체크인만, 되돌아가기 off, 성찰 보상 UNO, 긴 대쉬 없음)", () => {
+test("43차 계획: 교사 표준 (대기는 체크인만, 되돌아가기 off, 돌아보기만, 긴 대쉬 없음)", () => {
   assert.equal(PLAN_43.game.url, "");
   assert.equal(PLAN_43.freeNavigation, false);
   assert.equal(PLAN_43.moodCheckEnabled, true);
-  assert.ok(String(PLAN_43.rewardGame?.url ?? "").startsWith("https://"));
-  assert.deepEqual(PLAN_43.phaseOrder, ["waiting", "wrapmap", "mooddiary", "build", "reflection"]);
+  assert.equal(PLAN_43.rewardGame, undefined);
+  assert.deepEqual(PLAN_43.phaseOrder, ["waiting", "wrapmap"]);
   assert.ok(!/[\u2013\u2014]/.test(JSON.stringify(PLAN_43)));
 });
 

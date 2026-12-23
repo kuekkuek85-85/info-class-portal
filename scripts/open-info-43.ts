@@ -5,7 +5,7 @@
  *   node --env-file=.env.local scripts/open-info-43.ts 2026-12-28 교시:반 교시:반   (12/28 1-1·1-2 는 교시를 적어 연다)
  *
  * 상태는 scheduled 로만 만든다 - 교사가 대시보드에서 시작한다. 이미 있는 세션은 건드리지 않는다.
- * rewardGame·phaseOrder·phaseLabels 를 처음부터 싣는다 (빠지면 보상 게임이 안 열린다).
+ * rewardGame(없음)·phaseOrder·phaseLabels 를 처음부터 싣는다.
  */
 import { cert, initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
@@ -131,15 +131,14 @@ async function main(): Promise<void> {
     });
     const back = (await ref.get()).data() as Record<string, unknown> | undefined;
     const activity = back?.activity as { portfolioScope?: string; moodReport?: boolean } | undefined;
-    const reward = back?.rewardGame as { url?: string } | undefined;
-    if (!back?.code || activity?.portfolioScope !== "regular" || !activity.moodReport || !reward?.url || !(back.phaseOrder as unknown[])?.length) {
-      console.error(`✗ ${period}교시 ${classNo}반 문서가 제대로 안 써졌습니다 (code/activity/rewardGame/phaseOrder).`);
+    if (!back?.code || activity?.portfolioScope !== "regular" || !activity.moodReport || !(back.phaseOrder as unknown[])?.length) {
+      console.error(`✗ ${period}교시 ${classNo}반 문서가 제대로 안 써졌습니다 (code/activity/phaseOrder).`);
       process.exit(1);
     }
     const labels = back.phaseLabels as Record<string, string>;
     console.log(
       `✓ ${ref.id} - ${LESSON_NO_43}차시 수업 코드 ${back.code} · ${back.status}\n` +
-        `  단계: ${(back.phaseOrder as string[]).map((ph) => labels[ph] ?? ph).join(" → ")} · 보상 UNO`,
+        `  단계: ${(back.phaseOrder as string[]).map((ph) => labels[ph] ?? ph).join(" → ")}`,
     );
   }
 

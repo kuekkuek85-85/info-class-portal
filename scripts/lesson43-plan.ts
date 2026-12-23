@@ -33,7 +33,8 @@ export const SECTIONS_43 = [
 /** 묶음 이름 10개 (고르기 칸에 쓴다) */
 export const UNIT_NAMES_43 = [...new Set(SECTIONS_43.map((s) => s.heading))];
 
-export const WORKSHEET_43: WorksheetQuestion[] = [
+/** 43차·44차가 함께 쓰는 문항. 43차는 돌아보기(wrapmap), 44차는 마음·설문(mooddiary·build) */
+export const WORKSHEET_ALL: WorksheetQuestion[] = [
   // ① 2학기 활동 돌아보기 (위에 내 기록이 뜬다)
   {
     key: "wr43_best3",
@@ -121,6 +122,9 @@ export const WORKSHEET_43: WorksheetQuestion[] = [
   },
 ];
 
+/** 43차(12/24 교사): 돌아보기 칸만 */
+export const WORKSHEET_43 = WORKSHEET_ALL.filter((q) => q.phase === "wrapmap");
+
 const empty = (): PhaseContent => ({ heading: "", body: "", url: "" });
 
 export const PLAN_43: Omit<LessonPlan, "id" | "createdAt" | "updatedAt"> = {
@@ -131,26 +135,18 @@ export const PLAN_43: Omit<LessonPlan, "id" | "createdAt" | "updatedAt"> = {
   // 대기 화면은 마음 체크인만 (12/16부터 타자 링크 없음)
   game: empty(),
   gameExplainer: empty(),
-  // 정보 표준: 게임은 성찰 보상. 지금까지처럼 UNO, 성찰 제출만으로 열린다
-  rewardGame: {
-    heading: "1년 동안 수고했어요! 🃏",
-    body: "후기를 냈으면 잠깐 UNO 로 쉬어요. 선생님이 부르면 돌아오세요.",
-    url: "https://uno-game-gilt.vercel.app/",
-    requires: [],
-  },
+  // 12/24 교사: 오늘은 돌아보기만 하고 끝낸다 (자유시간·보상 게임 없음)
+  rewardGame: undefined,
   progress: empty(),
   assessment: empty(),
   video: empty(),
-  reflectionQuestions: ["정보 수업으로 달라진 나는 어떤 모습인가요? 2학년이 될 나에게 한마디도 남겨 주세요."],
+  reflectionQuestions: [],
   reflectionPublic: false,
   focusExempt: [],
   phaseLabels: {
-    wrapmap: "① 2학기 활동 돌아보기",
-    mooddiary: "② 내 마음 돌아보기",
-    build: "③ 수업 설문",
-    reflection: "④ 1년 후기",
+    wrapmap: "2학기 활동 돌아보기",
   },
-  phaseOrder: ["waiting", "wrapmap", "mooddiary", "build", "reflection"],
+  phaseOrder: ["waiting", "wrapmap"],
   freeNavigation: false,
   activity: {
     activityId: ACTIVITY_ID_43,

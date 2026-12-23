@@ -82,7 +82,7 @@ async function main(): Promise<void> {
     }
     console.log(`   열린 수업 ${applied}개에 반영`);
   }
-  console.log("단계: 대기(마음 체크인) → ① 2학기 활동 돌아보기 → ② 내 마음 돌아보기 → ③ 수업 설문 → ④ 1년 후기 → UNO");
+  console.log("단계: 대기(마음 체크인) → 2학기 활동 돌아보기 (12/24 교사: 돌아보기만, 자유시간 없음)");
   process.exit(0);
 }
 
