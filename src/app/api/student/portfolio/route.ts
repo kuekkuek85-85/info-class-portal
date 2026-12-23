@@ -1,5 +1,6 @@
 import { fail, guard, ok } from "@/lib/api";
 import { listAllSessions, listArtifactsByStudent, listReflectionsByStudent } from "@/lib/db";
+import { isPortfolioSession, skipPortfolioAnswer } from "@/lib/portfolio-scope";
 import { readStudentSession } from "@/lib/session";
 import type { Artifact, ClassSession, DrawBackground, Stroke, TextItem, WorksheetQuestion } from "@/lib/types";
 
@@ -151,22 +152,16 @@ export async function GET() {
 
     // 지금 수업 중인 회기(활동통)는 '지난' 돌아보기에서 뺀다
     const current = sessions.find((s) => s.id === me.sessionId);
-    const currentActivityId = current?.activity?.activityId ?? "";
+    const scope = current?.activity?.portfolioScope;
     // 이름표를 적은 차시는 자기 분반이 실제로 한 수업만, 적은 이름과 차례로 띄운다
     const sections = current?.activity?.portfolioSections ?? [];
 
     /* ── 마음 톡톡 세션을 활동통(activityId)별로 묶는다 (한 통을 2·3회기가 나눠 쓰기도 한다) ── */
     const groups = new Map<string, ClassSession[]>();
     for (const s of sessions) {
-      if (!String(s.title ?? "").includes("마음 톡톡")) continue;
+      // 마음 톡톡(scope 없음)은 예전 그대로, 정보(regular)는 정규 반 세션 (lib/portfolio-scope.ts)
+      if (!isPortfolioSession(s, current, sections, scope)) continue;
       const activityId = s.activity?.activityId ?? "";
-      if (!activityId) continue;
-      if (activityId.includes("__rehearsal") || activityId.includes("::")) continue;
-      if (activityId === currentActivityId) continue; // 지난 것만
-      if (sections.length > 0) {
-        if (s.groupKey !== current?.groupKey || s.rehearsal || s.date > (current?.date ?? "")) continue;
-        if (!sections.some((x) => x.activityId === activityId)) continue;
-      }
       const list = groups.get(activityId) ?? [];
       list.push(s);
       groups.set(activityId, list);
@@ -201,6 +196,8 @@ export async function GET() {
         if (!question || !WRITTEN_KINDS.has(question.kind)) continue;
         const value = renderAnswer(question, answers[key] ?? "");
         if (!value) continue;
+        // 정보: 코드·게임 HTML 칸은 뺀다 (마음 톡톡은 빼는 것 없음)
+        if (skipPortfolioAnswer(key, value, scope)) continue;
         items.push({ label: question.label, value, link: looksLikeLink(value) });
       }
 

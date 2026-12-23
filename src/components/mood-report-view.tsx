@@ -20,23 +20,34 @@ interface MoodPoint {
   color: string;
   /** 그때 내가 쓴 기분 이유 — 본인 화면에만 (AI·친구 비전송). 없으면 빈 문자열 */
   reason: string;
+  /** 정보 성찰 차시: 수업 묶음 이름. 있으면 회기 번호 대신 이것을 쓴다 */
+  label?: string;
+  /** 묶음에 든 체크인 수 */
+  times?: number;
 }
 interface MoodStats {
   count: number;
   averageValence: number;
   topMood: { label: string; times: number } | null;
-  best: { lessonNo: number; moodLabel: string; valence: number };
-  hardest: { lessonNo: number; moodLabel: string; valence: number };
+  best: { lessonNo: number; moodLabel: string; valence: number; label?: string };
+  hardest: { lessonNo: number; moodLabel: string; valence: number; label?: string };
 }
 interface MoodReport {
   trend: MoodPoint[];
   stats: MoodStats | null;
   summary: string | null;
+  /** 기간 낱말 (정보: 「한 학기」). 없으면 8주 */
+  span?: string;
 }
 
 /** 회기 번호 라벨 — 마음 톡톡은 lessonNo 202~208 → "2회기"~"8회기" */
 function sessionLabel(lessonNo: number): string {
   return lessonNo > 200 && lessonNo < 221 ? `${lessonNo - 200}회기` : `${lessonNo}차시`;
+}
+
+/** 묶음 이름이 있으면 그것, 없으면 회기 번호 */
+function pointLabel(p: { lessonNo: number; label?: string }): string {
+  return p.label || sessionLabel(p.lessonNo);
 }
 
 export function MoodReportView() {
@@ -55,6 +66,7 @@ export function MoodReportView() {
             trend: result.trend ?? [],
             stats: result.stats ?? null,
             summary: result.summary ?? null,
+            span: typeof result.span === "string" ? result.span : undefined,
           });
         } else {
           setError(result.message ?? "마음일기를 불러오지 못했어요.");
@@ -77,15 +89,17 @@ export function MoodReportView() {
   }
 
   const { trend, stats, summary } = data;
+  const grouped = trend.some((t) => t.label);
+  const unitWord = grouped ? "수업 묶음" : "회기";
 
   return (
     <section className="flex flex-col gap-4">
       <div>
         <h2 className="t-headline">나의 마음일기</h2>
         <p className="t-body mt-1">
-          수업을 시작할 때마다 고른 마음을 한자리에 모았어요. 8주 동안 내 마음이 어떻게 흘러왔는지 살펴봐요.
+          수업을 시작할 때마다 고른 마음을 한자리에 모았어요. {data.span ?? "8주"} 동안 내 마음이 어떻게 흘러왔는지 살펴봐요.
         </p>
-        <p className="t-caption mt-1">이 기록은 나만 봐요 — 친구에게 보이지 않아요.</p>
+        <p className="t-caption mt-1">이 기록은 나만 봐요. 친구에게 보이지 않아요.</p>
       </div>
 
       {trend.length === 0 ? (
@@ -94,25 +108,25 @@ export function MoodReportView() {
         </p>
       ) : (
         <>
-          <MoodTrend points={trend} />
+          <MoodTrend points={trend} grouped={grouped} />
 
           {stats && (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <StatTile label="체크인 횟수" value={`${stats.count}번`} />
               <StatTile
                 label="가장 많이 고른 기분"
-                value={stats.topMood ? `${stats.topMood.label}` : "—"}
+                value={stats.topMood ? `${stats.topMood.label}` : "-"}
                 note={stats.topMood ? `${stats.topMood.times}번` : undefined}
               />
               <StatTile
                 label="가장 좋았던 때"
                 value={stats.best.moodLabel}
-                note={sessionLabel(stats.best.lessonNo)}
+                note={pointLabel(stats.best)}
               />
               <StatTile
                 label="가장 힘들었던 때"
                 value={stats.hardest.moodLabel}
-                note={sessionLabel(stats.hardest.lessonNo)}
+                note={pointLabel(stats.hardest)}
               />
             </div>
           )}
@@ -129,15 +143,15 @@ export function MoodReportView() {
 
           {trend.some((t) => t.reason) && (
             <div className="rounded-2xl border border-line bg-card px-4 py-3">
-              <h3 className="t-subhead">회기별 내가 쓴 기분 이유</h3>
-              <p className="t-caption mt-1">내가 그때 적은 이유예요 — 나만 봐요(친구·AI에게 보내지 않아요).</p>
+              <h3 className="t-subhead">{unitWord}별 내가 쓴 기분 이유</h3>
+              <p className="t-caption mt-1">내가 그때 적은 이유예요. 나만 봐요(친구·AI에게 보내지 않아요).</p>
               <ul className="mt-2 flex flex-col gap-3">
                 {trend
                   .filter((t) => t.reason)
                   .map((t, i) => (
                     <li key={`${t.lessonNo}-${i}`} className="flex flex-col">
                       <span className="text-sm font-medium text-muted">
-                        {sessionLabel(t.lessonNo)} · {t.moodLabel}
+                        {pointLabel(t)} · {t.moodLabel}
                       </span>
                       <span className="mt-1 whitespace-pre-wrap text-base leading-relaxed">{t.reason}</span>
                     </li>
@@ -165,7 +179,7 @@ function StatTile({ label, value, note }: { label: string; value: string; note?:
  * 회기별 기분 추이 — 가로축은 회기 순서, 세로축은 기분(valence: 위 좋음 · 아래 힘듦).
  * 외부 라이브러리 없이 inline SVG 로 그린다(학교망 차단·용량과 무관하게 안전).
  */
-function MoodTrend({ points }: { points: MoodPoint[] }) {
+function MoodTrend({ points, grouped }: { points: MoodPoint[]; grouped: boolean }) {
   const W = 600;
   const H = 190;
   const padX = 44;
@@ -182,8 +196,12 @@ function MoodTrend({ points }: { points: MoodPoint[] }) {
 
   return (
     <div className="rounded-2xl border border-line bg-card px-4 py-3">
-      <h3 className="t-subhead">회기별 마음 체크인 추이</h3>
-      <p className="t-caption mt-1">수업을 시작할 때 고른 기분이에요. 위로 갈수록 기분 좋음, 아래로 갈수록 힘듦.</p>
+      <h3 className="t-subhead">{grouped ? "수업 묶음별" : "회기별"} 마음 체크인 추이</h3>
+      <p className="t-caption mt-1">
+        {grouped
+          ? "묶음마다 가장 많이 고른 기분이에요. 높이는 그 묶음의 평균이에요."
+          : "수업을 시작할 때 고른 기분이에요. 위로 갈수록 기분 좋음, 아래로 갈수록 힘듦."}
+      </p>
 
       <svg
         viewBox={`0 0 ${W} ${H}`}
@@ -203,17 +221,33 @@ function MoodTrend({ points }: { points: MoodPoint[] }) {
         {points.map((p, i) => (
           <g key={`${p.lessonNo}-${i}`}>
             <circle cx={xAt(i)} cy={yAt(p.valence)} r={9} fill={p.color} stroke="var(--ink, #333)" strokeWidth={1.5}>
-              <title>{`${sessionLabel(p.lessonNo)} · ${p.moodLabel}`}</title>
+              <title>{`${pointLabel(p)} · ${p.moodLabel}`}</title>
             </circle>
-            <text x={xAt(i)} y={H - 20} textAnchor="middle" className="fill-current" fontSize={13} opacity={0.75}>
-              {sessionLabel(p.lessonNo)}
+            {/* 묶음이면 휴대폰에서 글자가 겹치지 않게 번호만, 이름은 아래 목록에 */}
+            <text x={xAt(i)} y={H - 20} textAnchor="middle" className="fill-current" fontSize={grouped ? 20 : 13} opacity={0.75}>
+              {grouped ? i + 1 : sessionLabel(p.lessonNo)}
             </text>
-            <text x={xAt(i)} y={H - 4} textAnchor="middle" className="fill-current" fontSize={12} opacity={0.6}>
-              {p.moodLabel}
-            </text>
+            {!grouped && (
+              <text x={xAt(i)} y={H - 4} textAnchor="middle" className="fill-current" fontSize={12} opacity={0.6}>
+                {p.moodLabel}
+              </text>
+            )}
           </g>
         ))}
       </svg>
+      {grouped && (
+        <ol className="mt-2 flex flex-col gap-1">
+          {points.map((p, i) => (
+            <li key={`${p.lessonNo}-${i}`} className="flex items-center gap-2 t-body-sm">
+              <span className="inline-block h-3 w-3 shrink-0 rounded-full border border-ink" style={{ background: p.color }} />
+              <span>
+                <b>{i + 1}</b> {p.label} · {p.moodLabel}
+                {p.times ? ` (${p.times}번)` : ""}
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
     </div>
   );
 }

@@ -1868,6 +1868,12 @@ export interface ActivityContent {
    */
   portfolioSections?: { activityId: string; heading: string; subhead: string }[];
   /**
+   * 돌아보기·마음일기가 모을 범위 (12/24 정보 성찰 차시). 없으면 마음 톡톡 세션만 (예전 그대로).
+   * "regular" 는 정보 정규 반 세션: portfolioSections 의 통만 모으고, 코드·게임 HTML 칸은 빼고,
+   * 마음일기는 그 묶음(heading)별 평균으로 그린다 (lib/portfolio-scope.ts). 서버만 읽는다.
+   */
+  portfolioScope?: "regular";
+  /**
    * 마음일기(마음 체크인 리포트) 단계를 연다 — 마음 톡톡 8회기(마지막).
    *
    * 켜면 mooddiary 단계에서 **학생 본인의** 회기별 마음 체크인(mood)을 모아 계산·시각화한

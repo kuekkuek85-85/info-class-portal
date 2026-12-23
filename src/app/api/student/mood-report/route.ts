@@ -9,6 +9,7 @@ import {
 import { checkCrisis } from "@/lib/emotion-lens";
 import { getMood, moodCellStyle } from "@/lib/mood";
 import { buildMoodPayload, summarizeMood, type MoodSummaryPoint } from "@/lib/mood-report";
+import { groupMoodByUnit, isMoodSession } from "@/lib/portfolio-scope";
 import { readStudentSession } from "@/lib/session";
 
 /**
@@ -31,6 +32,9 @@ const PER_STUDENT = 6;
 const PER_DEVICE = 20;
 const WINDOW_MS = 60 * 60_000;
 
+/** 정보 성찰 차시: 번호는 수업 묶음 차례, 기간은 한 학기 */
+const REGULAR_WORDING = { unit: "번째 수업 묶음", span: "한 학기" } as const;
+
 /** 회기 번호 — 마음 톡톡은 lessonNo 202~208 → 2~8 */
 function lessonOf(lessonNo: number): number {
   return lessonNo > 200 && lessonNo < 221 ? lessonNo - 200 : lessonNo;
@@ -52,11 +56,13 @@ export async function GET() {
     const sessionById = new Map(sessions.map((s) => [s.id, s]));
 
     /* ── 회기별 기분 추이 — 마음 톡톡 세션의 mood 만. reason 은 본인 화면 표시용으로만 담는다 ── */
-    const trend = moods
+    // 마음 톡톡(scope 없음)은 예전 그대로, 정보(regular)는 정규 반 세션을 수업 묶음별로 (lib/portfolio-scope.ts)
+    const scope = session.activity?.portfolioScope;
+    const raw = moods
       .map((m) => {
         const s = sessionById.get(m.sessionId);
         if (!s) return null;
-        if (!String(s.title ?? "").includes("마음 톡톡")) return null;
+        if (!isMoodSession(s, scope)) return null;
         const option = getMood(m.mood);
         const style = option ? moodCellStyle(option) : null;
         return {
@@ -69,21 +75,29 @@ export async function GET() {
           color: style?.background ?? "#cccccc",
           // ★ 본인 화면 표시용. AI(buildMoodPayload·checkCrisis·summarizeMood)에는 넣지 않는다.
           reason: String(m.reason ?? "").trim(),
+          activityId: String(s.activity?.activityId ?? ""),
         };
       })
       .filter((x): x is NonNullable<typeof x> => x !== null)
       .sort((a, b) => a.lessonNo - b.lessonNo || a.date.localeCompare(b.date));
+    const trend =
+      scope === "regular"
+        ? groupMoodByUnit(raw, session.activity?.portfolioSections ?? [], String(session.activity?.activityId ?? ""))
+        : raw.map((t) => ({ lessonNo: t.lessonNo, title: t.title, date: t.date, moodLabel: t.moodLabel, valence: t.valence, arousal: t.arousal, color: t.color, reason: t.reason }));
+    const regular = scope === "regular";
 
     if (trend.length === 0) {
       return ok({ trend: [], stats: null, summary: null });
     }
 
     /* ── 계산 기반 리포트 ── */
-    const count = trend.length;
-    const averageValence = Math.round((trend.reduce((s, t) => s + t.valence, 0) / count) * 10) / 10;
+    // 정보: 횟수·평균·가장 많이 고른 기분은 체크인 하나하나로, 좋았던 때·힘들었던 때는 묶음으로
+    const each = regular ? raw : trend;
+    const count = each.length;
+    const averageValence = Math.round((each.reduce((s, t) => s + t.valence, 0) / count) * 10) / 10;
 
     const freq = new Map<string, number>();
-    for (const t of trend) freq.set(t.moodLabel, (freq.get(t.moodLabel) ?? 0) + 1);
+    for (const t of each) freq.set(t.moodLabel, (freq.get(t.moodLabel) ?? 0) + 1);
     const topMood = [...freq.entries()].sort((a, b) => b[1] - a[1])[0] ?? null;
 
     const best = [...trend].sort((a, b) => b.valence - a.valence)[0];
@@ -91,6 +105,7 @@ export async function GET() {
 
     const point = (t: (typeof trend)[number]) => ({
       lessonNo: t.lessonNo,
+      ...("label" in t && t.label ? { label: t.label } : {}),
       moodLabel: t.moodLabel,
       valence: t.valence,
     });
@@ -114,21 +129,21 @@ export async function GET() {
     let summary: string | null = null;
 
     // 전송 직전 한 번 더 — 보낼 문자열(라벨·숫자뿐)에 위기 신호가 있으면 부르지 않는다.
-    if (checkCrisis(buildMoodPayload(points))) {
+    if (checkCrisis(buildMoodPayload(points, regular ? REGULAR_WORDING.unit : undefined))) {
       await logAiCall({
         studentId: me.studentId,
         lessonNo: session.lessonNo,
         feature: "mood_report_blocked",
       }).catch(() => undefined);
       await flagCareAlert(session.id, me.studentId).catch(() => undefined);
-      return ok({ trend, stats, summary: null });
+      return ok({ trend, stats, summary: null, ...(regular ? { span: REGULAR_WORDING.span } : {}) });
     }
 
     // 상한을 넘으면 AI 총평만 생략하고 계산 리포트는 그대로 준다(graceful).
     const underStudent = rateLimit(`moodreport:${me.studentId}`, PER_STUDENT, WINDOW_MS);
     const underDevice = underStudent && rateLimit(await deviceKey("moodreport"), PER_DEVICE, WINDOW_MS);
     if (underStudent && underDevice) {
-      summary = await summarizeMood(points);
+      summary = await summarizeMood(points, regular ? REGULAR_WORDING : undefined);
       await logAiCall({
         studentId: me.studentId,
         sessionId: session.id,
@@ -138,6 +153,6 @@ export async function GET() {
       }).catch(() => undefined);
     }
 
-    return ok({ trend, stats, summary });
+    return ok({ trend, stats, summary, ...(regular ? { span: REGULAR_WORDING.span } : {}) });
   });
 }

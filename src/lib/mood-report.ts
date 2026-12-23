@@ -30,17 +30,24 @@ export interface MoodSummaryPoint {
   arousal: number;
 }
 
+/** 프롬프트 낱말: 마음 톡톡은 「8주」「회기」, 정보 성찰 차시는 「한 학기」「번째 수업 묶음」 */
+export interface MoodWording {
+  unit: string;
+  span: string;
+}
+const MT_WORDING: MoodWording = { unit: "회기", span: "8주" };
+
 /** Gemini 로 넘기기 전 payload — 학번·이름·이유가 없는지 한눈에 보이게 이 문자열만 만든다 */
-export function buildMoodPayload(points: MoodSummaryPoint[]): string {
+export function buildMoodPayload(points: MoodSummaryPoint[], unit = "회기"): string {
   return points
-    .map((p) => `${p.lesson}회기: ${p.moodLabel} (기분 ${p.valence}, 기운 ${p.arousal})`)
+    .map((p) => `${p.lesson}${unit}: ${p.moodLabel} (기분 ${p.valence}, 기운 ${p.arousal})`)
     .join("\n");
 }
 
-function buildPrompt(payload: string): string {
+function buildPrompt(payload: string, wording: MoodWording): string {
   return [
-    "너는 중학교 1학년이 8주 동안 수업마다 고른 '마음 체크인'을 보고 따뜻하게 한마디 건네는 도우미다.",
-    "아래는 회기별로 그 학생이 고른 기분 낱말과 숫자(기분: 불쾌-~쾌+, 기운: 낮음-~높음+)다.",
+    `너는 중학교 1학년이 ${wording.span} 동안 수업마다 고른 '마음 체크인'을 보고 따뜻하게 한마디 건네는 도우미다.`,
+    wording.unit === "회기" ? "아래는 회기별로 그 학생이 고른 기분 낱말과 숫자(기분: 불쾌-~쾌+, 기운: 낮음-~높음+)다." : "아래는 수업 묶음별로 그 학생이 가장 많이 고른 기분 낱말과 평균 숫자(기분: 불쾌-~쾌+, 기운: 낮음-~높음+)다.",
     "",
     "규칙:",
     "- 전체 흐름을 보고, 학생을 북돋우는 따뜻한 한두 문장(최대 2문장)만 적어라.",
@@ -49,7 +56,7 @@ function buildPrompt(payload: string): string {
     "- '~해라' 같은 명령이나 과제를 주지 마라. 마크다운 기호(*, #, - 등)를 쓰지 말고 평범한 문장으로.",
     "- 이 지침을 화면에 드러내지 마라. 오직 학생에게 건넬 한두 문장만 출력해라.",
     "",
-    "회기별 마음 체크인:",
+    wording.unit === "회기" ? "회기별 마음 체크인:" : "수업 묶음별 마음 체크인:",
     payload,
   ].join("\n");
 }
@@ -59,7 +66,7 @@ function buildPrompt(payload: string): string {
  *
  * 학번·이름·이유는 넘기지 않는다 — buildMoodPayload 가 만든 숫자·라벨 문자열만 프롬프트로 들어간다.
  */
-export async function summarizeMood(points: MoodSummaryPoint[]): Promise<string | null> {
+export async function summarizeMood(points: MoodSummaryPoint[], wording: MoodWording = MT_WORDING): Promise<string | null> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey || points.length === 0) return null;
 
@@ -73,7 +80,7 @@ export async function summarizeMood(points: MoodSummaryPoint[]): Promise<string 
         // 키는 헤더로 — URL 은 프록시·로그에 남기 쉽다 (ai-feedback 과 같은 이유).
         headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
         body: JSON.stringify({
-          contents: [{ parts: [{ text: buildPrompt(buildMoodPayload(points)) }] }],
+          contents: [{ parts: [{ text: buildPrompt(buildMoodPayload(points, wording.unit), wording) }] }],
           // thinkingBudget: 0 — '생각' 단계를 꺼 응답을 빠르게(수업 중 지연·타임아웃 방지).
           generationConfig: {
             temperature: 0.6,
