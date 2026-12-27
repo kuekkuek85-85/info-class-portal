@@ -157,7 +157,7 @@ export function InfoDiaryView() {
           <span aria-hidden="true" className="absolute bottom-3 left-5 text-sm text-[#9fd3ee]">✧</span>
           <span aria-hidden="true" className="absolute bottom-4 right-4 text-base text-[#f6c96b]">✦</span>
           <p className="text-xs font-semibold tracking-wide text-ink/60">나의 마음 요정 카드</p>
-          <FairyPicture src={animal.image} emoji={animal.emoji} />
+          <FairyPicture src={animal.image} fallback={`/fairies/${animal.key}.webp`} emoji={animal.emoji} />
           <p className="mt-2 text-xl font-semibold leading-snug">{animal.fairy}</p>
           {animal.basis ? (
             <p className="mt-1 text-xs text-ink/60">✧ {animal.basis}</p>
@@ -273,10 +273,11 @@ function Bar({ label, value, color }: { label: string; value: number; color: str
   );
 }
 
-/** 미리 만든 요정 그림. 파일이 없으면 동물 기호로 */
-function FairyPicture({ src, emoji }: { src: string; emoji: string }) {
-  const [broken, setBroken] = useState(false);
-  if (broken) {
+/** 요정 그림. 나만의 카드 그림을 못 불러오면 기본 동물 그림, 그것도 없으면 동물 기호로 */
+function FairyPicture({ src, fallback, emoji }: { src: string; fallback: string; emoji: string }) {
+  const [tries, setTries] = useState(0);
+  const current = tries === 0 ? src : fallback;
+  if (tries >= 2 || (tries === 1 && fallback === src)) {
     return (
       <p className="mt-2 text-7xl leading-none" aria-hidden="true">
         {emoji}
@@ -285,6 +286,6 @@ function FairyPicture({ src, emoji }: { src: string; emoji: string }) {
   }
   return (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={src} alt="" onError={() => setBroken(true)} className="mx-auto mt-2 h-44 w-44 rounded-2xl object-cover" />
+    <img key={current} src={current} alt="" onError={() => setTries((n) => n + 1)} className="mx-auto mt-2 h-44 w-44 rounded-2xl object-cover" />
   );
 }

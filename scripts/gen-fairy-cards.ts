@@ -7,12 +7,15 @@
  *
  *   미리 보기(DB·public 안 씀):
  *     node --env-file=.env.local scripts/gen-fairy-cards.ts --class 2 --preview 3 <출력폴더>
- *   정식(그날 밤):
- *     node --env-file=.env.local scripts/gen-fairy-cards.ts --class 2 --write [--limit N]
+ *   정식은 두 단계 (그림이 배포된 뒤에만 DB 를 쓴다. 먼저 쓰면 배포 전까지 경로가 깨진다):
+ *     1) 그림:  node --env-file=.env.local scripts/gen-fairy-cards.ts --class 2 --images [--limit N]
+ *        > public/fairies/s/*.webp 커밋 > push > 배포 확인
+ *     2) DB:    node --env-file=.env.local scripts/gen-fairy-cards.ts --class 2 --db
+ *        (origin/main 에 그 그림이 있는 학생만 fairyCards 에 쓴다)
  *
  * - OpenAI 로 가는 것: 활동 값(값당 30자 이내, 걸러서)과 동물 그림뿐. 마음 이유·성찰·감정 글·학번·이름은 안 보낸다.
- * - 정식은 public/fairies/s/<무작위ID>.webp 에 쓰고, fairyCards/{학번} 에 ID·소품·근거를 둔다.
- * - 이미 카드가 있고 그림 파일도 있는 학생은 건너뛴다 (--force 로 다시).
+ * - 그림 단계는 public/fairies/s/<무작위ID>.webp 와 _workspace/fairy-cards/class-N.json(학번 > 카드, 깃 제외)을 쓴다.
+ * - DB 단계는 그 목록을 fairyCards/{학번} 에 쓴다. 이미 그림이 있는 학생은 그림 단계에서 건너뛴다 (--force 로 다시).
  * - 출력에 학번·이름을 찍지 않는다 (순번만).
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -33,11 +36,15 @@ const arg = (name: string) => {
 const CLASS = Number(arg("--class"));
 const PREVIEW = arg("--preview") ? Number(arg("--preview")) : 0;
 const PREVIEW_DIR = PREVIEW ? process.argv[process.argv.indexOf("--preview") + 2] : "";
-const WRITE = process.argv.includes("--write");
+const IMAGES = process.argv.includes("--images");
+const DB_ONLY = process.argv.includes("--db");
 const FORCE = process.argv.includes("--force");
 const LIMIT = Number(arg("--limit") ?? 999);
 if (![1, 2, 3, 4].includes(CLASS)) throw new Error("--class 1~4 를 주세요");
-if (!WRITE && !PREVIEW) throw new Error("--preview N <폴더> 또는 --write 를 주세요");
+if (!IMAGES && !DB_ONLY && !PREVIEW) throw new Error("--preview N <폴더>, --images, --db 중 하나를 주세요");
+/** 그림 단계 결과(학번 > 카드). 공개 폴더가 아닌 _workspace(깃 제외)에 둔다 */
+const MANIFEST = path.join(process.cwd(), "_workspace", "fairy-cards", `class-${CLASS}.json`);
+const readManifest = (): Record<string, FairyCard> => (existsSync(MANIFEST) ? JSON.parse(readFileSync(MANIFEST, "utf8")) : {});
 if (PREVIEW && !PREVIEW_DIR) throw new Error("--preview N 다음에 출력 폴더를 주세요");
 
 const env = (k: string) => {
@@ -160,6 +167,27 @@ async function draw(animal: string, en: string[]): Promise<Buffer> {
   return Buffer.from(b64, "base64");
 }
 
+// DB 단계: 그림이 origin/main 에 올라간 학생만 쓴다
+if (DB_ONLY) {
+  const { execSync } = await import("node:child_process");
+  execSync("git fetch -q origin main");
+  const cards = readManifest();
+  let written = 0;
+  let missing = 0;
+  for (const [studentId, card] of Object.entries(cards)) {
+    try {
+      execSync(`git cat-file -e origin/main:public${card.image}`, { stdio: "ignore" });
+    } catch {
+      missing += 1;
+      continue;
+    }
+    await db.collection("fairyCards").doc(studentId).set(card);
+    written += 1;
+  }
+  console.log(`${CLASS}반 fairyCards ${written}건 씀, 아직 push 안 된 그림 ${missing}건은 건너뜀`);
+  process.exit(0);
+}
+
 // 대상 고르기
 let targets = ids;
 if (PREVIEW) {
@@ -168,21 +196,20 @@ if (PREVIEW) {
   mkdirSync(PREVIEW_DIR, { recursive: true });
 } else {
   mkdirSync(path.join(PUB, "s"), { recursive: true });
+  mkdirSync(path.dirname(MANIFEST), { recursive: true });
 }
 targets = targets.slice(0, LIMIT);
 console.log(`${CLASS}반 대상 ${targets.length}명 (기준일 ${today})`);
 
+const manifest = readManifest();
 let n = 0;
 async function one(studentId: string) {
   const no = ++n;
   try {
-    const ref = db.collection("fairyCards").doc(studentId);
-    if (WRITE && !FORCE) {
-      const old = (await ref.get()).data() as FairyCard | undefined;
-      if (old && existsSync(path.join(process.cwd(), "public", old.image))) {
-        console.log(`#${no} 건너뜀 (이미 있음)`);
-        return;
-      }
+    const old = manifest[studentId];
+    if (IMAGES && !FORCE && old && existsSync(path.join(process.cwd(), "public", old.image))) {
+      console.log(`#${no} 건너뜀 (이미 있음)`);
+      return;
     }
     const acts = activityValues(studentId);
     const animal = await animalOf(studentId);
@@ -204,9 +231,9 @@ async function one(studentId: string) {
     }
     const id = randomCardId();
     writeFileSync(path.join(PUB, "s", `${id}.webp`), img);
-    const card: FairyCard = { id, animal, props: props.map((p) => p.ko), basis, image: `/fairies/s/${id}.webp`, createdAt: Date.now() };
-    await ref.set(card);
-    console.log(`#${no} ${animal} | 소품 ${card.props.join(", ")}`);
+    manifest[studentId] = { id, animal, props: props.map((p) => p.ko), basis, image: `/fairies/s/${id}.webp`, createdAt: Date.now() };
+    writeFileSync(MANIFEST, JSON.stringify(manifest, null, 1));
+    console.log(`#${no} ${animal} | 소품 ${manifest[studentId].props.join(", ")}`);
   } catch (e) {
     console.error(`#${no} 실패: ${(e as Error).message}`);
   }
@@ -214,4 +241,5 @@ async function one(studentId: string) {
 
 // 3명씩 동시에
 for (let i = 0; i < targets.length; i += 3) await Promise.all(targets.slice(i, i + 3).map(one));
+if (IMAGES) console.log(`다음: public/fairies/s 커밋 > push > 배포 확인 > --class ${CLASS} --db`);
 process.exit(0);
