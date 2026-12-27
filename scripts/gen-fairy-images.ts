@@ -6,6 +6,7 @@
  * - 이미 있는 파일은 건너뛴다 (비용 아끼기). 다시 뽑으려면 그 파일을 지우고 돌린다.
  * - 키: .env.local 의 OPENAI_API_KEY. 값은 출력하지 않는다.
  *
+ * 결과: public/fairies/<동물>.webp
  * 사용: node --env-file=.env.local scripts/gen-fairy-images.ts [동물키 ...]
  *   (동물키를 주면 그것만, 없으면 11종 모두)
  */
@@ -13,7 +14,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 const OUT = path.join(process.cwd(), "public", "fairies");
-const MODEL = process.env.OPENAI_IMAGE_MODEL ?? "gpt-image-1";
+const MODEL = process.env.OPENAI_IMAGE_MODEL ?? "gpt-image-2";
 
 const ANIMALS: Record<string, string> = {
   chick: "a baby chick",
@@ -44,7 +45,7 @@ async function main() {
   const keys = only.length ? only.filter((k) => k in ANIMALS) : Object.keys(ANIMALS);
 
   for (const k of keys) {
-    const file = path.join(OUT, `${k}.png`);
+    const file = path.join(OUT, `${k}.webp`);
     if (existsSync(file)) {
       console.log(`건너뜀 ${k} (이미 있음)`);
       continue;
@@ -53,7 +54,8 @@ async function main() {
     const res = await fetch("https://api.openai.com/v1/images/generations", {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: MODEL, prompt, size: "1024x1024", n: 1 }),
+      // 휴대폰에서 열리니 webp 로 작게 (한 장 300KB 이하 목표)
+      body: JSON.stringify({ model: MODEL, prompt, size: "1024x1024", n: 1, quality: "medium", output_format: "webp", output_compression: 80 }),
     });
     const json = (await res.json()) as { data?: { b64_json?: string }[]; error?: { message?: string } };
     const b64 = json.data?.[0]?.b64_json;
@@ -62,7 +64,7 @@ async function main() {
       continue;
     }
     writeFileSync(file, Buffer.from(b64, "base64"));
-    console.log(`만듦 ${k} -> public/fairies/${k}.png`);
+    console.log(`만듦 ${k} -> public/fairies/${k}.webp`);
   }
 }
 

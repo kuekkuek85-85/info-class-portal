@@ -345,17 +345,17 @@ export interface MoodAnimal {
 }
 
 export const ANIMALS: Record<string, MoodAnimal> = {
-  chick: { key: "chick", emoji: "🐥", fairy: "새싹두근 병아리요정", image: "/fairies/chick.png", name: "병아리", nickname: "이제 막 첫발을 뗀 병아리", cheer: "시작한 것만으로도 멋져요. 다음 장이 더 기대돼요." },
-  butterfly: { key: "butterfly", emoji: "🦋", fairy: "활짝날개 나비요정", image: "/fairies/butterfly.png", name: "나비", nickname: "애벌레에서 날아오른 나비", cheer: "한 학기 동안 마음이 활짝 피었어요. 그 날개로 더 멀리 가요." },
-  squirrel: { key: "squirrel", emoji: "🐿️", fairy: "통통반짝 다람쥐요정", image: "/fairies/squirrel.png", name: "다람쥐", nickname: "통통 튀는 다람쥐", cheer: "여러 마음을 다 겪어 본 만큼 마음 근육이 단단해졌어요." },
-  cat: { key: "cat", emoji: "🐱", fairy: "사르르섬세 고양이요정", image: "/fairies/cat.png", name: "고양이", nickname: "마음결이 섬세한 고양이", cheer: "작은 변화도 알아채는 힘은 큰 장점이에요." },
-  dolphin: { key: "dolphin", emoji: "🐬", fairy: "찰랑신나 돌고래요정", image: "/fairies/dolphin.png", name: "돌고래", nickname: "신나게 헤엄친 돌고래", cheer: "그 밝은 에너지가 우리 반을 즐겁게 했어요." },
-  panda: { key: "panda", emoji: "🐼", fairy: "말랑다정 판다요정", image: "/fairies/panda.png", name: "판다", nickname: "느긋하고 다정한 판다", cheer: "편안한 마음으로 끝까지 해낸 것이 멋져요." },
-  puppy: { key: "puppy", emoji: "🐶", fairy: "킁킁궁금 강아지요정", image: "/fairies/puppy.png", name: "강아지", nickname: "호기심 많은 강아지", cheer: "궁금한 마음이 늘 앞으로 이끌었어요. 계속 킁킁 찾아봐요." },
-  turtle: { key: "turtle", emoji: "🐢", fairy: "반짝꾸준 거북요정", image: "/fairies/turtle.png", name: "거북", nickname: "꾸준한 거북", cheer: "흔들리지 않고 한 걸음씩, 그게 가장 큰 힘이에요." },
-  koala: { key: "koala", emoji: "🐨", fairy: "포근차분 코알라요정", image: "/fairies/koala.png", name: "코알라", nickname: "차분한 코알라", cheer: "조용하지만 단단하게 자기 자리를 지켰어요." },
-  lion: { key: "lion", emoji: "🦁", fairy: "씩씩용기 꼬마사자요정", image: "/fairies/lion.png", name: "사자", nickname: "힘든 날에도 나아간 꼬마 사자", cheer: "어려운 날에도 다시 일어선 용기가 빛나요." },
-  hedgehog: { key: "hedgehog", emoji: "🦔", fairy: "보슬보슬 고슴도치요정", image: "/fairies/hedgehog.png", name: "고슴도치", nickname: "조용히 버텨 낸 고슴도치", cheer: "힘든 날에도 끝까지 함께해 줘서 고마워요. 정말 잘했어요." },
+  chick: { key: "chick", emoji: "🐥", fairy: "새싹두근 병아리요정", image: "/fairies/chick.webp", name: "병아리", nickname: "이제 막 첫발을 뗀 병아리", cheer: "시작한 것만으로도 멋져요. 다음 장이 더 기대돼요." },
+  butterfly: { key: "butterfly", emoji: "🦋", fairy: "활짝날개 나비요정", image: "/fairies/butterfly.webp", name: "나비", nickname: "애벌레에서 날아오른 나비", cheer: "한 학기 동안 마음이 활짝 피었어요. 그 날개로 더 멀리 가요." },
+  squirrel: { key: "squirrel", emoji: "🐿️", fairy: "통통반짝 다람쥐요정", image: "/fairies/squirrel.webp", name: "다람쥐", nickname: "통통 튀는 다람쥐", cheer: "여러 마음을 다 겪어 본 만큼 마음 근육이 단단해졌어요." },
+  cat: { key: "cat", emoji: "🐱", fairy: "사르르섬세 고양이요정", image: "/fairies/cat.webp", name: "고양이", nickname: "마음결이 섬세한 고양이", cheer: "작은 변화도 알아채는 힘은 큰 장점이에요." },
+  dolphin: { key: "dolphin", emoji: "🐬", fairy: "찰랑신나 돌고래요정", image: "/fairies/dolphin.webp", name: "돌고래", nickname: "신나게 헤엄친 돌고래", cheer: "그 밝은 에너지가 우리 반을 즐겁게 했어요." },
+  panda: { key: "panda", emoji: "🐼", fairy: "말랑다정 판다요정", image: "/fairies/panda.webp", name: "판다", nickname: "느긋하고 다정한 판다", cheer: "편안한 마음으로 끝까지 해낸 것이 멋져요." },
+  puppy: { key: "puppy", emoji: "🐶", fairy: "킁킁궁금 강아지요정", image: "/fairies/puppy.webp", name: "강아지", nickname: "호기심 많은 강아지", cheer: "궁금한 마음이 늘 앞으로 이끌었어요. 계속 킁킁 찾아봐요." },
+  turtle: { key: "turtle", emoji: "🐢", fairy: "반짝꾸준 거북요정", image: "/fairies/turtle.webp", name: "거북", nickname: "꾸준한 거북", cheer: "흔들리지 않고 한 걸음씩, 그게 가장 큰 힘이에요." },
+  koala: { key: "koala", emoji: "🐨", fairy: "포근차분 코알라요정", image: "/fairies/koala.webp", name: "코알라", nickname: "차분한 코알라", cheer: "조용하지만 단단하게 자기 자리를 지켰어요." },
+  lion: { key: "lion", emoji: "🦁", fairy: "씩씩용기 꼬마사자요정", image: "/fairies/lion.webp", name: "사자", nickname: "힘든 날에도 나아간 꼬마 사자", cheer: "어려운 날에도 다시 일어선 용기가 빛나요." },
+  hedgehog: { key: "hedgehog", emoji: "🦔", fairy: "보슬보슬 고슴도치요정", image: "/fairies/hedgehog.webp", name: "고슴도치", nickname: "조용히 버텨 낸 고슴도치", cheer: "힘든 날에도 끝까지 함께해 줘서 고마워요. 정말 잘했어요." },
 };
 
 /** 동물 고르는 규칙표 (위에서부터 처음 맞는 것). 보고·화면 설명에 그대로 쓴다 */
