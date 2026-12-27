@@ -2,7 +2,7 @@
  * 44차 「나의 정보 일기」 계획 등록 + 두 수업(1-2 12/29 2교시, 1-1 12/30 5교시)에 반영 (내용은 lesson43d-plan.ts).
  * 수업이 scheduled 이고 출석이 0건일 때만 쓴다.
  *
- *   node --env-file=.env.local scripts/seed-lesson43d.ts <백업파일> [--write]
+ *   node --env-file=.env.local scripts/seed-lesson43d.ts <백업파일> [--write] [--only 수업ID,수업ID]
  *
  * 기본은 미리 보기. --write 일 때만 쓴다. 쓰기 전에 문서를 백업하고 lastUpdateTime 조건을 건다.
  * 수업의 status·phase·코드·출석은 건드리지 않는다 (제목·단계·활동 내용만).
@@ -28,7 +28,11 @@ if (/[\u2013\u2014]/.test(JSON.stringify(PLAN_43D))) throw new Error("긴 대쉬
 
 const plans = await db.collection("lessonPlans").where("lessonNo", "==", PLAN_43D.lessonNo).get();
 const mine = plans.docs.find((d) => (d.data() as { variant?: string }).variant === "diary");
-const sessions = await Promise.all(SESSIONS_43D.map((id) => db.collection("classSessions").doc(id).get()));
+// --only 아이디,아이디 : 그 수업만 (이미 반영한 수업은 다시 쓰지 않게)
+const onlyArg = process.argv[process.argv.indexOf("--only") + 1];
+const targetIds = process.argv.includes("--only") ? onlyArg.split(",").filter((id) => SESSIONS_43D.includes(id)) : SESSIONS_43D;
+if (targetIds.length === 0) throw new Error("--only 의 수업이 SESSIONS_43D 에 없습니다");
+const sessions = await Promise.all(targetIds.map((id) => db.collection("classSessions").doc(id).get()));
 
 const backup: Record<string, unknown> = {};
 for (const s of [...(mine ? [mine] : []), ...sessions]) {
