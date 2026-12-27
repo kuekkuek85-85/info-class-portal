@@ -1915,6 +1915,8 @@ export interface ActivityContent {
    * 그 단계에서는 그 묶음의 산출물만 보인다. 적은 단계만 교사 단추에 뜬다.
    */
   portfolioSteps?: Partial<Record<LessonPhase, string>>;
+  /** 마음일기(mooddiary) 단계에 「나의 정보 일기」를 띄운다 (정보 12/28). moodReport 도 함께 켠다 */
+  infoDiary?: boolean;
   /**
    * 마음일기(마음 체크인 리포트) 단계를 연다 — 마음 톡톡 8회기(마지막).
    *

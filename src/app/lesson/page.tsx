@@ -10,6 +10,7 @@ import { DonePortal } from "@/components/done-portal";
 import { DrawBoard } from "@/components/draw-board";
 import { GalleryView } from "@/components/gallery-view";
 import { MoodPicker } from "@/components/mood-picker";
+import { InfoDiaryView } from "@/components/info-diary-view";
 import { MoodReportView } from "@/components/mood-report-view";
 import { PortfolioView } from "@/components/portfolio-view";
 import { QuizView, type QuizState } from "@/components/quiz-view";
@@ -86,6 +87,8 @@ export interface ActivityInfo {
     drawSkipPlace?: boolean;
   /** 마음일기(마음 체크인 리포트)를 mooddiary 단계에 띄운다 (8회기) */
   moodReport?: boolean;
+  /** mooddiary 단계에 마음일기 대신 「나의 정보 일기」 (정보 12/28) */
+  infoDiary?: boolean;
   /** 활동지를 그리기 앞에 두는가. 안 오면 그리기가 앞 (지금까지의 차시) */
   worksheetFirst?: boolean;
   /** 그리기 첫 화면(장소 고르기) 문구. 비면 기본값 */
@@ -1768,9 +1771,8 @@ export default function LessonPage() {
           리포트를 읽기 전용으로 띄운다(/api/student/mood-report → MoodReportView). 본인 것만 —
           친구에게 안 나가고, AI 총평은 기분 라벨·숫자만 보고 쓴 것(학번·이름·이유 비전송).
         */}
-        {!showDone && !inPresentation && viewPhase === "mooddiary" && session.activity?.moodReport && (
-          <MoodReportView />
-        )}
+        {!showDone && !inPresentation && viewPhase === "mooddiary" && session.activity?.moodReport &&
+          (session.activity.infoDiary ? <InfoDiaryView /> : <MoodReportView />)}
 
         {!showDone && !inPresentation && STEP_PHASES.includes(viewPhase) && !(quiz && viewPhase === phase) &&
           (session.activity && artifact && stepQuestions.length > 0 ? (

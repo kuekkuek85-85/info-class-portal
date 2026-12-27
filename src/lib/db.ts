@@ -1841,6 +1841,11 @@ export async function listMoodEntriesByStudent(studentId: string): Promise<MoodE
  * 나눠 부른다. **반 번호가 아니라 학번으로 묶는다**: 선택과목은 데이터 통 classNo 를
  * 정규수업과 나눠 쓰므로, classNo 로 읽으면 다른 분반 기록이 섞인다.
  */
+/** 한 반의 마음 체크인 전부 (정보 일기 「우리 반 친구들의 마음」 집계용. 라벨만 세어 숫자로 내보낸다) */
+export async function listMoodEntriesByClass(classNo: number): Promise<MoodEntry[]> {
+  return collectAll<MoodEntry>(db().collection(COLLECTIONS.moodEntries).where("classNo", "==", classNo));
+}
+
 export async function listMoodEntriesByStudents(studentIds: string[]): Promise<MoodEntry[]> {
   const unique = [...new Set(studentIds)].filter(Boolean);
   const out: MoodEntry[] = [];
