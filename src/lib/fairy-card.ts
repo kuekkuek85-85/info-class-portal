@@ -55,7 +55,12 @@ export function cleanActivityValue(raw: unknown, isCrisis: (t: string) => boolea
 
 /** 디지털 윤리 사례처럼 상표가 들어간 선택형 이름은 일반 말로 바꿔 둔다 */
 export function genericCase(v: string): string {
-  return v.replace(/카카오톡|카톡/g, "단체 대화방");
+  // 사이버폭력 사례 이름이 소품으로 그려지지 않게 (데이터 "셔틀" > 우주선 같은 엉뚱한 소품) 지키는 쪽 말로 바꾼다
+  return v
+    .replace(/카카오톡|카톡/g, "단체 대화방")
+    .replace(/데이터\s*셔틀/g, "내 데이터 지키기")
+    .replace(/신상\s*유출/g, "개인정보 지키기")
+    .replace(/단체 대화방\s*감옥/g, "단체 대화방 예절");
 }
 
 /** 받침 있나 */

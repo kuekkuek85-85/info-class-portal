@@ -20,7 +20,8 @@ test("활동 값: 캐릭터·상표, 가족·친구 이름, 장난, 위기 표�
 test("선택형은 번호와 설명을 떼고, 상표는 일반 말로", () => {
   assert.equal(cleanActivityValue("③ 신상 유출 \u2014 내 사진이 퍼졌다", checkCrisis), "신상 유출");
   assert.equal(cleanActivityValue("끝없는 계단 - 방향을 바꿔 가며", checkCrisis), "끝없는 계단");
-  assert.equal(genericCase("카카오톡 감옥"), "단체 대화방 감옥");
+  assert.equal(genericCase("카카오톡 감옥"), "단체 대화방 예절");
+  assert.equal(genericCase("데이터 셔틀"), "내 데이터 지키기");
 });
 
 test("소품 문구: 받침에 맞는 조사", () => {
