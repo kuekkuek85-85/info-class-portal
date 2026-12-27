@@ -18,7 +18,7 @@
  * - DB 단계는 그 목록을 fairyCards/{학번} 에 쓴다. 이미 그림이 있는 학생은 그림 단계에서 건너뛴다 (--force 로 다시).
  * - 출력에 학번·이름을 찍지 않는다 (순번만).
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { cert, initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
@@ -39,6 +39,8 @@ const PREVIEW_DIR = PREVIEW ? process.argv[process.argv.indexOf("--preview") + 2
 const IMAGES = process.argv.includes("--images");
 const DB_ONLY = process.argv.includes("--db");
 const FORCE = process.argv.includes("--force");
+/** 한 장만 다시 그리기: --redo <카드ID> (학번 대신 무작위 카드 ID 로 고른다) */
+const REDO = arg("--redo");
 const LIMIT = Number(arg("--limit") ?? 999);
 if (![1, 2, 3, 4].includes(CLASS)) throw new Error("--class 1~4 를 주세요");
 if (!IMAGES && !DB_ONLY && !PREVIEW) throw new Error("--preview N <폴더>, --images, --db 중 하나를 주세요");
@@ -72,8 +74,12 @@ const SOURCES: [string, string, string, string?][] = [
 const diarySessionId = SESSIONS_43D.find((id) => id.endsWith(`__${CLASS}`));
 const diarySession = diarySessionId ? ((await db.collection("classSessions").doc(diarySessionId).get()).data() as any) : null;
 const today = diarySession?.date ?? new Date().toISOString().slice(0, 10);
-const sections = diarySession?.activity?.portfolioSections ?? [];
 const sessions = new Map((await db.collection("classSessions").get()).docs.map((d) => [d.id, { id: d.id, ...(d.data() as any) }]));
+// 일기 차시가 없는 반(1-3·1-4)은 그 반의 가장 최근 돌아보기 묶음 이름표를 쓴다 (동물 계산이 묶음에 기대므로)
+const sections =
+  diarySession?.activity?.portfolioSections ??
+  [...sessions.values()].filter((s) => Number(s.classNo) === CLASS && !s.groupKey && !s.rehearsal && s.activity?.portfolioSections?.length).sort((a, b) => String(b.date).localeCompare(String(a.date)))[0]?.activity?.portfolioSections ??
+  [];
 const inScope = (s: any) => Boolean(s && !s.groupKey && !s.rehearsal && Number(s.classNo) >= 1 && (s.date ?? "") <= today);
 
 // 같은 반 학생 (1~29번) + 이름 (친구 이름이 든 값을 빼려고만 쓴다)
@@ -190,6 +196,11 @@ if (DB_ONLY) {
 
 // 대상 고르기
 let targets = ids;
+if (REDO) {
+  const hit = Object.entries(readManifest()).find(([, c]) => c.id === REDO);
+  if (!hit) throw new Error("그 카드 ID 가 목록에 없습니다");
+  targets = [hit[0]];
+}
 if (PREVIEW) {
   // 활동 값이 3개 이상인 학생 중 무작위
   targets = ids.filter((id) => activityValues(id).length >= 3).sort(() => Math.random() - 0.5).slice(0, PREVIEW);
@@ -207,7 +218,7 @@ async function one(studentId: string) {
   const no = ++n;
   try {
     const old = manifest[studentId];
-    if (IMAGES && !FORCE && old && existsSync(path.join(process.cwd(), "public", old.image))) {
+    if (IMAGES && !FORCE && !REDO && old && existsSync(path.join(process.cwd(), "public", old.image))) {
       console.log(`#${no} 건너뜀 (이미 있음)`);
       return;
     }
@@ -229,11 +240,12 @@ async function one(studentId: string) {
       console.log(`#${no} ${animal} | 소품 ${props.map((p) => p.ko).join(", ")} | 근거 ${basis} | 보낸 활동 ${acts.map((a) => a.source).join(", ")}`);
       return;
     }
+    if (old && REDO) rmSync(path.join(process.cwd(), "public", old.image), { force: true });
     const id = randomCardId();
     writeFileSync(path.join(PUB, "s", `${id}.webp`), img);
     manifest[studentId] = { id, animal, props: props.map((p) => p.ko), basis, image: `/fairies/s/${id}.webp`, createdAt: Date.now() };
     writeFileSync(MANIFEST, JSON.stringify(manifest, null, 1));
-    console.log(`#${no} ${animal} | 소품 ${manifest[studentId].props.join(", ")}`);
+    console.log(`#${no} ${animal} | 소품 ${manifest[studentId].props.join(", ")} | 근거 ${basis} | 카드 ${id}`);
   } catch (e) {
     console.error(`#${no} 실패: ${(e as Error).message}`);
   }
