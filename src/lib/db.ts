@@ -95,6 +95,8 @@ export const COLLECTIONS = {
   enrollments: "enrollments",
   /** AI 호출 기록. 무엇을 물었는지는 안 남기고 누가·언제·무엇 때문에 불렀는지만 남긴다 */
   aiCallLogs: "aiCallLogs",
+  /** 나만의 마음 요정 카드 (정보 나의 정보 일기). 문서 ID = 학번. 무작위 그림 ID 와 소품만, 학생 본인에게만 내려간다 */
+  fairyCards: "fairyCards",
   /** 교사 AI 조교 대화방. 문서 ID = 교사 uid. 한 교사의 방 목록을 통째로 담는다 */
   assistantChats: "assistantChats",
   /**
@@ -1842,6 +1844,12 @@ export async function listMoodEntriesByStudent(studentId: string): Promise<MoodE
  * 정규수업과 나눠 쓰므로, classNo 로 읽으면 다른 분반 기록이 섞인다.
  */
 /** 한 반의 마음 체크인 전부 (정보 일기 「우리 반 친구들의 마음」 집계용. 라벨만 세어 숫자로 내보낸다) */
+/** 나만의 마음 요정 카드 (없으면 null). 본인 학번으로만 읽는다 */
+export async function getFairyCard(studentId: string): Promise<import("./fairy-card").FairyCard | null> {
+  const snap = await db().collection(COLLECTIONS.fairyCards).doc(studentId).get();
+  return snap.exists ? (snap.data() as import("./fairy-card").FairyCard) : null;
+}
+
 export async function listMoodEntriesByClass(classNo: number): Promise<MoodEntry[]> {
   return collectAll<MoodEntry>(db().collection(COLLECTIONS.moodEntries).where("classNo", "==", classNo));
 }

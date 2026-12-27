@@ -56,25 +56,8 @@ export interface EmotionGuess {
  * 놓치는 표현이 반드시 있다. 이 목록은 교사를 대신하는 장치가 아니라, 명백한 신호가
  * 그대로 외부로 나가는 것만 막는 최소한의 문턱이다.
  */
-const CRISIS_PATTERNS: readonly RegExp[] = [
-  /죽고\s*싶/,
-  /죽어\s*버리/,
-  /자살/,
-  /자해/,
-  /살기\s*싫/,
-  /살고\s*싶지\s*않/,
-  /사라지고\s*싶/,
-  /없어지고\s*싶/,
-  /태어나지\s*말/,
-  /뛰어내리/,
-  /목을?\s*매/,
-  /손목\s*긋/,
-];
-
-export function checkCrisis(text: string): boolean {
-  const flat = text.replace(/\s+/g, " ");
-  return CRISIS_PATTERNS.some((pattern) => pattern.test(flat));
-}
+// 패턴 목록은 crisis.ts 로 옮겼다 (node 스크립트도 쓰게). 뜻은 위 설명 그대로
+export { checkCrisis } from "./crisis";
 
 const QUADRANTS: readonly string[] = ["red", "yellow", "blue", "green"];
 

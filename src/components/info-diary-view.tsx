@@ -158,7 +158,10 @@ export function InfoDiaryView() {
           <span aria-hidden="true" className="absolute bottom-4 right-4 text-base text-[#f6c96b]">✦</span>
           <p className="text-xs font-semibold tracking-wide text-ink/60">나의 마음 요정 카드</p>
           <FairyPicture src={animal.image} emoji={animal.emoji} />
-          <p className="mt-2 text-xl font-semibold">{animal.fairy}</p>
+          <p className="mt-2 text-xl font-semibold leading-snug">{animal.fairy}</p>
+          {animal.basis ? (
+            <p className="mt-1 text-xs text-ink/60">✧ {animal.basis}</p>
+          ) : null}
           <p className="text-sm text-ink/70">{animal.nickname}</p>
           <div className="mt-3 flex flex-col gap-1.5 text-left">
             <Bar label="밝음" value={power.bright} color="#f6b8cf" />

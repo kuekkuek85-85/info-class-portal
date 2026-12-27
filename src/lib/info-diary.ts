@@ -342,6 +342,8 @@ export interface MoodAnimal {
   name: string;
   nickname: string;
   cheer: string;
+  /** 나만의 요정 카드 소품의 근거 한 줄 (fairy-card.ts, 본인만 봄) */
+  basis?: string;
 }
 
 export const ANIMALS: Record<string, MoodAnimal> = {

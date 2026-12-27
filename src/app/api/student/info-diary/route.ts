@@ -1,5 +1,6 @@
 import { fail, guard, ok } from "@/lib/api";
 import {
+  getFairyCard,
   getSession,
   listAllSessions,
   listMoodEntriesByClass,
@@ -7,7 +8,9 @@ import {
   listReflectionsByStudent,
 } from "@/lib/db";
 import { checkCrisis } from "@/lib/emotion-lens";
+import { propPhrase } from "@/lib/fairy-card";
 import {
+  ANIMALS,
   animalDistribution,
   buildDiary,
   distinctName,
@@ -39,11 +42,12 @@ export async function GET() {
     const current = await getSession(me.sessionId);
     if (!current) return fail("session_expired");
 
-    const [moods, reflections, sessions, classMoods] = await Promise.all([
+    const [moods, reflections, sessions, classMoods, card] = await Promise.all([
       listMoodEntriesByStudent(me.studentId),
       listReflectionsByStudent(me.studentId),
       listAllSessions(),
       listMoodEntriesByClass(Number(me.classNo)),
+      getFairyCard(me.studentId).catch(() => null),
     ]);
     const sections = current.activity?.portfolioSections ?? [];
     const today = current.date ?? "";
@@ -147,8 +151,21 @@ export async function GET() {
       const sorted = [...list].sort((a, b) => a.date.localeCompare(b.date));
       names.set(id, fairyName(sorted, pickAnimal(moodStats(sorted))));
     }
+    // 나만의 요정 카드(내 활동 소품 그림)가 있으면 그 그림의 동물로 맞춘다. 그린 뒤 체크인이 늘어 동물이 바뀌어도 그림과 이름이 어긋나지 않게
+    let basis = "";
+    if (card && ANIMALS[card.animal] && card.image) {
+      const a = ANIMALS[card.animal];
+      const myMoods = diary.units.flatMap((u) => u.lines).filter((l) => l.mood).sort((x, y) => x.date.localeCompare(y.date)).map((l) => l.mood!);
+      diary.animal = { ...diary.animal, ...a, image: card.image, fairy: fairyName(myMoods, card.animal) };
+      basis = String(card.basis ?? "");
+    }
     names.set(me.studentId, diary.animal.fairy);
     diary.animal.fairy = distinctName(me.studentId, names);
+    if (card && ANIMALS[card.animal] && card.image) {
+      const phrase = propPhrase(card.props ?? []);
+      if (phrase) diary.animal.fairy = `${phrase} ${diary.animal.fairy}`;
+    }
+    diary.animal = { ...diary.animal, basis };
     return ok({ diary, name: String(me.name ?? "") });
   });
 }
