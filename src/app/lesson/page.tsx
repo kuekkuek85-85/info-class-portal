@@ -89,6 +89,8 @@ export interface ActivityInfo {
   moodReport?: boolean;
   /** mooddiary 단계에 마음일기 대신 「나의 정보 일기」 (정보 12/28) */
   infoDiary?: boolean;
+  /** 성찰 단계 위 「선생님이 보내는 편지」 (정보 12/28) */
+  teacherLetter?: string;
   /** 활동지를 그리기 앞에 두는가. 안 오면 그리기가 앞 (지금까지의 차시) */
   worksheetFirst?: boolean;
   /** 그리기 첫 화면(장소 고르기) 문구. 비면 기본값 */
@@ -2133,12 +2135,30 @@ export default function LessonPage() {
 
         {viewPhase === "reflection" && !(rewardUnlocked && session.rewardGame) && (
           <section className="flex flex-col gap-6">
+            {/* 선생님이 보내는 편지 (정보 12/28 마지막 한마디). 문구는 데이터(activity.teacherLetter) */}
+            {session.activity?.teacherLetter ? (
+              <>
+                <div
+                  className="relative overflow-hidden rounded-3xl px-5 py-5"
+                  style={{ background: "linear-gradient(165deg,#fdeef4,#efe9fd 60%,#e6f3fb)" }}
+                >
+                  <span aria-hidden="true" className="absolute right-4 top-3 text-sm opacity-60">✦ ☁</span>
+                  <p className="text-sm font-semibold text-ink/70">선생님이 보내는 편지</p>
+                  <p className="mt-2 whitespace-pre-line text-[16px] leading-relaxed">{session.activity.teacherLetter}</p>
+                </div>
+                <div>
+                  <h2 className="t-headline">{session.phaseLabels?.reflection ?? "마지막 한마디"}</h2>
+                  <p className="t-body mt-1">쓰고 싶은 칸만 적어도 괜찮아요.</p>
+                </div>
+              </>
+            ) : (
             <div>
               <h2 className="t-display">오늘의 성찰</h2>
               <p className="t-body mt-2">
                 {total}개 질문에 모두 답해 주세요. ({answered}/{total} 작성)
               </p>
             </div>
+            )}
 
             {/*
               차시가 정한 그림이 있으면 문항 위에 읽기 전용으로 붙인다 (9차시 실천 수칙).

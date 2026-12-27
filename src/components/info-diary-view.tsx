@@ -2,36 +2,46 @@
 
 import { useEffect, useState } from "react";
 
-import { dateWords, diarySentence, moodWeather, type InfoDiary, type DiaryLine } from "@/lib/info-diary";
+import { comfortLine, dateWords, diarySentence, moodWeather, type InfoDiary, type DiaryLine } from "@/lib/info-diary";
 
 /**
- * 「나의 정보 일기」 (정보 12/28). 본인 마음 체크인·성찰을 차시마다 일기 한 칸으로, 위에 쌓인 양·마음 동물·배지·인사이트,
- * 우리 반 친구들의 마음(라벨 집계 숫자만)을 보여 준다. 읽기 전용. 휴대폰 기준.
- * 이유·성찰은 학생이 쓴 원문 그대로 (AI 로 다시 쓰지 않음). AI 총평은 마음일기 라우트(라벨·숫자만)에서 받는다.
+ * 「나의 정보 일기」 (정보 12/28, 1-1·1-2 사실상 마지막 수업).
+ * 교사: 조금 감성적으로, 말랑말랑하게, 몽글몽글하게 마무리하고 싶다. 그래서 파스텔·둥근 종이 느낌, 다정한 말투.
+ *
+ * 세 장(12/27 교사, 사회정서 흐름): 1장 나를 알아요(쌓인 양, 그때와 지금, 마음 요정 카드)
+ *   > 2장 나를 표현했어요(쓴 글자, 자주 쓴 낱말, 배지, 일기장) > 3장 친구의 마음도 보여요(우리 반 익명 집계).
+ * 본인 기록은 한 건도 빼지 않고 원문 그대로. 우리 반은 라벨 집계 숫자만(5명 미만 숨김). 읽기 전용, 휴대폰 기준.
+ * AI 총평은 마음일기 라우트(라벨·숫자만)에서 받아 동물 카드 응원으로 쓴다.
  */
 
 const PAPER = {
-  backgroundImage: "repeating-linear-gradient(to bottom, transparent 0, transparent 27px, rgba(120,140,170,0.18) 27px, rgba(120,140,170,0.18) 28px)",
-  backgroundColor: "#fffdf6",
+  backgroundImage:
+    "repeating-linear-gradient(to bottom, transparent 0, transparent 27px, rgba(160,150,200,0.16) 27px, rgba(160,150,200,0.16) 28px)",
+  backgroundColor: "#fffdf8",
 } as const;
 
-function Card({ title, children }: { title: string; children: React.ReactNode }) {
+/** 파스텔 카드 (둥근 모서리, 작은 반짝이) */
+function Soft({ tone, title, children }: { tone: string; title: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-2xl border border-line bg-card px-4 py-3">
-      <p className="t-caption font-semibold">{title}</p>
-      <div className="mt-1.5 flex flex-col gap-1.5">{children}</div>
+    <div className="relative overflow-hidden rounded-3xl px-4 py-4" style={{ background: tone }}>
+      <span aria-hidden="true" className="absolute right-3 top-2 text-sm opacity-60">
+        ✦ ☁
+      </span>
+      <p className="text-sm font-semibold text-ink/80">{title}</p>
+      <div className="mt-2 flex flex-col gap-1.5">{children}</div>
     </div>
   );
 }
 
 function Line({ children }: { children: React.ReactNode }) {
-  return <p className="t-body-sm leading-relaxed">{children}</p>;
+  return <p className="text-[15px] leading-relaxed">{children}</p>;
 }
 
 function Entry({ line }: { line: DiaryLine }) {
   const [open, setOpen] = useState(false);
   const clamp = open ? "" : "line-clamp-1";
   const weather = line.mood ? moodWeather(line.mood) : null;
+  const comfort = comfortLine(line);
   return (
     <li>
       <div
@@ -41,27 +51,29 @@ function Entry({ line }: { line: DiaryLine }) {
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === " ") setOpen((v) => !v);
         }}
-        className="w-full cursor-pointer rounded-xl border border-line px-3 py-1.5 text-left"
+        className="w-full cursor-pointer rounded-2xl border border-[#e8e1f2] px-3 py-1.5 text-left shadow-[0_1px_0_rgba(160,150,200,0.15)]"
         style={PAPER}
         aria-expanded={open}
       >
         <div className="flex items-center justify-between gap-2">
-          <span className="t-caption font-semibold">{dateWords(line.date).long}</span>
+          <span className="text-xs font-semibold text-ink/70">{dateWords(line.date).long}</span>
           {line.mood && (
-            <span className="flex shrink-0 items-center gap-1 t-caption">
-              <span aria-hidden="true" className="inline-block h-2.5 w-2.5 rounded-full border border-ink/30" style={{ background: line.mood.color }} />
+            <span className="flex shrink-0 items-center gap-1 text-xs text-ink/70">
+              <span aria-hidden="true" className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: line.mood.color }} />
               {line.mood.label} {weather?.icon}
             </span>
           )}
         </div>
         <p className="text-[15px] leading-7">{diarySentence(line)}</p>
-        {line.mood?.reason && <p className={`text-sm leading-7 text-muted ${clamp}`}>&lsquo;{line.mood.reason}&rsquo;</p>}
+        {line.mood?.reason && <p className={`text-sm leading-7 text-ink/60 ${clamp}`}>&lsquo;{line.mood.reason}&rsquo;</p>}
         {line.reflection.length > 0 && (
           <p className={`text-sm leading-7 ${clamp}`}>
             <span className="font-semibold">성찰: </span>
             {line.reflection.join(" / ")}
           </p>
         )}
+        {/* 무거운 마음이었던 날에는 다정한 한 줄 (정해진 문구) */}
+        {comfort && <p className="text-xs leading-6 text-[#9a7bc4]">♡ {comfort}</p>}
       </div>
     </li>
   );
@@ -96,112 +108,111 @@ export function InfoDiaryView() {
     };
   }, []);
 
-  if (error) return <p className="rounded-xl border border-line bg-card px-4 py-4 text-sm text-muted">{error}</p>;
-  if (!diary) return <p className="rounded-xl border border-line bg-card px-4 py-4 text-sm text-muted">내 일기를 펼치는 중…</p>;
+  if (error) return <p className="rounded-2xl bg-[#f6f1fb] px-4 py-4 text-sm text-muted">{error}</p>;
+  if (!diary) return <p className="rounded-2xl bg-[#f6f1fb] px-4 py-4 text-sm text-muted">내 일기를 펼치는 중이에요…</p>;
 
   const { totals, insights: ins, animal, level } = diary;
   const since = totals.firstDate ? dateWords(totals.firstDate).short : "";
   const ch = ins.change;
+  const power = animal.power;
 
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="t-headline">나의 정보 일기</h2>
+      <h2 className="t-headline">나의 정보 일기 ✦</h2>
 
-      {/* 쌓인 양 */}
-      <div className="rounded-2xl border border-ink bg-lime/50 px-4 py-4">
-        <p className="t-subhead">너의 2학기가 이만큼 쌓였어요</p>
-        <p className="mt-1 t-body">
-          {since && `${since}부터 `}체크인 <b>{totals.checkins}</b>번, 성찰 <b>{totals.reflections}</b>번, 쓴 글자 <b>{totals.chars}</b>자
+      {/* ───── 1장. 나를 알아요 (자기 인식) ───── */}
+      <Chapter no="첫째 장" title="나를 알아요" />
+      <Soft tone="linear-gradient(160deg,#fde8ef,#efe6fb)" title="2학기 동안 네 마음이 이만큼 쌓였어요">
+        <p className="text-[17px] leading-relaxed">
+          {since && `${since}부터 `}마음 체크인 <b>{totals.checkins}</b>번, 성찰 <b>{totals.reflections}</b>번
         </p>
-        <p className="mt-1 t-caption">
-          Lv.{level.level} · 기록 {level.points}개 · 다음 단계까지 {level.next}개
-        </p>
+        <p className="text-sm text-ink/70">일기장 Lv.{level.level} · 한 장 한 장이 모여 여기까지 왔어요</p>
+      </Soft>
+
+      <Soft tone="linear-gradient(160deg,#fff3dc,#fde8ef)" title="그때와 지금">
+        {ch.moodBefore && ch.moodAfter && (
+          <Line>
+            {ch.moodBefore === ch.moodAfter
+              ? `처음부터 지금까지 '${ch.moodBefore}' 마음이 곁에 있었어요.`
+              : `처음엔 '${ch.moodBefore}' 마음이 많았는데, 요즘은 '${ch.moodAfter}' 마음이 많아요.`}
+          </Line>
+        )}
+        {ch.valenceBefore !== null && ch.valenceAfter !== null && ch.valenceAfter - ch.valenceBefore >= 0.5 && (
+          <Line>뒤로 갈수록 마음 날씨가 조금씩 맑아졌어요.</Line>
+        )}
+        {ins.best && <Line>마음이 가장 반짝인 날: {dateWords(ins.best.date).short} ({ins.best.label})</Line>}
+        {ins.hardest && ins.best && ins.hardest.date !== ins.best.date && (
+          <Line>{dateWords(ins.hardest.date).short}처럼 마음이 무거웠던 날도 잘 지나왔어요.</Line>
+        )}
+      </Soft>
+
+      {/* 나의 마음 요정 카드 (본인만, 캡처해 간직하기 좋게) */}
+      <div className="rounded-[30px] p-[3px] shadow-sm" style={{ background: "linear-gradient(135deg,#f9c6dc,#cdb8f5,#a9dcf2,#fbe3a6,#f9c6dc)" }}>
+        <div
+          className="relative overflow-hidden rounded-[27px] px-5 py-5 text-center"
+          style={{ background: "linear-gradient(170deg,#fffafd 0%,#f3eefe 55%,#ebf6fc 100%)" }}
+        >
+          <span aria-hidden="true" className="absolute left-3 top-2 text-base text-[#c9a7f0]">✦</span>
+          <span aria-hidden="true" className="absolute right-4 top-3 text-sm text-[#f3a9c8]">✧</span>
+          <span aria-hidden="true" className="absolute bottom-3 left-5 text-sm text-[#9fd3ee]">✧</span>
+          <span aria-hidden="true" className="absolute bottom-4 right-4 text-base text-[#f6c96b]">✦</span>
+          <p className="text-xs font-semibold tracking-wide text-ink/60">나의 마음 요정 카드</p>
+          <FairyPicture src={animal.image} emoji={animal.emoji} />
+          <p className="mt-2 text-xl font-semibold">{animal.fairy}</p>
+          <p className="text-sm text-ink/70">{animal.nickname}</p>
+          <div className="mt-3 flex flex-col gap-1.5 text-left">
+            <Bar label="밝음" value={power.bright} color="#f6b8cf" />
+            <Bar label="기운" value={power.energy} color="#b9a6f2" />
+            <Bar label="꾸준함" value={power.steady} color="#9fd3ee" />
+          </div>
+          <ul className="mt-3 flex flex-col gap-1 text-left">
+            {animal.reasons.map((r, i) => (
+              <li key={i} className="text-[14px] leading-relaxed">
+                ✧ {r}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 rounded-2xl bg-white/85 px-3 py-2 text-[15px] leading-relaxed">{summary ?? animal.cheer}</p>
+          <p className="mt-2 text-xs text-ink/50">화면을 캡처해서 간직해도 좋아요</p>
+        </div>
       </div>
 
-      {/* 나의 마음 동물 (본인만) */}
-      <div className="rounded-3xl border-2 border-ink bg-white px-4 py-4 text-center shadow-sm">
-        <p className="t-caption font-semibold">나의 마음 동물</p>
-        <p className="mt-1 text-6xl leading-none" aria-hidden="true">{animal.emoji}</p>
-        <p className="mt-2 t-subhead">{animal.nickname}</p>
-        <ul className="mt-2 flex flex-col gap-1 text-left">
-          {animal.reasons.map((r, i) => (
-            <li key={i} className="t-body-sm">· {r}</li>
-          ))}
-        </ul>
-        <p className="mt-2 rounded-xl bg-background px-3 py-2 t-body-sm">{summary ?? animal.cheer}</p>
-      </div>
-
-      {/* 배지 */}
-      {diary.badges.length > 0 && (
-        <Card title="내가 받은 배지">
-          <ul className="flex flex-wrap gap-1.5">
+      {/* ───── 2장. 나를 표현했어요 (자기 표현) ───── */}
+      <Chapter no="둘째 장" title="나를 표현했어요" />
+      <Soft tone="linear-gradient(160deg,#eef7e4,#e6eefb)" title="네가 꺼내 놓은 마음들이 여기 다 남아 있어요">
+        <Line>
+          그동안 쓴 글자는 모두 <b>{totals.chars}</b>자예요.
+        </Line>
+        {ch.charsBefore !== null && ch.charsAfter !== null && (
+          <Line>
+            성찰은 한 번에 {ch.charsBefore}자쯤 쓰다가, 요즘은 {ch.charsAfter}자쯤 써요.
+          </Line>
+        )}
+        {ins.longest && <Line>가장 길게 쓴 날: {dateWords(ins.longest.date).short}, {ins.longest.chars}자</Line>}
+        {ins.words.length > 0 && <Line>자주 쓴 낱말: {ins.words.map((w) => `'${w.word}'`).join(", ")}</Line>}
+        {(ins.checkinStreak >= 2 || ins.reflectionStreak >= 2) && (
+          <Line>
+            가장 길게 이어 쓴 기록: 체크인 {ins.checkinStreak}번, 성찰 {ins.reflectionStreak}번
+          </Line>
+        )}
+        {diary.badges.length > 0 && (
+          <ul className="mt-1 flex flex-wrap gap-1.5">
             {diary.badges.map((b) => (
-              <li key={b.name} className="rounded-full border border-ink bg-lime px-2.5 py-1 text-xs">
+              <li key={b.name} className="rounded-full bg-white/85 px-2.5 py-1 text-xs">
                 <b>{b.name}</b> {b.desc}
               </li>
             ))}
           </ul>
-        </Card>
-      )}
+        )}
+      </Soft>
 
-      {/* 인사이트: 그때와 지금 */}
-      <Card title="그때와 지금">
-        {ch.moodBefore && ch.moodAfter && (
-          <Line>
-            {ch.moodBefore === ch.moodAfter
-              ? `처음부터 지금까지 '${ch.moodBefore}' 마음을 가장 자주 골랐어요.`
-              : `처음에는 '${ch.moodBefore}' 마음이 많았고, 요즘은 '${ch.moodAfter}' 마음이 많아요.`}
-          </Line>
-        )}
-        {ch.valenceBefore !== null && ch.valenceAfter !== null && ch.valenceAfter - ch.valenceBefore >= 0.5 && (
-          <Line>뒤로 갈수록 마음 날씨가 더 맑아졌어요.</Line>
-        )}
-        {ch.charsBefore !== null && ch.charsAfter !== null && (
-          <Line>
-            성찰 한 번에 평균 {ch.charsBefore}자 쓰다가, 요즘은 {ch.charsAfter}자를 써요.
-          </Line>
-        )}
-        {ins.best && <Line>마음이 가장 밝았던 날: {dateWords(ins.best.date).short} ({ins.best.label})</Line>}
-        {ins.hardest && ins.best && ins.hardest.date !== ins.best.date && (
-          <Line>마음이 무거웠던 날: {dateWords(ins.hardest.date).short} ({ins.hardest.label})</Line>
-        )}
-        {ins.longest && <Line>성찰을 가장 길게 쓴 날: {dateWords(ins.longest.date).short}, {ins.longest.chars}자</Line>}
-        {ins.words.length > 0 && <Line>자주 쓴 낱말: {ins.words.map((w) => `'${w.word}'`).join(", ")}</Line>}
-        {(ins.checkinStreak >= 2 || ins.reflectionStreak >= 2) && (
-          <Line>
-            가장 긴 연속 기록: 체크인 {ins.checkinStreak}번, 성찰 {ins.reflectionStreak}번
-          </Line>
-        )}
-      </Card>
-
-      {/* 우리 반 친구들의 마음 (라벨 집계만) */}
-      <Card title="우리 반 친구들의 마음">
-        {diary.classFew || diary.classTop.length === 0 ? (
-          <Line>응답이 적어요.</Line>
-        ) : (
-          <Line>
-            가장 많이 고른 마음: {diary.classTop.map((c) => `'${c.label}'`).join(", ")}
-          </Line>
-        )}
-        {ins.sameAsMe && <Line>나처럼 &lsquo;{ins.sameAsMe.label}&rsquo; 마음을 고른 친구가 {ins.sameAsMe.friends}명 있었어요.</Line>}
-        {ins.empathy && (
-          <Line>
-            {ins.empathy.heading} 때 우리 반은 &lsquo;{ins.empathy.classTop}&rsquo; 마음이 가장 많았어요. 그때 나만 그런 게 아니었어요.
-          </Line>
-        )}
-        {diary.classAnimals.length > 0 && (
-          <Line>우리 반 마음 동물: {diary.classAnimals.map((a) => `${a.emoji} ${a.name} ${a.students}명`).join(", ")}</Line>
-        )}
-        <p className="t-caption">이름 없이 숫자만 모았어요. 5명보다 적은 칸은 숨겨요.</p>
-      </Card>
-
-      {/* 일기장: 묶음마다, 차시마다 한 칸. 누르면 이유·성찰 전체 */}
+      <p className="px-1 text-sm text-ink/70">한 칸을 누르면 그날 쓴 글이 다 보여요. 이 일기는 나만 봐요.</p>
       {diary.units.map((u) => (
         <div key={u.heading} className="flex flex-col gap-1.5">
-          <div className="mt-2 px-1">
-            <p className="t-subhead">{u.heading}</p>
-            <p className="t-caption">
-              {u.classTop ? `그때 우리 반은 '${u.classTop}' 마음이 가장 많았어요.` : "그때 우리 반 마음은 응답이 적어요."}
+          <div className="mt-1 px-1">
+            <p className="font-semibold">☁ {u.heading}</p>
+            <p className="text-xs text-ink/60">
+              {u.classTop ? `그때 우리 반은 '${u.classTop}' 마음이 가장 많았어요.` : "그때 우리 반 마음은 응답이 적어 살짝 숨겨 두었어요."}
             </p>
           </div>
           <ul className="flex flex-col gap-1.5">
@@ -211,7 +222,66 @@ export function InfoDiaryView() {
           </ul>
         </div>
       ))}
-      <p className="t-caption px-1">이 일기는 나만 봐요. 한 칸을 누르면 그날 쓴 글이 다 보여요.</p>
+
+      {/* ───── 3장. 친구의 마음도 보여요 (공감, 라벨 집계 숫자만) ───── */}
+      <Chapter no="셋째 장" title="친구의 마음도 보여요" />
+      <Soft tone="linear-gradient(160deg,#e3f3ee,#e6eefb)" title="우리 반 친구들의 마음">
+        {diary.classFew || diary.classTop.length === 0 ? (
+          <Line>응답이 적어서 살짝 숨겨 두었어요.</Line>
+        ) : (
+          <Line>우리 반이 가장 많이 고른 마음은 {diary.classTop.map((c) => `'${c.label}'`).join(", ")}이었어요.</Line>
+        )}
+        {ins.sameAsMe && (
+          <Line>
+            나처럼 &lsquo;{ins.sameAsMe.label}&rsquo; 마음을 고른 친구가 {ins.sameAsMe.friends}명이나 있었어요.
+          </Line>
+        )}
+        {ins.empathy && (
+          <Line>
+            {ins.empathy.heading} 때 우리 반에는 &lsquo;{ins.empathy.classTop}&rsquo; 마음이 가장 많았어요. 그때 나만 그런 게 아니었어요.
+          </Line>
+        )}
+        {diary.classAnimals.length > 0 && (
+          <Line>우리 반 마음 요정: {diary.classAnimals.map((a) => `${a.emoji} ${a.name} ${a.students}명`).join(", ")}</Line>
+        )}
+        <p className="text-xs text-ink/60">이름 없이 숫자만 모았어요. 5명보다 적은 칸은 숨겨요.</p>
+      </Soft>
     </section>
+  );
+}
+
+function Chapter({ no, title }: { no: string; title: string }) {
+  return (
+    <div className="mt-3 flex items-center gap-2 px-1">
+      <span className="rounded-full bg-[#efe6fb] px-2.5 py-0.5 text-xs font-semibold text-ink/70">{no}</span>
+      <p className="text-lg font-semibold">{title}</p>
+    </div>
+  );
+}
+
+function Bar({ label, value, color }: { label: string; value: number; color: string }) {
+  return (
+    <div className="flex items-center gap-2">
+      <span className="w-12 shrink-0 text-xs font-semibold text-ink/70">{label}</span>
+      <span className="h-2.5 flex-1 overflow-hidden rounded-full bg-white">
+        <span className="block h-full rounded-full" style={{ width: `${value}%`, background: color }} />
+      </span>
+    </div>
+  );
+}
+
+/** 미리 만든 요정 그림. 파일이 없으면 동물 기호로 */
+function FairyPicture({ src, emoji }: { src: string; emoji: string }) {
+  const [broken, setBroken] = useState(false);
+  if (broken) {
+    return (
+      <p className="mt-2 text-7xl leading-none" aria-hidden="true">
+        {emoji}
+      </p>
+    );
+  }
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={src} alt="" onError={() => setBroken(true)} className="mx-auto mt-2 h-44 w-44 rounded-2xl object-cover" />
   );
 }

@@ -6,6 +6,10 @@ import {
   ANIMALS,
   ANIMAL_RULES,
   buildDiary,
+  comfortLine,
+  distinctName,
+  fairyName,
+  moodModifier,
   diarySentence,
   isClassmateSeat,
   moodSentenceEnd,
@@ -24,7 +28,7 @@ const line = (date: string, activityId: string, valence: number | null, reflecti
   sessionId: date,
   date,
   lessonNo: Number(date.slice(-2)),
-  title: "똥피하기 게임 — 충돌 처리",
+  title: "똥피하기 게임 \u2014 충돌 처리",
   activityId,
   mood: valence === null ? null : { label: valence > 0 ? "뿌듯한" : "지친", color: "#fc0", valence, arousal: 1, reason },
   reflection,
@@ -88,12 +92,36 @@ test("좌석: 1~29번만 우리 반 집계에", () => {
   assert.ok(!isClassmateSeat("10195"));
 });
 
-test("43차 B 계획: 대기 > 나의 정보 일기 > 활동 설문, 일기 켬, 돌아보기 끔", () => {
-  assert.deepEqual(PLAN_43D.phaseOrder, ["waiting", "mooddiary", "build"]);
+test("43차 B 계획: 대기 > 나의 정보 일기 > 마지막 한마디(세 칸), 활동 설문 없음, 편지 3줄", () => {
+  assert.deepEqual(PLAN_43D.phaseOrder, ["waiting", "mooddiary", "reflection"]);
   assert.equal(PLAN_43D.phaseLabels?.mooddiary, "나의 정보 일기");
+  assert.equal(PLAN_43D.phaseLabels?.reflection, "정보 수업 마지막 한마디");
+  assert.equal(PLAN_43D.reflectionQuestions.length, 3);
+  assert.equal(PLAN_43D.reflectionPublic, false);
   assert.equal(PLAN_43D.activity?.infoDiary, true);
   assert.equal(PLAN_43D.activity?.moodReport, true);
   assert.equal(PLAN_43D.activity?.portfolio, false);
-  assert.ok(PLAN_43D.activity?.worksheet.every((q) => q.phase === "build"));
+  assert.equal(PLAN_43D.activity?.worksheet.length, 0);
+  assert.ok((PLAN_43D.activity?.teacherLetter ?? "").split("\n").length <= 3);
   assert.ok(!/[\u2013\u2014]/.test(JSON.stringify(PLAN_43D)));
+});
+
+test("요정 이름: 내 마음 꾸밈말 + 두 번째 마음 의태어 + 동물요정, 겹치면 표식", () => {
+  const m = (label: string, valence: number, arousal: number) => ({ label, valence, arousal });
+  assert.equal(moodModifier("뿌듯한", 3), "뿌듯");
+  assert.equal(moodModifier("긍정적인", 3), "긍정");
+  assert.equal(moodModifier("만족스러운", 3), "만족");
+  assert.ok(["토닥", "꿋꿋", "포근", "다독", "말랑"].includes(moodModifier("우울한", -4)));
+  const name = fairyName([m("뿌듯한", 3, 2), m("뿌듯한", 3, 2), m("편안한", 3, -3)], "turtle");
+  assert.match(name, /^뿌듯 \S+ 거북요정$/);
+  const names = new Map([["10101", name], ["10102", name], ["10103", "다른 이름"]]);
+  assert.equal(distinctName("10101", names), name);
+  assert.notEqual(distinctName("10102", names), name);
+});
+
+test("무거운 마음이었던 날에만 다정한 한 줄, 전출생은 집계에서 뺀다", () => {
+  assert.ok(comfortLine(line("2026-10-01", "a", -3)));
+  assert.equal(comfortLine(line("2026-10-01", "a", 2)), null);
+  assert.ok(!isClassmateSeat("10410"));
+  assert.ok(!/[\u2013\u2014]/.test(JSON.stringify(ANIMALS)));
 });

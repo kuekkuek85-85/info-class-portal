@@ -294,10 +294,10 @@ export function moodSentenceEnd(label: string): string {
   return `${l} 마음이었어요`;
 }
 
-/** 그날 한 활동 (차시 제목에서). "똥피하기 게임 — 충돌 처리" → "똥피하기 게임 - 충돌 처리" */
+/** 그날 한 활동 (차시 제목에서). 긴 대쉬로 나뉜 제목 → "똥피하기 게임 - 충돌 처리" */
 export function activityName(title: string): string {
   const clean = title.replace(/[①-⑳]/g, "").replace(/\s+/g, " ").trim();
-  const parts = clean.split(/\s*[—–]\s*|\s+-\s+/).map((p) => p.trim()).filter(Boolean);
+  const parts = clean.split(/\s*[\u2014\u2013]\s*|\s+-\s+/).map((p) => p.trim()).filter(Boolean);
   if (parts.length < 2) return clean || "정보 수업";
   const last = parts[parts.length - 1];
   // 뒤쪽이 물음(…까, …?)이면 앞쪽만
@@ -335,23 +335,27 @@ export function moodWeather(mood: DiaryMood): { icon: string; word: string } {
 export interface MoodAnimal {
   key: string;
   emoji: string;
+  /** 우리 반만의 오리지널 마음 요정 이름 (특정 캐릭터를 따라 하지 않음) */
+  fairy: string;
+  /** 미리 만든 요정 그림 (public/fairies, 학생 데이터 없이 동물·화풍만으로 생성) */
+  image: string;
   name: string;
   nickname: string;
   cheer: string;
 }
 
 export const ANIMALS: Record<string, MoodAnimal> = {
-  chick: { key: "chick", emoji: "🐥", name: "병아리", nickname: "이제 막 첫발을 뗀 병아리", cheer: "시작한 것만으로도 멋져요. 다음 장이 더 기대돼요." },
-  butterfly: { key: "butterfly", emoji: "🦋", name: "나비", nickname: "애벌레에서 날아오른 나비", cheer: "한 학기 동안 마음이 활짝 피었어요. 그 날개로 더 멀리 가요." },
-  squirrel: { key: "squirrel", emoji: "🐿️", name: "다람쥐", nickname: "통통 튀는 다람쥐", cheer: "여러 마음을 다 겪어 본 만큼 마음 근육이 단단해졌어요." },
-  cat: { key: "cat", emoji: "🐱", name: "고양이", nickname: "마음결이 섬세한 고양이", cheer: "작은 변화도 알아채는 힘은 큰 장점이에요." },
-  dolphin: { key: "dolphin", emoji: "🐬", name: "돌고래", nickname: "신나게 헤엄친 돌고래", cheer: "그 밝은 에너지가 우리 반을 즐겁게 했어요." },
-  panda: { key: "panda", emoji: "🐼", name: "판다", nickname: "느긋하고 다정한 판다", cheer: "편안한 마음으로 끝까지 해낸 것이 멋져요." },
-  puppy: { key: "puppy", emoji: "🐶", name: "강아지", nickname: "호기심 많은 강아지", cheer: "궁금한 마음이 늘 앞으로 이끌었어요. 계속 킁킁 찾아봐요." },
-  turtle: { key: "turtle", emoji: "🐢", name: "거북", nickname: "꾸준한 거북", cheer: "흔들리지 않고 한 걸음씩, 그게 가장 큰 힘이에요." },
-  koala: { key: "koala", emoji: "🐨", name: "코알라", nickname: "차분한 코알라", cheer: "조용하지만 단단하게 자기 자리를 지켰어요." },
-  lion: { key: "lion", emoji: "🦁", name: "사자", nickname: "힘든 날에도 나아간 꼬마 사자", cheer: "어려운 날에도 다시 일어선 용기가 빛나요." },
-  hedgehog: { key: "hedgehog", emoji: "🦔", name: "고슴도치", nickname: "조용히 버텨 낸 고슴도치", cheer: "힘든 날에도 끝까지 함께해 줘서 고마워요. 정말 잘했어요." },
+  chick: { key: "chick", emoji: "🐥", fairy: "새싹두근 병아리요정", image: "/fairies/chick.png", name: "병아리", nickname: "이제 막 첫발을 뗀 병아리", cheer: "시작한 것만으로도 멋져요. 다음 장이 더 기대돼요." },
+  butterfly: { key: "butterfly", emoji: "🦋", fairy: "활짝날개 나비요정", image: "/fairies/butterfly.png", name: "나비", nickname: "애벌레에서 날아오른 나비", cheer: "한 학기 동안 마음이 활짝 피었어요. 그 날개로 더 멀리 가요." },
+  squirrel: { key: "squirrel", emoji: "🐿️", fairy: "통통반짝 다람쥐요정", image: "/fairies/squirrel.png", name: "다람쥐", nickname: "통통 튀는 다람쥐", cheer: "여러 마음을 다 겪어 본 만큼 마음 근육이 단단해졌어요." },
+  cat: { key: "cat", emoji: "🐱", fairy: "사르르섬세 고양이요정", image: "/fairies/cat.png", name: "고양이", nickname: "마음결이 섬세한 고양이", cheer: "작은 변화도 알아채는 힘은 큰 장점이에요." },
+  dolphin: { key: "dolphin", emoji: "🐬", fairy: "찰랑신나 돌고래요정", image: "/fairies/dolphin.png", name: "돌고래", nickname: "신나게 헤엄친 돌고래", cheer: "그 밝은 에너지가 우리 반을 즐겁게 했어요." },
+  panda: { key: "panda", emoji: "🐼", fairy: "말랑다정 판다요정", image: "/fairies/panda.png", name: "판다", nickname: "느긋하고 다정한 판다", cheer: "편안한 마음으로 끝까지 해낸 것이 멋져요." },
+  puppy: { key: "puppy", emoji: "🐶", fairy: "킁킁궁금 강아지요정", image: "/fairies/puppy.png", name: "강아지", nickname: "호기심 많은 강아지", cheer: "궁금한 마음이 늘 앞으로 이끌었어요. 계속 킁킁 찾아봐요." },
+  turtle: { key: "turtle", emoji: "🐢", fairy: "반짝꾸준 거북요정", image: "/fairies/turtle.png", name: "거북", nickname: "꾸준한 거북", cheer: "흔들리지 않고 한 걸음씩, 그게 가장 큰 힘이에요." },
+  koala: { key: "koala", emoji: "🐨", fairy: "포근차분 코알라요정", image: "/fairies/koala.png", name: "코알라", nickname: "차분한 코알라", cheer: "조용하지만 단단하게 자기 자리를 지켰어요." },
+  lion: { key: "lion", emoji: "🦁", fairy: "씩씩용기 꼬마사자요정", image: "/fairies/lion.png", name: "사자", nickname: "힘든 날에도 나아간 꼬마 사자", cheer: "어려운 날에도 다시 일어선 용기가 빛나요." },
+  hedgehog: { key: "hedgehog", emoji: "🦔", fairy: "보슬보슬 고슴도치요정", image: "/fairies/hedgehog.png", name: "고슴도치", nickname: "조용히 버텨 낸 고슴도치", cheer: "힘든 날에도 끝까지 함께해 줘서 고마워요. 정말 잘했어요." },
 };
 
 /** 동물 고르는 규칙표 (위에서부터 처음 맞는 것). 보고·화면 설명에 그대로 쓴다 */
@@ -426,7 +430,9 @@ export function animalCard(lines: DiaryLine[]) {
   } else {
     reasons.push("체크인이 쌓일수록 내 마음 동물이 더 또렷해져요.");
   }
-  return { ...animal, reasons: reasons.slice(0, 3), stats };
+  // 요정 이름은 학생마다 다르게 (내 마음 이름으로). 같은 반 겹침 표식은 라우트가 붙인다
+  const fairy = fairyName(moods.map((l) => l.mood!), animal.key);
+  return { ...animal, fairy, reasons: reasons.slice(0, 3), stats, power: fairyStats(stats) };
 }
 
 /** 우리 반 동물 분포: 5명 이상인 동물만 */
@@ -443,7 +449,94 @@ export function animalDistribution(byStudent: Map<string, { date: string; valenc
 }
 
 /** 우리 반 집계에 넣을 좌석: 1~29번만 (30번 교사, 90번대 임시·테스트 제외) */
+/* ───────────── 마음 요정 이름 (학생마다 다르게, 규칙만) ───────────── */
+
+/** 꾸밈말 예외 (규칙으로 어색한 마음) */
+const MODIFIER_FIX: Record<string, string> = {
+  기쁜: "기쁨", 흥겨운: "흥겨움", 들뜬: "들뜸", 놀란: "놀람", 재미있는: "재미", 신나는: "신남", "아주 신나는": "신남",
+  "기운이 넘치는": "기운", "영감을 받은": "영감", "동기 부여된": "의욕", 희망찬: "희망", "근심 걱정 없는": "홀가분",
+  "속 편한": "편안", 편한: "편안", 안전한: "든든", "생각에 잠긴": "생각", 축복받은: "축복", 짜릿한: "짜릿",
+};
+/** 무거운 마음이 가장 많을 때는 마음 이름 대신 다독이는 꾸밈말 (이름에 아픈 낱말을 붙이지 않는다) */
+const GENTLE = ["토닥", "꿋꿋", "포근", "다독", "말랑"];
+/** 두 번째 마음의 결(기분·기운)에 따른 의성어·의태어 */
+const MIMETIC: Record<"yellow" | "green" | "red" | "blue", string[]> = {
+  yellow: ["반짝", "통통", "두근", "팡팡"],
+  green: ["몽글", "사르르", "살랑", "포근"],
+  red: ["콩닥", "씩씩", "후다닥", "우당탕"],
+  blue: ["보슬", "소복", "촉촉", "토독"],
+};
+
+const hashOf = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+
+/** 마음 이름 → 꾸밈말. "뿌듯한" → "뿌듯", "실망스러운" → "실망". 기분이 0 미만이면 다독이는 말 */
+export function moodModifier(label: string, valence: number): string {
+  if (valence < 0) return GENTLE[hashOf(label) % GENTLE.length];
+  const l = label.trim();
+  if (MODIFIER_FIX[l]) return MODIFIER_FIX[l];
+  const last = l.split(" ").pop() ?? l;
+  if (MODIFIER_FIX[last]) return MODIFIER_FIX[last];
+  for (const [end, cut] of [["스러운", 3], ["로운", 2], ["하는", 2], ["적인", 2], ["한", 1]] as const) {
+    if (last.endsWith(end) && last.length > cut) return last.slice(0, -cut);
+  }
+  return last.replace(/[운는은인]$/, "") || last;
+}
+
+function quadrant(valence: number, arousal: number): keyof typeof MIMETIC {
+  if (valence >= 0) return arousal >= 0 ? "yellow" : "green";
+  return arousal >= 0 ? "red" : "blue";
+}
+
+/** 요정 이름: [가장 많이 고른 마음 꾸밈말] [두 번째 마음 결의 의태어] [동물]요정 */
+export function fairyName(moods: { label: string; valence: number; arousal: number }[], animalKey: string): string {
+  const animal = ANIMALS[animalKey] ?? ANIMALS.chick;
+  const freq = new Map<string, { n: number; valence: number; arousal: number }>();
+  for (const m of moods) {
+    const f = freq.get(m.label) ?? { n: 0, valence: m.valence, arousal: m.arousal };
+    f.n += 1;
+    freq.set(m.label, f);
+  }
+  const ranked = [...freq.entries()].sort((a, b) => b[1].n - a[1].n || a[0].localeCompare(b[0]));
+  if (ranked.length === 0) return `새싹 반짝 ${animal.name}요정`;
+  const [topLabel, top] = ranked[0];
+  const [secondLabel, second] = ranked[1] ?? ranked[0];
+  const words = MIMETIC[quadrant(second.valence, second.arousal)];
+  return `${moodModifier(topLabel, top.valence)} ${words[hashOf(secondLabel) % words.length]} ${animal.name}요정`;
+}
+
+/** 같은 반에서 이름이 겹치면 끝에 붙이는 작은 표식 (학번 순서로, 학번은 밖으로 안 나간다) */
+const MARKS = ["", " ✦", " ♡", " ✧", " ☆", " ❀", " ♪", " ☁", " ✿"];
+export function distinctName(myId: string, names: Map<string, string>): string {
+  const mine = names.get(myId) ?? "";
+  const same = [...names.entries()].filter(([, n]) => n === mine).map(([id]) => id).sort();
+  const rank = Math.max(0, same.indexOf(myId));
+  return `${mine}${MARKS[rank % MARKS.length]}`;
+}
+
+/** 집계에서 빼는 학번 (전출생, 12/27 교사) */
+const EXCLUDED_IDS = new Set(["10410"]);
+
 export function isClassmateSeat(studentId: string): boolean {
   const seat = Number(String(studentId).slice(-2));
-  return /^\d{5}$/.test(String(studentId)) && seat >= 1 && seat <= 29;
+  return /^\d{5}$/.test(String(studentId)) && seat >= 1 && seat <= 29 && !EXCLUDED_IDS.has(String(studentId));
+}
+
+/** 무거운 마음(기분 0 미만)이었던 날에 붙이는 다정한 한 줄. 정해진 문구 중 날짜로 고른다 (평가 말투 없음) */
+const COMFORT = [
+  "이날 마음을 솔직하게 적어 줘서 고마워요. 잘 지나왔어요.",
+  "무거운 날에도 마음을 꺼내 놓았네요. 그것만으로도 충분해요.",
+  "그날의 너에게 따뜻한 담요를 덮어 주고 싶어요.",
+  "힘든 마음도 소중한 내 마음이에요. 잘 버텨 줘서 고마워요.",
+];
+export function comfortLine(line: DiaryLine): string | null {
+  if (!line.mood || line.mood.valence >= 0) return null;
+  const n = [...line.date].reduce((s, c) => s + c.charCodeAt(0), 0);
+  return COMFORT[n % COMFORT.length];
+}
+
+/** 마음 요정 카드 능력치 (0~100): 밝음(기분 평균), 기운(기운 평균), 꾸준함(체크인 수와 흔들림) */
+export function fairyStats(s: MoodStats): { bright: number; energy: number; steady: number } {
+  const pct = (x: number) => Math.max(5, Math.min(100, Math.round(((x + 5) / 10) * 100)));
+  const steady = Math.max(5, Math.min(100, Math.round(Math.min(s.n, 30) * 2 + Math.max(0, 40 - s.spread * 10))));
+  return { bright: pct(s.valence), energy: pct(s.arousal), steady };
 }

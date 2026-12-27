@@ -1,12 +1,14 @@
 import { fail, guard, ok, readJson } from "@/lib/api";
 import {
   artifactId,
+  flagCareAlert,
   getArtifactById,
   getSession,
   isSessionClosed,
   updateArtifact,
   upsertReflection,
 } from "@/lib/db";
+import { checkCrisis } from "@/lib/emotion-lens";
 import { activityIdFor } from "@/lib/gallery";
 import { readStudentSession } from "@/lib/session";
 import type { ClassSession } from "@/lib/types";
@@ -78,6 +80,11 @@ export async function PUT(request: Request) {
       draft: body?.draft !== false,
     });
     await mirrorToArtifact(session, me.studentId, answers);
+
+    // 「정보 수업 마지막 한마디」(정보 일기 차시, 12/28): 위기 표현이면 교사에게 알림만 (무엇을 썼는지는 안 보냄). AI 로는 안 보낸다
+    if (session.activity?.infoDiary && body?.draft === false && checkCrisis(answers.join(" "))) {
+      await flagCareAlert(session.id, me.studentId).catch(() => undefined);
+    }
 
     return ok({ draft: saved.draft, updatedAt: saved.updatedAt });
   });

@@ -10,6 +10,10 @@ import { checkCrisis } from "@/lib/emotion-lens";
 import {
   animalDistribution,
   buildDiary,
+  distinctName,
+  fairyName,
+  moodStats,
+  pickAnimal,
   groupLines,
   isClassmateSeat,
   type ClassMoodCounts,
@@ -105,7 +109,7 @@ export async function GET() {
       who.set(key, set);
     };
     // 우리 반 동물 분포: 친구마다 동물을 정해 세기만 한다 (같은 차시 둘이면 하나만)
-    const animalMoods = new Map<string, { date: string; valence: number; arousal: number }[]>();
+    const animalMoods = new Map<string, { date: string; label: string; valence: number; arousal: number }[]>();
     const seen = new Set<string>();
     for (const m of classMoods) {
       if (!isClassmateSeat(m.studentId)) continue;
@@ -114,7 +118,7 @@ export async function GET() {
       if (!seen.has(`${m.studentId}|${m.sessionId}`)) {
         seen.add(`${m.studentId}|${m.sessionId}`);
         const list = animalMoods.get(m.studentId) ?? [];
-        list.push({ date: m.date ?? "", valence: m.valence ?? 0, arousal: m.arousal ?? 0 });
+        list.push({ date: m.date ?? "", label: getMood(m.mood)?.label ?? m.mood, valence: m.valence ?? 0, arousal: m.arousal ?? 0 });
         animalMoods.set(m.studentId, list);
       }
       const label = getMood(m.mood)?.label ?? m.mood;
@@ -136,6 +140,15 @@ export async function GET() {
     }
 
     const diary = buildDiary([...lineBySession.values()], sections, counts, checkCrisis, animalDistribution(animalMoods));
+
+    // 요정 이름이 같은 반 친구와 겹치면 끝에 작은 표식 (친구 이름·학번은 내보내지 않는다)
+    const names = new Map<string, string>();
+    for (const [id, list] of animalMoods) {
+      const sorted = [...list].sort((a, b) => a.date.localeCompare(b.date));
+      names.set(id, fairyName(sorted, pickAnimal(moodStats(sorted))));
+    }
+    names.set(me.studentId, diary.animal.fairy);
+    diary.animal.fairy = distinctName(me.studentId, names);
     return ok({ diary, name: String(me.name ?? "") });
   });
 }

@@ -1,5 +1,6 @@
 /**
- * 43차 B 「나의 정보 일기」 계획 등록 + 12/28 두 수업(1-1 2교시, 1-2 6교시)에 반영 (내용은 lesson43d-plan.ts).
+ * 44차 「나의 정보 일기」 계획 등록 + 두 수업(1-2 12/29 2교시, 1-1 12/30 5교시)에 반영 (내용은 lesson43d-plan.ts).
+ * 수업이 scheduled 이고 출석이 0건일 때만 쓴다.
  *
  *   node --env-file=.env.local scripts/seed-lesson43d.ts <백업파일> [--write]
  *
@@ -36,6 +37,12 @@ for (const s of [...(mine ? [mine] : []), ...sessions]) {
   const d = s.data() as Record<string, unknown>;
   console.log(`${s.ref.path}: status=${d.status ?? "-"} phase=${d.phase ?? "-"} 단계 ${(d.phaseOrder as string[] | undefined)?.join(">")}`);
 }
+for (const s of sessions) {
+  const d = s.data() as { status?: string };
+  const att = await db.collection("attendance").where("sessionId", "==", s.id).count().get();
+  console.log(`${s.id}: 출석 ${att.data().count}건`);
+  if (d.status !== "scheduled" || att.data().count > 0) throw new Error(`${s.id}: scheduled 이고 출석 0건일 때만 씁니다`);
+}
 writeFileSync(BACKUP, JSON.stringify(backup, null, 1));
 console.log(`백업: ${BACKUP}`);
 console.log(`새 단계: ${(PLAN_43D.phaseOrder ?? []).map((p) => PLAN_43D.phaseLabels?.[p] ?? p).join(" > ")}`);
@@ -61,6 +68,8 @@ for (const s of sessions) {
       lessonPlanId: planId,
       phaseLabels: PLAN_43D.phaseLabels,
       phaseOrder: PLAN_43D.phaseOrder,
+      reflectionQuestions: PLAN_43D.reflectionQuestions,
+      reflectionPublic: PLAN_43D.reflectionPublic,
       activity: JSON.parse(JSON.stringify(PLAN_43D.activity)),
     },
     { lastUpdateTime: s.updateTime! },
