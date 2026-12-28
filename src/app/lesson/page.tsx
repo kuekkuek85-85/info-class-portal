@@ -1202,6 +1202,9 @@ export default function LessonPage() {
   });
   const answered = answers.filter((a) => a.trim()).length;
   const total = session.reflectionQuestions.length;
+  // 나의 정보 일기 차시가 성찰 단계를 따로 두지 않으면, 마지막 한마디를 일기 맨 아래에 붙인다 (12/29 교사)
+  const diaryWithWords =
+    viewPhase === "mooddiary" && Boolean(session.activity?.infoDiary) && total > 0 && !session.phaseOrder?.includes("reflection");
 
   return (
     <div className="flex min-h-full flex-1 flex-col">
@@ -2133,8 +2136,8 @@ export default function LessonPage() {
             />
           ) : null)}
 
-        {viewPhase === "reflection" && !(rewardUnlocked && session.rewardGame) && (
-          <section className="flex flex-col gap-6">
+        {(viewPhase === "reflection" || diaryWithWords) && !(rewardUnlocked && session.rewardGame) && (
+          <section className={`flex flex-col gap-6 ${diaryWithWords ? "mt-8" : ""}`}>
             {/* 선생님이 보내는 편지 (정보 12/28 마지막 한마디). 문구는 데이터(activity.teacherLetter) */}
             {session.activity?.teacherLetter ? (
               <>
