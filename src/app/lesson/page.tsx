@@ -2151,7 +2151,6 @@ export default function LessonPage() {
                 </div>
                 <div>
                   <h2 className="t-headline">{session.phaseLabels?.reflection ?? "마지막 한마디"}</h2>
-                  <p className="t-body mt-1">쓰고 싶은 칸만 적어도 괜찮아요.</p>
                 </div>
               </>
             ) : (
