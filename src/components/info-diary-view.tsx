@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import { comfortLine, dateWords, diarySentence, moodWeather, type InfoDiary, type DiaryLine } from "@/lib/info-diary";
+import { activityName, comfortLine, dateWords, moodSentenceEnd, moodWeather, type InfoDiary, type DiaryLine } from "@/lib/info-diary";
 
 /**
  * 「나의 정보 일기」 (정보 12/28, 1-1·1-2 사실상 마지막 수업).
@@ -13,12 +13,6 @@ import { comfortLine, dateWords, diarySentence, moodWeather, type InfoDiary, typ
  * 본인 기록은 한 건도 빼지 않고 원문 그대로. 우리 반은 라벨 집계 숫자만(5명 미만 숨김). 읽기 전용, 휴대폰 기준.
  * AI 총평은 마음일기 라우트(라벨·숫자만)에서 받아 동물 카드 응원으로 쓴다.
  */
-
-const PAPER = {
-  backgroundImage:
-    "repeating-linear-gradient(to bottom, transparent 0, transparent 27px, rgba(160,150,200,0.16) 27px, rgba(160,150,200,0.16) 28px)",
-  backgroundColor: "#fffdf8",
-} as const;
 
 /** 파스텔 카드 (둥근 모서리, 작은 반짝이) */
 function Soft({ tone, title, children }: { tone: string; title: string; children: React.ReactNode }) {
@@ -37,48 +31,38 @@ function Line({ children }: { children: React.ReactNode }) {
   return <p className="text-[15px] leading-relaxed">{children}</p>;
 }
 
+/** 하루 한 장, 그날 마음 색을 입힌 카드. 누르면 가로로 넓어지며 쓴 글이 다 보인다 (12/29 교사: 긴 줄 목록은 읽기 어렵다) */
 function Entry({ line }: { line: DiaryLine }) {
   const [open, setOpen] = useState(false);
-  const clamp = open ? "" : "line-clamp-1";
   const weather = line.mood ? moodWeather(line.mood) : null;
   const comfort = comfortLine(line);
+  const color = line.mood?.color ?? "#cdc6da";
+  const clamp = open ? "" : "line-clamp-3";
   return (
-    <li>
-      <div
-        role="button"
-        tabIndex={0}
+    <li className={open ? "col-span-full" : ""}>
+      <button
+        type="button"
         onClick={() => setOpen((v) => !v)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") setOpen((v) => !v);
-        }}
-        className="w-full cursor-pointer rounded-2xl border border-[#e8e1f2] px-3 py-1.5 text-left shadow-[0_1px_0_rgba(160,150,200,0.15)]"
-        style={PAPER}
         aria-expanded={open}
+        className="flex h-full w-full flex-col items-start gap-1.5 break-keep rounded-3xl border-2 px-4 py-3 text-left"
+        style={{ background: `color-mix(in srgb, ${color} 16%, #fffdf8)`, borderColor: `color-mix(in srgb, ${color} 45%, #ffffff)` }}
       >
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-semibold text-ink/70">{dateWords(line.date).long}</span>
-          {line.mood && (
-            <span className="flex shrink-0 items-center gap-1 text-xs text-ink/70">
-              <span aria-hidden="true" className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: line.mood.color }} />
-              {line.mood.label} {weather?.icon}
-            </span>
-          )}
-        </div>
-        <p className="text-[15px] leading-7">{diarySentence(line)}</p>
-        {line.mood?.reason && <p className={`text-sm leading-7 text-ink/60 ${clamp}`}>&lsquo;{line.mood.reason}&rsquo;</p>}
+        <span className="flex w-full items-center justify-between gap-2 text-xs text-ink/60">
+          {dateWords(line.date).long}
+          {weather && <span aria-hidden="true" className="text-xl leading-none text-ink/80">{weather.icon}</span>}
+        </span>
+        <span className="text-lg font-semibold leading-snug">{line.mood ? moodSentenceEnd(line.mood.label) : "이렇게 돌아봤어요"}</span>
+        <span className="text-xs leading-relaxed text-ink/60">{activityName(line.title)}</span>
+        {line.mood?.reason && <span className={`text-sm leading-relaxed ${clamp}`}>&ldquo;{line.mood.reason}&rdquo;</span>}
         {line.reflection.length > 0 && (
-          <p className={`text-sm leading-7 ${clamp}`}>
-            <span className="font-semibold">성찰: </span>
-            {line.reflection.join(" / ")}
-          </p>
+          <span className={`text-sm leading-relaxed text-ink/75 ${clamp}`}>✎ {line.reflection.join(" / ")}</span>
         )}
         {/* 무거운 마음이었던 날에는 다정한 한 줄 (정해진 문구) */}
-        {comfort && <p className="text-xs leading-6 text-[#9a7bc4]">♡ {comfort}</p>}
-      </div>
+        {comfort && <span className="mt-auto pt-1 text-xs leading-relaxed text-[#7d5bab]">♡ {comfort}</span>}
+      </button>
     </li>
   );
 }
-
 export function InfoDiaryView() {
   const [diary, setDiary] = useState<InfoDiary | null>(null);
   const [summary, setSummary] = useState<string | null>(null);
@@ -145,7 +129,7 @@ export function InfoDiaryView() {
         )}
       </Soft>
 
-      {/* 나의 마음 요정 카드 (본인만, 캡처해 간직하기 좋게). 단추를 눌러 연다 (12/29 교사) */}
+      {/* 나의 마음 요정 카드 (본인만). 단추를 눌러 연다 (12/29 교사) */}
       <FairyCardReveal animal={animal} cheer={summary ?? animal.cheer} />
 
       {/* ───── 2장. 나를 표현했어요 (자기 표현) ───── */}
@@ -177,7 +161,7 @@ export function InfoDiaryView() {
         )}
       </Soft>
 
-      <p className="px-1 text-sm text-ink/70">한 칸을 누르면 그날 쓴 글이 다 보여요. 이 일기는 나만 봐요.</p>
+      <p className="px-1 text-sm text-ink/70">카드를 누르면 그날 쓴 글이 다 보여요. 이 일기는 나만 봐요.</p>
       {diary.units.map((u) => (
         <div key={u.heading} className="flex flex-col gap-1.5">
           <div className="mt-1 px-1">
@@ -186,7 +170,7 @@ export function InfoDiaryView() {
               {u.classTop ? `그때 우리 반은 '${u.classTop}' 마음이 가장 많았어요.` : "그때 우리 반 마음은 응답이 적어 살짝 숨겨 두었어요."}
             </p>
           </div>
-          <ul className="flex flex-col gap-1.5">
+          <ul className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
             {u.lines.map((l) => (
               <Entry key={l.sessionId} line={l} />
             ))}
@@ -295,7 +279,6 @@ function FairyCardReveal({ animal, cheer }: { animal: InfoDiary["animal"]; cheer
                 ))}
               </ul>
               <p className="mt-3 rounded-2xl bg-white/85 px-3 py-2 text-[15px] leading-relaxed">{cheer}</p>
-              <p className="mt-2 text-xs text-ink/50">화면을 캡처해서 간직해도 좋아요</p>
             </div>
           </div>
         )}
