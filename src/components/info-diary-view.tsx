@@ -114,7 +114,6 @@ export function InfoDiaryView() {
   const { totals, insights: ins, animal, level } = diary;
   const since = totals.firstDate ? dateWords(totals.firstDate).short : "";
   const ch = ins.change;
-  const power = animal.power;
 
   return (
     <section className="flex flex-col gap-3">
@@ -146,39 +145,8 @@ export function InfoDiaryView() {
         )}
       </Soft>
 
-      {/* 나의 마음 요정 카드 (본인만, 캡처해 간직하기 좋게) */}
-      <div className="rounded-[30px] p-[3px] shadow-sm" style={{ background: "linear-gradient(135deg,#f9c6dc,#cdb8f5,#a9dcf2,#fbe3a6,#f9c6dc)" }}>
-        <div
-          className="relative overflow-hidden rounded-[27px] px-5 py-5 text-center"
-          style={{ background: "linear-gradient(170deg,#fffafd 0%,#f3eefe 55%,#ebf6fc 100%)" }}
-        >
-          <span aria-hidden="true" className="absolute left-3 top-2 text-base text-[#c9a7f0]">✦</span>
-          <span aria-hidden="true" className="absolute right-4 top-3 text-sm text-[#f3a9c8]">✧</span>
-          <span aria-hidden="true" className="absolute bottom-3 left-5 text-sm text-[#9fd3ee]">✧</span>
-          <span aria-hidden="true" className="absolute bottom-4 right-4 text-base text-[#f6c96b]">✦</span>
-          <p className="text-xs font-semibold tracking-wide text-ink/60">나의 마음 요정 카드</p>
-          <FairyPicture src={animal.image} fallback={`/fairies/${animal.key}.webp`} emoji={animal.emoji} />
-          <p className="mt-2 text-xl font-semibold leading-snug">{animal.fairy}</p>
-          {animal.basis ? (
-            <p className="mt-1 text-xs text-ink/60">✧ {animal.basis}</p>
-          ) : null}
-          <p className="text-sm text-ink/70">{animal.nickname}</p>
-          <div className="mt-3 flex flex-col gap-1.5 text-left">
-            <Bar label="밝음" value={power.bright} color="#f6b8cf" />
-            <Bar label="기운" value={power.energy} color="#b9a6f2" />
-            <Bar label="꾸준함" value={power.steady} color="#9fd3ee" />
-          </div>
-          <ul className="mt-3 flex flex-col gap-1 text-left">
-            {animal.reasons.map((r, i) => (
-              <li key={i} className="text-[14px] leading-relaxed">
-                ✧ {r}
-              </li>
-            ))}
-          </ul>
-          <p className="mt-3 rounded-2xl bg-white/85 px-3 py-2 text-[15px] leading-relaxed">{summary ?? animal.cheer}</p>
-          <p className="mt-2 text-xs text-ink/50">화면을 캡처해서 간직해도 좋아요</p>
-        </div>
-      </div>
+      {/* 나의 마음 요정 카드 (본인만, 캡처해 간직하기 좋게). 단추를 눌러 연다 (12/29 교사) */}
+      <FairyCardReveal animal={animal} cheer={summary ?? animal.cheer} />
 
       {/* ───── 2장. 나를 표현했어요 (자기 표현) ───── */}
       <Chapter no="둘째 장" title="나를 표현했어요" />
@@ -253,6 +221,102 @@ export function InfoDiaryView() {
   );
 }
 
+/**
+ * 마음 요정 카드. 처음엔 덮여 있고 단추를 누르면 짜잔 하고 나온다.
+ * 왼쪽은 그림과 이름, 오른쪽은 능력치와 설명 (좁은 휴대폰에서는 위아래).
+ */
+function FairyCardReveal({ animal, cheer }: { animal: InfoDiary["animal"]; cheer: string }) {
+  const [open, setOpen] = useState(false);
+  const power = animal.power;
+  const fallback = `/fairies/${animal.key}.webp`;
+
+  // 누르자마자 그림이 보이게 미리 받아 둔다
+  useEffect(() => {
+    new Image().src = animal.image;
+  }, [animal.image]);
+
+  return (
+    <div className="rounded-[30px] p-[3px] shadow-sm" style={{ background: "linear-gradient(135deg,#f9c6dc,#cdb8f5,#a9dcf2,#fbe3a6,#f9c6dc)" }}>
+      <div
+        className="relative overflow-hidden rounded-[27px] px-5 py-5"
+        style={{ background: "linear-gradient(170deg,#fffafd 0%,#f3eefe 55%,#ebf6fc 100%)" }}
+      >
+        <span aria-hidden="true" className="absolute left-3 top-2 text-base text-[#c9a7f0]">✦</span>
+        <span aria-hidden="true" className="absolute right-4 top-3 text-sm text-[#f3a9c8]">✧</span>
+        <span aria-hidden="true" className="absolute bottom-3 left-5 text-sm text-[#9fd3ee]">✧</span>
+        <span aria-hidden="true" className="absolute bottom-4 right-4 text-base text-[#f6c96b]">✦</span>
+        <p className="text-center text-xs font-semibold tracking-wide text-ink/60">나의 마음 요정 카드</p>
+
+        {!open ? (
+          <div className="flex flex-col items-center gap-4 py-4 text-center">
+            <div
+              aria-hidden="true"
+              className="fairy-wait flex aspect-square w-44 items-center justify-center rounded-3xl border-4 border-white text-6xl text-white shadow-md"
+              style={{ background: "linear-gradient(135deg,#f6b8cf,#b9a6f2,#9fd3ee)" }}
+            >
+              ?
+            </div>
+            <p className="text-[15px] leading-relaxed">2학기 동안 모은 마음으로 태어난 요정이 기다리고 있어요.</p>
+            <button type="button" onClick={() => setOpen(true)} className="pill pill-primary text-lg">
+              ✦ 내 요정 만나기
+            </button>
+          </div>
+        ) : (
+          <div className="mt-2 grid items-center gap-5 sm:grid-cols-2">
+            <div className="relative text-center" aria-live="polite">
+              <div className="fairy-pop">
+                <FairyPicture src={animal.image} fallback={fallback} emoji={animal.emoji} />
+              </div>
+              {SPARKS.map(([x, y, color], i) => (
+                <span
+                  key={i}
+                  aria-hidden="true"
+                  className="fairy-spark pointer-events-none absolute left-1/2 top-[38%] text-2xl"
+                  style={{ color, "--sx": `${x}px`, "--sy": `${y}px` } as React.CSSProperties}
+                >
+                  ✦
+                </span>
+              ))}
+              <p className="fairy-late mt-3 break-keep text-xl font-semibold leading-snug">{animal.fairy}</p>
+            </div>
+            <div className="fairy-late">
+              <p className="text-sm font-semibold text-ink/80">{animal.nickname}</p>
+              {animal.basis ? <p className="mt-1 text-xs leading-relaxed text-ink/60">✧ {animal.basis}</p> : null}
+              <div className="mt-3 flex flex-col gap-1.5">
+                <Bar label="밝음" value={power.bright} color="#f6b8cf" />
+                <Bar label="기운" value={power.energy} color="#b9a6f2" />
+                <Bar label="꾸준함" value={power.steady} color="#9fd3ee" />
+              </div>
+              <ul className="mt-3 flex flex-col gap-1">
+                {animal.reasons.map((r, i) => (
+                  <li key={i} className="text-[14px] leading-relaxed">
+                    ✧ {r}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-3 rounded-2xl bg-white/85 px-3 py-2 text-[15px] leading-relaxed">{cheer}</p>
+              <p className="mt-2 text-xs text-ink/50">화면을 캡처해서 간직해도 좋아요</p>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** 카드가 열릴 때 퍼지는 반짝이: 가로, 세로, 색 */
+const SPARKS: [number, number, string][] = [
+  [-150, -90, "#f3a9c8"],
+  [-90, -140, "#f6c96b"],
+  [0, -160, "#b9a6f2"],
+  [90, -140, "#9fd3ee"],
+  [150, -90, "#f3a9c8"],
+  [160, 40, "#f6c96b"],
+  [-160, 40, "#9fd3ee"],
+  [110, 120, "#b9a6f2"],
+  [-110, 120, "#f6c96b"],
+];
+
 function Chapter({ no, title }: { no: string; title: string }) {
   return (
     <div className="mt-3 flex items-center gap-2 px-1">
@@ -286,6 +350,6 @@ function FairyPicture({ src, fallback, emoji }: { src: string; fallback: string;
   }
   return (
     // eslint-disable-next-line @next/next/no-img-element
-    <img key={current} src={current} alt="" onError={() => setTries((n) => n + 1)} className="mx-auto mt-2 h-44 w-44 rounded-2xl object-cover" />
+    <img key={current} src={current} alt="" onError={() => setTries((n) => n + 1)} className="mx-auto aspect-square w-full max-w-[420px] rounded-2xl object-cover" />
   );
 }

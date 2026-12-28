@@ -435,3 +435,31 @@ input[type="number"] {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* 마음 요정 카드: 단추를 누르면 짜잔 (정보 나의 정보 일기) */
+@keyframes fairyWait {
+  0%, 100% { transform: rotate(-3deg); }
+  50% { transform: rotate(3deg) scale(1.04); }
+}
+@keyframes fairyPop {
+  0% { transform: perspective(900px) rotateY(180deg) scale(0.3); opacity: 0; }
+  60% { transform: perspective(900px) rotateY(0deg) scale(1.08); opacity: 1; }
+  100% { transform: perspective(900px) rotateY(0deg) scale(1); opacity: 1; }
+}
+@keyframes fairySpark {
+  0% { transform: translate(-50%, -50%) scale(0.2); opacity: 0; }
+  30% { opacity: 1; }
+  100% { transform: translate(calc(-50% + var(--sx)), calc(-50% + var(--sy))) scale(1.4) rotate(120deg); opacity: 0; }
+}
+@keyframes fairyLate {
+  from { transform: translateY(12px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+.fairy-wait { animation: fairyWait 1.8s ease-in-out infinite; }
+.fairy-pop { animation: fairyPop 0.9s ease-out both; }
+.fairy-spark { opacity: 0; animation: fairySpark 1.2s ease-out 0.45s both; }
+.fairy-late { animation: fairyLate 0.6s ease-out 0.8s both; }
+@media (prefers-reduced-motion: reduce) {
+  .fairy-wait, .fairy-pop, .fairy-late { animation: none; }
+  .fairy-spark { display: none; }
+}
