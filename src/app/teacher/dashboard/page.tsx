@@ -1225,7 +1225,12 @@ function Dashboard() {
           )}
 
           {/* 내 앱 최종 확인 현황 (appLinkConfirm 세션만, 12/15) */}
-          {session.appLinkConfirm && session.activity?.activityId && session.groupKey && (
+          {/* 설문만 하는 차시(활동지 없음): 이 자리에 문항별 답변. 앱 확인·작품 패널은 볼 것이 없어 숨긴다 (12/29) */}
+          {isSurveyOnly(session) && (
+            <SurveyAnswers questions={session.reflectionQuestions} rows={rows} masked={masked} />
+          )}
+
+          {!isSurveyOnly(session) && session.appLinkConfirm && session.activity?.activityId && session.groupKey && (
             <AppConfirmSummary activityId={session.activity.activityId} groupKey={session.groupKey} />
           )}
 
@@ -1428,6 +1433,7 @@ function Dashboard() {
             수업을 열면서 그 명단을 못 보면, 왜 저 애만 다른 화면인지 확인할 데가 없다.
           */}
           {session.activity &&
+            !isSurveyOnly(session) &&
             (LESSON_PHASES.indexOf(session.phase) >= LESSON_PHASES.indexOf("problem") ||
               (session.activity.worksheet ?? []).some((q) => q.kind === "submit")) && (
               <TeacherArtifactPanel sessionId={session.id} onFeedbackSent={reload} />
@@ -2113,6 +2119,71 @@ function AppLinkCandidates({ rows, onOpen }: { rows: AppLinkRow[]; onOpen: (url:
  * 「내 앱 최종 확인」 현황. 학생이 팝업에서 [맞아요](ok) / 새 링크 제출(new) 한 것을
  * 교사 전용 /api/teacher/eval 로 받아 묶어 보여 준다. [다시 보기]로 새로 받는다.
  */
+/** 활동지 없이 문항만 받는 차시의 설문 단계(또는 마친 뒤)인가 */
+function isSurveyOnly(session: SessionRow): boolean {
+  return (
+    (session.phase === "reflection" || session.phase === "done") &&
+    session.reflectionQuestions.length > 0 &&
+    Boolean(session.groupKey) &&
+    (session.activity?.worksheet ?? []).length === 0
+  );
+}
+
+/** 수업 설문 답변 - 문항별로 모아 본다. 쓰는 중인 답도 함께 보이고, 대시보드가 다시 읽을 때마다 늘어난다 */
+function SurveyAnswers({ questions, rows, masked }: { questions: string[]; rows: StudentRow[]; masked: boolean }) {
+  const [open, setOpen] = useState<number | null>(null);
+  const submitted = rows.filter((r) => r.reflection && !r.reflection.draft).length;
+  const writing = rows.filter((r) => r.reflection?.draft && r.reflection.answers.some((a) => a.trim())).length;
+  return (
+    <section className="flex flex-col gap-3 rounded-xl border border-line p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-semibold">
+          수업 설문 답변 <span className="text-sm text-muted">제출 {submitted}명 · 쓰는 중 {writing}명</span>
+        </h2>
+        <div className="flex flex-wrap gap-1.5">
+          {[null, ...questions.map((_, i) => i)].map((i) => (
+            <button
+              key={i ?? "all"}
+              type="button"
+              onClick={() => setOpen(i)}
+              aria-pressed={open === i}
+              className={`pill text-sm ${open === i ? "pill-primary" : "pill-secondary"}`}
+            >
+              {i === null ? "모두" : `${i + 1}번`}
+            </button>
+          ))}
+        </div>
+      </div>
+      {questions.map((q, i) => {
+        if (open !== null && open !== i) return null;
+        const list = rows.filter((r) => r.reflection?.answers[i]?.trim());
+        return (
+          <div key={i} className="flex flex-col gap-2">
+            <p className="whitespace-pre-wrap rounded-lg bg-card px-3 py-2 text-sm font-semibold">
+              {i + 1}. {q} <span className="font-normal text-muted">({list.length}명)</span>
+            </p>
+            {list.length === 0 ? (
+              <p className="px-3 text-sm text-muted">아직 답이 없습니다.</p>
+            ) : (
+              <ul className="grid gap-2 sm:grid-cols-2">
+                {list.map((r) => (
+                  <li key={r.studentId} className="rounded-lg border border-line px-3 py-2 text-sm">
+                    <p className="text-xs text-muted">
+                      {whoLabel(r, masked)}
+                      {r.reflection!.draft && " · 쓰는 중"}
+                    </p>
+                    <p className="mt-0.5 whitespace-pre-wrap break-words">{r.reflection!.answers[i]}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
 function AppConfirmSummary({ activityId, groupKey }: { activityId: string; groupKey: string }) {
   const [rows, setRows] = useState<{ studentId: string; name: string; appConfirm: string; appUrl: string }[] | null>(null);
   const [tick, setTick] = useState(0);
