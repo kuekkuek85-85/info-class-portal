@@ -134,6 +134,7 @@ interface SessionRow {
     secondDraw?: { heading: string; body: string; title: string } | null;
     /** 마음일기(마음 체크인 리포트) 단계를 연다 — 있으면 mooddiary 단추를 만든다 (8회기) */
     moodReport?: boolean;
+    infoDiary?: boolean;
     /** 돌아보기를 묶음마다 한 단계로 (정보 43차). 적은 단계만 단추로 */
     portfolioSteps?: Partial<Record<LessonPhase, string>>;
   };
@@ -1227,7 +1228,12 @@ function Dashboard() {
           {/* 내 앱 최종 확인 현황 (appLinkConfirm 세션만, 12/15) */}
           {/* 설문만 하는 차시(활동지 없음): 이 자리에 문항별 답변. 앱 확인·작품 패널은 볼 것이 없어 숨긴다 (12/29) */}
           {isSurveyOnly(session) && (
-            <SurveyAnswers questions={session.reflectionQuestions} rows={rows} masked={masked} />
+            <SurveyAnswers
+              title={session.activity?.infoDiary ? "정보 수업 마지막 한마디" : "수업 설문 답변"}
+              questions={session.reflectionQuestions}
+              rows={rows}
+              masked={masked}
+            />
           )}
 
           {!isSurveyOnly(session) && session.appLinkConfirm && session.activity?.activityId && session.groupKey && (
@@ -2121,16 +2127,18 @@ function AppLinkCandidates({ rows, onOpen }: { rows: AppLinkRow[]; onOpen: (url:
  */
 /** 활동지 없이 문항만 받는 차시의 설문 단계(또는 마친 뒤)인가 */
 function isSurveyOnly(session: SessionRow): boolean {
+  // 나의 정보 일기(정보 마지막 수업)는 문항이 일기 단계 맨 아래에 붙어 있다
+  const diary = Boolean(session.activity?.infoDiary);
   return (
-    (session.phase === "reflection" || session.phase === "done") &&
+    (session.phase === "reflection" || session.phase === "done" || (diary && session.phase === "mooddiary")) &&
     session.reflectionQuestions.length > 0 &&
-    Boolean(session.groupKey) &&
+    (diary || Boolean(session.groupKey)) &&
     (session.activity?.worksheet ?? []).length === 0
   );
 }
 
 /** 수업 설문 답변 - 문항별로 모아 본다. 쓰는 중인 답도 함께 보이고, 대시보드가 다시 읽을 때마다 늘어난다 */
-function SurveyAnswers({ questions, rows, masked }: { questions: string[]; rows: StudentRow[]; masked: boolean }) {
+function SurveyAnswers({ title, questions, rows, masked }: { title: string; questions: string[]; rows: StudentRow[]; masked: boolean }) {
   const [open, setOpen] = useState<number | null>(null);
   const submitted = rows.filter((r) => r.reflection && !r.reflection.draft).length;
   const writing = rows.filter((r) => r.reflection?.draft && r.reflection.answers.some((a) => a.trim())).length;
@@ -2138,7 +2146,7 @@ function SurveyAnswers({ questions, rows, masked }: { questions: string[]; rows:
     <section className="flex flex-col gap-3 rounded-xl border border-line p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-semibold">
-          수업 설문 답변 <span className="text-sm text-muted">제출 {submitted}명 · 쓰는 중 {writing}명</span>
+          {title} <span className="text-sm text-muted">제출 {submitted}명 · 쓰는 중 {writing}명</span>
         </h2>
         <div className="flex flex-wrap gap-1.5">
           {[null, ...questions.map((_, i) => i)].map((i) => (
